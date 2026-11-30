@@ -236,6 +236,42 @@ void main() {
       expect(verdicts.single.kind, PracticeVerdictKind.wrong);
     });
 
+    test('resetTo com keepEarly: a tecla da nota seguinte, tocada antes do fim '
+        'do trecho, vale para ela quando a música segue (issue 35)', () {
+      final session = RealtimeSession([
+        _ev('a', 60, 0),
+        _ev('b', 62, 1500),
+      ], speed: 1);
+      final verdicts = <NoteVerdict>[];
+      session.verdicts.listen(verdicts.add);
+
+      session.resetTo(0, untilMs: 1500);
+      session.noteOn(60, 0);
+      session.noteOn(62, 1480);
+      expect(verdicts.single.eventId, 'a');
+      session.resetTo(1500 + kRangeBoundaryToleranceMs, keepEarly: true);
+      expect(verdicts.last.eventId, 'b');
+      expect(verdicts.last.kind, PracticeVerdictKind.correct);
+    });
+
+    test(
+      'resetTo sem keepEarly (outra tentativa) descarta a tecla adiantada',
+      () {
+        final session = RealtimeSession([
+          _ev('a', 60, 0),
+          _ev('b', 62, 1500),
+        ], speed: 1);
+        final verdicts = <NoteVerdict>[];
+        session.verdicts.listen(verdicts.add);
+
+        session.resetTo(0, untilMs: 1500);
+        session.noteOn(62, 1480);
+        session.resetTo(0, untilMs: 1500);
+        session.resetTo(1500 + kRangeBoundaryToleranceMs, keepEarly: true);
+        expect(verdicts, isEmpty);
+      },
+    );
+
     test('hasPendingIn: há nota por tocar no intervalo até o veredito dela; '
         'ornamento não conta', () {
       final session = RealtimeSession([

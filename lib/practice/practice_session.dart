@@ -760,6 +760,13 @@ class RealtimeSession {
   /// As notas depois do fim do trecho ([resetTo] com `untilMs`).
   List<SoundEvent> _beyond = const [];
 
+  /// As teclas que casaram com uma nota de [_beyond] (a primeira do compasso
+  /// seguinte, tocada um pouco antes do fim do trecho). Se a escada acaba e a
+  /// música segue ([resetTo] com `keepEarly`), elas valem para essa nota; sem
+  /// isso, a tecla tocada 20 ms antes da barra sumia e a nota virava `missed`
+  /// (issue 35).
+  final List<({int pitch, double musicalMs, int velocity})> _early = [];
+
   /// Os ataques de cifra depois do fim do trecho (como [_beyond]): a tecla deles
   /// tocada um pouco antes do fim não é `wrong` do compasso que repete.
   List<_ChordAttack> _beyondChords = const [];
@@ -939,7 +946,9 @@ class RealtimeSession {
     }
 
     // A tecla não é erro deste compasso se for de outra coisa ([_belongsElsewhere]).
-    if (_belongsElsewhere(pitch, musicalMs, chordKey)) return;
+    if (_belongsElsewhere(pitch, musicalMs, chordKey, velocity: velocity)) {
+      return;
+    }
 
     if (forgiveSounding && _sounding(pitch, musicalMs)) return;
 
@@ -963,7 +972,12 @@ class RealtimeSession {
   /// fora de [noteOn] só para caber no limite de linhas do `dart_code_linter`; a
   /// ordem é a mesma, e [_absorbApp] só gasta a nota do app se as anteriores não
   /// casaram.
-  bool _belongsElsewhere(int pitch, double musicalMs, bool chordKey) {
+  bool _belongsElsewhere(
+    int pitch,
+    double musicalMs,
+    bool chordKey, {
+    int velocity = 0,
+  }) {
     if (chordKey) return true;
     // Nota do app fora da janela ([_appNotes]): a tecla que casa com ela é de
     // quem toca junto com o app, não erro deste compasso.
@@ -973,6 +987,7 @@ class RealtimeSession {
           !e.ornament &&
           musicalMs >= e.onMs - _maxMs &&
           musicalMs <= e.onMs + _maxMs) {
+        _early.add((pitch: pitch, musicalMs: musicalMs, velocity: velocity));
         return true;
       }
     }
@@ -1202,7 +1217,14 @@ class RealtimeSession {
   ///
   /// [untilMs] (exclusivo) limita o fim do trecho — o loop A-B só cobra o que
   /// cai em `[musicalMs, untilMs)`.
-  void resetTo(double musicalMs, {double? untilMs}) {
+  ///
+  /// [keepEarly]: a música segue do ponto em que estava (a escada acabou), e as
+  /// teclas tocadas um pouco antes do fim do trecho ([_early]) valem para as
+  /// notas que voltam a ser esperadas. Sem ele (outra tentativa, loop), elas são
+  /// descartadas.
+  void resetTo(double musicalMs, {double? untilMs, bool keepEarly = false}) {
+    final early = keepEarly ? List.of(_early) : const <Never>[];
+    _early.clear();
     _beyond = untilMs == null
         ? const []
         : _all.where((e) => e.onMs >= untilMs).toList();
@@ -1231,6 +1253,10 @@ class RealtimeSession {
             (untilMs == null || a.onMs < untilMs))
           a.fresh(),
     ];
+    for (final k in early) {
+      if (_candidates(k.pitch, k.musicalMs).best == null) continue;
+      noteOn(k.pitch, k.musicalMs, velocity: k.velocity);
+    }
   }
 
   void dispose() => unawaited(_verdicts.close());

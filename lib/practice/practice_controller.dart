@@ -1382,7 +1382,13 @@ class PracticeCubit extends Cubit<PracticeState> {
     // volta a ser esperado começa no fim exato.
     final rt = _rt;
     if (rt != null) {
-      rt.resetTo(endMs + kRangeBoundaryToleranceMs, untilMs: range!.endMs);
+      // A tecla da primeira nota do compasso seguinte, tocada um pouco antes do
+      // fim do degrau, vale para ela (`keepEarly`, issue 35).
+      rt.resetTo(
+        endMs + kRangeBoundaryToleranceMs,
+        untilMs: range!.endMs,
+        keepEarly: true,
+      );
     }
     _lastPositionMs = endMs;
     _watchMeasure = _measureAfter(last, endMs);

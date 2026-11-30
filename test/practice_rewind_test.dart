@@ -565,6 +565,33 @@ void main() {
       expect(rig.rewound, hasLength(2));
     });
 
+    test('issue 35: a primeira nota do compasso seguinte, na barra e tocada um '
+        'pouco antes do fim do último degrau, vale para ela quando a escada '
+        'acaba', () async {
+      // O compasso 5 do fixture começa com nota do aluno na barra.
+      rig = _Rig(mode: PracticeMode.realtime, firstMeasure: 4, endMeasure: 6);
+      final next = rig.notesOf(5).first;
+      expect(next.onMs, closeTo(rig.timeline.measures[5].startMs, 1));
+      rig.practice.start();
+      await rig.playTimed(4, miss: 0);
+      rig.advanceTo(rig.timeline.measures[4].endMs + 400);
+      await rig.settle();
+      await rig.playWaitMeasure();
+      await rig.settle();
+      rig.runCountIn();
+      await rig.playTimed(4);
+      rig.advanceTo(next.onMs - 20);
+      rig.midi.press(next.pitch, atSeconds: rig.engine.now);
+      await pumpEventQueue();
+      // O resto do compasso 5, sem a primeira nota (já tocada).
+      await rig.playTimed(5, miss: 0);
+      rig.passEnd(5);
+      expect(rig.dones, 1);
+      final result = rig.practice.stageResult!;
+      expect(result.rewinds, {4: 2}, reason: 'o compasso 5 não repete');
+      expect(result.badMeasures, {4});
+    });
+
     test('aviso em 0 s: nada aparece e o degrau começa na hora', () async {
       rig = _Rig(
         mode: PracticeMode.realtime,
