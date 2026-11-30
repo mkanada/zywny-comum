@@ -4,16 +4,33 @@
     "(fora do git) e troque os valores pelos do console do Firebase:",
     "Project settings > Your apps > SDK setup and configuration.",
     "O OAuth Client ID do 'Desktop' e o server_client_id do Android saem do",
-    "Google Cloud Console > APIs & Services > Credentials."
+    "Google Cloud Console > APIs & Services > Credentials.",
+    "O bloco 'apps' (TC03) tem um objeto por flavor; ver o topo de firebase_defines.py."
   ],
-  "apiKey": "AIza... (a chave da Web do projeto)",
+  "apiKey": "AIza... (a chave do Android do projeto)",
   "projectId": "zywny-prod",
   "messagingSenderId": "123456789",
   "appIdAndroid": "1:123456789:android:aaaa",
-  "appIdWeb": "1:123456789:web:bbbb",
+  "appIdWeb": "",
   "authDomain": "zywny-prod.firebaseapp.com",
   "storageBucket": "zywny-prod.appspot.com",
   "measurementId": "G-XXXXXXX",
   "googleClientId": "xxx.apps.googleusercontent.com (OAuth do tipo Desktop)",
-  "googleServerClientId": "yyy.apps.googleusercontent.com (OAuth do tipo Web do app Android)"
+  "googleServerClientId": "yyy.apps.googleusercontent.com (OAuth do tipo Web do app Android)",
+  "apps": {
+    "aprendizado": {
+      "appIdAndroid": "1:123456789:android:aaaa"
+    },
+    "aluno": {
+      "appIdAndroid": "1:123456789:android:cccc"
+    },
+    "professor": {
+      "appIdAndroid": "1:123456789:android:dddd",
+      "appIdWeb": "1:123456789:web:bbbb",
+      "apiKeyWeb": "AIza... (a chave de navegador do app Web do professor)"
+    },
+    "responsaveis": {
+      "appIdAndroid": "1:123456789:android:eeee"
+    }
+  }
 }
