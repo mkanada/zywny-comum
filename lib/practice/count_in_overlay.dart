@@ -27,6 +27,11 @@ const kCountInBlur = 36 / 420;
 /// Opacidade máxima da contagem no celular.
 const kCountInPhoneMaxOpacity = 0.5;
 
+/// Altura dos algarismos, em fração do tamanho da fonte: o número se centra pela
+/// tinta (do pé à cabeça do algarismo), não pela caixa da linha, que tem o espaço
+/// de baixo da descendente e deixava o número alto demais.
+const kCountInDigitHeight = 0.72;
+
 /// Opacidade do número em [progress] do tempo: segura um instante nítido e
 /// depois cai até zero.
 double countInOpacityAt(double progress) =>
@@ -40,10 +45,11 @@ class CountInOverlay extends StatelessWidget {
     this.phone = false,
   });
 
-  /// Celular (U09): o número fica na metade direita da caixa, sem crescer
-  /// nem desfocar e com no máximo [kCountInPhoneMaxOpacity] — o compasso em
-  /// que o aluno vai entrar (à esquerda) fica inteiro à vista. Fora do
-  /// celular, a contagem grande e central de sempre.
+  /// Celular (U09): o número fica no centro da caixa (a área da partitura), sem
+  /// crescer nem desfocar e com no máximo [kCountInPhoneMaxOpacity], para o
+  /// compasso em que o aluno vai entrar continuar à vista. Fora do celular, a
+  /// contagem grande, que cresce e desfoca. Nos dois, o número se centra pela
+  /// tinta dos algarismos ([kCountInDigitHeight]).
   final bool phone;
 
   /// Há algo tocando: só então [read] é consultado (a cada quadro).
@@ -161,20 +167,7 @@ class _CountInView extends StatelessWidget {
     final fontSize = math.min(box.height * 0.45, box.width * 0.25);
     return Opacity(
       opacity: kCountInPhoneMaxOpacity * countInOpacityAt(tick.progress),
-      child: Align(
-        alignment: const Alignment(0.5, 0),
-        child: Text(
-          '${tick.remaining}',
-          style: TextStyle(
-            fontSize: fontSize,
-            height: 1,
-            fontWeight: FontWeight.w800,
-            color: kCountInColor,
-            decoration: TextDecoration.none,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ),
+      child: Center(child: _CenteredDigits('${tick.remaining}', fontSize)),
     );
   }
 
@@ -189,17 +182,7 @@ class _CountInView extends StatelessWidget {
       child: Center(
         child: Transform.scale(
           scale: 1 + kCountInGrowth * p,
-          child: Text(
-            '${tick.remaining}',
-            style: TextStyle(
-              fontSize: fontSize,
-              height: 1,
-              fontWeight: FontWeight.w800,
-              color: kCountInColor,
-              decoration: TextDecoration.none,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
+          child: _CenteredDigits('${tick.remaining}', fontSize),
         ),
       ),
     );
@@ -214,5 +197,46 @@ class _CountInView extends StatelessWidget {
       );
     }
     return Opacity(opacity: countInOpacityAt(p), child: number);
+  }
+}
+
+/// O número com a tinta dos algarismos no centro da própria caixa: a caixa da linha
+/// (`height: 1`) põe a linha de base abaixo do meio, e o algarismo, que fica todo
+/// acima dela, saía alto. O recuo em cima desce o número até o meio da tinta
+/// ([kCountInDigitHeight]) coincidir com o meio da caixa; assim o `Center` (e a escala,
+/// que cresce em volta do meio) centram o algarismo de verdade.
+class _CenteredDigits extends StatelessWidget {
+  const _CenteredDigits(this.text, this.fontSize);
+
+  final String text;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontSize: fontSize,
+      height: 1,
+      fontWeight: FontWeight.w800,
+      color: kCountInColor,
+      decoration: TextDecoration.none,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: TextScaler.noScaling,
+    )..layout();
+    final baseline = painter.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
+    final lineHeight = painter.height;
+    painter.dispose();
+    // Do meio da tinta ao meio da linha: quanto o número tem de descer.
+    final inkMiddle = baseline - fontSize * kCountInDigitHeight / 2;
+    final drop = (lineHeight / 2 - inkMiddle).clamp(0.0, fontSize / 2);
+    return Padding(
+      padding: EdgeInsets.only(top: 2 * drop),
+      child: Text(text, textScaler: TextScaler.noScaling, style: style),
+    );
   }
 }

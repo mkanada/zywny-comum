@@ -30,6 +30,12 @@ void main() {
     expect(find.byType(ImageFiltered), findsNothing);
     expect(tester.widget<Text>(find.text('4')).style!.color, kCountInColor);
 
+    // Centrado pela tinta do algarismo, não pela caixa da linha.
+    final box = tester.getRect(find.byType(CountInOverlay));
+    final text = tester.getRect(find.text('4'));
+    expect(text.center.dx, closeTo(box.center.dx, 0.5));
+    _expectInkCentered(text, box);
+
     tick = (remaining: 4, progress: 0.75);
     await tester.pump(const Duration(milliseconds: 16));
     expect(opacity(tester), closeTo(countInOpacityAt(0.75), 1e-9));
@@ -90,14 +96,14 @@ void main() {
     );
 
     testWidgets(
-      'o número fica inteiro na metade direita e nunca passa de 0,5',
+      'o número fica no centro da área da partitura e nunca passa de 0,5',
       (tester) async {
         CountInTick? tick = (remaining: 4, progress: 0.0);
         await tester.pumpWidget(phoneHost(() => tick));
         final box = tester.getRect(find.byType(CountInOverlay));
         final text = tester.getRect(find.text('4'));
-        expect(text.left, greaterThan(box.center.dx));
-        expect(text.right, lessThanOrEqualTo(box.right));
+        expect(text.center.dx, closeTo(box.center.dx, 0.5));
+        _expectInkCentered(text, box);
         expect(text.height, lessThanOrEqualTo(box.height * 0.45 + 1));
         expect(opacity(tester), closeTo(kCountInPhoneMaxOpacity, 1e-9));
 
@@ -122,4 +128,13 @@ void main() {
       );
     });
   });
+}
+
+/// O meio da tinta do algarismo (a base da linha menos metade da altura dele) cai no
+/// meio da caixa. A fonte de teste tem a base em 0,75 da linha.
+void _expectInkCentered(Rect text, Rect box) {
+  final fontSize = text.height;
+  final baseline = text.top + fontSize * 0.75;
+  final inkMiddle = baseline - fontSize * kCountInDigitHeight / 2;
+  expect(inkMiddle, closeTo(box.center.dy, 1));
 }
