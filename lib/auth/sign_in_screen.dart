@@ -64,6 +64,11 @@ class AuthPanel extends StatelessWidget {
   }
 }
 
+/// O texto padrão abaixo do título da entrada. Cada app diz o que a conta
+/// faz nele (E5); este é o que vale quando o app não diz nada.
+const kSignInDefaultSubtitle =
+    'Entre com sua conta para guardar seu progresso.';
+
 /// A tela de entrada do Zywny (D02): o login social (D-NEG-AUTH).
 ///
 /// Sem conta conectada o app mostra só esta tela (D-NEG-SEM-CONTA): o
@@ -73,10 +78,14 @@ class SignInScreen extends StatelessWidget {
     super.key,
     required this.store,
     this.providers = defaultProviders,
+    this.subtitle = kSignInDefaultSubtitle,
   });
 
   /// O contrato de autenticação (D01): quem faz o login e guarda a sessão.
   final AuthStore store;
+
+  /// O texto abaixo do título; cada app diz o que a conta faz nele (E5).
+  final String subtitle;
 
   /// Os provedores oferecidos, na ordem em que aparecem: o primeiro é o
   /// principal (o botão cheio), os outros vêm abaixo.
@@ -115,8 +124,7 @@ class SignInScreen extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Entre com sua conta para guardar seu progresso e ver o que o '
-          'seu tutor preparou para você.',
+          subtitle,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: kInkCaption),

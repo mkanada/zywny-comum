@@ -23,6 +23,7 @@ class AuthGate extends StatelessWidget {
     required this.store,
     required this.child,
     this.requireNickname = false,
+    this.signInSubtitle = kSignInDefaultSubtitle,
   });
 
   /// Quem guarda a sessão (D01); `null` deixa o app passar direto.
@@ -35,6 +36,10 @@ class AuthGate extends StatelessWidget {
   /// o pedido é ligado — do jeito que está, os testes (com o
   /// [FakeAuthStore]) entram no app sem responder nada.
   final bool requireNickname;
+
+  /// O texto abaixo do título da tela de entrada (E5): cada app diz o que a
+  /// conta faz nele.
+  final String signInSubtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +59,10 @@ class AuthGate extends StatelessWidget {
   Widget _view(AuthStore store, AuthState state) {
     return switch (state.status) {
       AuthStatus.initializing => const _AuthLoading(),
-      AuthStatus.unauthenticated => SignInScreen(store: store),
+      AuthStatus.unauthenticated => SignInScreen(
+        store: store,
+        subtitle: signInSubtitle,
+      ),
       AuthStatus.offlineExpired => _ReconnectScreen(
         store: store,
         message:
