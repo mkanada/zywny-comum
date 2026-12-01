@@ -55,4 +55,31 @@ void main() {
     );
     expect(button.color, kAccent);
   });
+
+  testWidgets('a barra é creme e o título, serifado de 22 (UX21 E6)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          appBar: AppBar(title: const Text('Alunos')),
+        ),
+      ),
+    );
+    final barra = tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byType(AppBar),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(barra.color, kPanelSideBg);
+    final estilo = DefaultTextStyle.of(
+      tester.element(find.text('Alunos')),
+    ).style;
+    expect(estilo.fontSize, 22);
+    expect(estilo.fontFamily, serifDisplay(fontSize: 22).fontFamily);
+  });
 }

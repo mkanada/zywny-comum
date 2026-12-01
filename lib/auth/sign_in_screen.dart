@@ -6,12 +6,27 @@ import '../ui/brand.dart';
 import '../ui/theme.dart';
 import 'sign_in_cubit.dart';
 
+/// Largura mínima e altura máxima da tela para a entrada pôr a marca e os
+/// botões lado a lado (celular deitado; UX21 E24).
+const kAuthSideBySideMinWidth = 640.0;
+const kAuthSideBySideMaxHeight = 520.0;
+
 /// O cartão que segura as telas de entrada (a de entrada propriamente dita,
 /// a de reconexão e a do apelido). As três são a mesma coisa com textos
 /// diferentes: o fundo claro da biblioteca, um cartão mais claro no meio e o
 /// monograma da marca no alto.
 class AuthPanel extends StatelessWidget {
-  const AuthPanel({super.key, required this.children, this.scrollable = true});
+  const AuthPanel({
+    super.key,
+    required this.children,
+    this.header = const [],
+    this.scrollable = true,
+  });
+
+  /// A marca, o título e o texto. Em tela larga e baixa (celular deitado) ficam
+  /// à esquerda e [children] à direita, para os botões caberem sem rolar (UX21
+  /// E24).
+  final List<Widget> header;
 
   final List<Widget> children;
 
@@ -21,47 +36,76 @@ class AuthPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: Material(
-        color: kLibraryCardBg,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: kBorder),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-        ),
-      ),
-    );
     return ColoredBox(
       color: kLibraryBg,
       child: SafeArea(
-        child: Center(
-          child: scrollable
-              ? SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 20,
-                  ),
-                  child: content,
-                )
-              : Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 20,
-                  ),
-                  child: content,
-                ),
+        child: LayoutBuilder(
+          builder: (context, c) => _centrado(_cartao(_ladoAtivo(c))),
         ),
       ),
     );
   }
+
+  /// Marca e botões lado a lado só em tela larga e baixa, e só com [header].
+  bool _ladoAtivo(BoxConstraints c) =>
+      header.isNotEmpty &&
+      c.maxWidth >= kAuthSideBySideMinWidth &&
+      c.maxHeight < kAuthSideBySideMaxHeight;
+
+  Widget _cartao(bool lado) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: lado ? 820 : 420),
+    child: Material(
+      color: kLibraryCardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: kBorder),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+        child: lado
+            ? _ladoALado(header, children)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [...header, ...children],
+              ),
+      ),
+    ),
+  );
+
+  Widget _centrado(Widget content) => Center(
+    child: scrollable
+        ? SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            child: content,
+          )
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            child: content,
+          ),
+  );
+
+  /// A marca à esquerda e os botões à direita, no celular deitado.
+  static Widget _ladoALado(List<Widget> header, List<Widget> children) => Row(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Expanded(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: header,
+        ),
+      ),
+      const SizedBox(width: 32),
+      Expanded(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ],
+  );
 }
 
 /// O texto padrão abaixo do título da entrada. Cada app diz o que a conta
@@ -114,7 +158,7 @@ class SignInScreen extends StatelessWidget {
     final cubit = context.read<SignInCubit>();
     final message = estado.message;
     return AuthPanel(
-      children: [
+      header: [
         const Center(child: BrandMonogram()),
         const SizedBox(height: 18),
         Text(
@@ -130,6 +174,8 @@ class SignInScreen extends StatelessWidget {
               ?.copyWith(color: kInkCaption),
         ),
         const SizedBox(height: 22),
+      ],
+      children: [
         if (message != null) ...[
           AuthMessage(text: message),
           const SizedBox(height: 14),

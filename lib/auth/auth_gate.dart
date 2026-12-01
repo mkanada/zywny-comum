@@ -133,7 +133,7 @@ class _ReconnectScreen extends StatelessWidget {
     final cubit = context.read<ReconnectCubit>();
     final error = estado.error;
     return AuthPanel(
-      children: [
+      header: [
         const Center(child: BrandMonogram()),
         const SizedBox(height: 18),
         Text(
@@ -149,6 +149,8 @@ class _ReconnectScreen extends StatelessWidget {
               ?.copyWith(color: kInkCaption),
         ),
         const SizedBox(height: 22),
+      ],
+      children: [
         if (error != null) ...[
           AuthMessage(text: error),
           const SizedBox(height: 14),
@@ -200,7 +202,7 @@ class _NicknameStep extends StatelessWidget {
     final cubit = context.read<NicknameCubit>();
     final error = estado.error;
     return AuthPanel(
-      children: [
+      header: [
         const Center(child: BrandMonogram()),
         const SizedBox(height: 18),
         Text(
@@ -217,6 +219,8 @@ class _NicknameStep extends StatelessWidget {
               ?.copyWith(color: kInkCaption),
         ),
         const SizedBox(height: 18),
+      ],
+      children: [
         _nicknameField(cubit),
         const SizedBox(height: 12),
         ..._acceptance(cubit, estado),

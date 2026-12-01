@@ -52,4 +52,58 @@ void main() {
     expect(find.text('X'), findsOne);
     expect(find.text(kSignInDefaultSubtitle), findsNothing);
   });
+
+  group('UX21 E24: a entrada no celular deitado', () {
+    Future<void> pumpEntrada(WidgetTester tester, Size tamanho) async {
+      tester.view.physicalSize = tamanho;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(home: SignInScreen(store: FakeAuthStore.loggedOut())),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('deitado, os quatro botões cabem sem rolar', (tester) async {
+      await pumpEntrada(tester, const Size(873, 393));
+
+      for (final rotulo in [
+        'Entrar com Google',
+        'Entrar com Apple',
+        'Entrar com Microsoft',
+        'Entrar com GitHub',
+      ]) {
+        expect(
+          tester.getRect(find.text(rotulo)).bottom,
+          lessThanOrEqualTo(393),
+          reason: rotulo,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('deitado, o título fica à esquerda do botão do Google', (
+      tester,
+    ) async {
+      await pumpEntrada(tester, const Size(873, 393));
+
+      expect(
+        tester.getRect(find.text('Entrar no Zywny')).right,
+        lessThan(tester.getRect(find.text('Entrar com Google')).left),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('em pé, o título fica acima do botão do Google', (
+      tester,
+    ) async {
+      await pumpEntrada(tester, const Size(393, 873));
+
+      expect(
+        tester.getRect(find.text('Entrar no Zywny')).bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('Entrar com Google')).top),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

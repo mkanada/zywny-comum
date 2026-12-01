@@ -110,6 +110,15 @@ ThemeData buildAppTheme() {
         contentTextStyle: TextStyle(color: Colors.white),
         behavior: SnackBarBehavior.floating,
       ),
+      // UX21 E6: uma barra só nos apps (título serifado em barra creme), a do
+      // aprendizado; antes cada tela do aprendizado a pintava, e as do aluno, do
+      // professor e dos responsáveis saíam brancas e sem serifa.
+      appBarTheme: AppBarTheme(
+        backgroundColor: kPanelSideBg,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: kInk,
+        titleTextStyle: serifDisplay(fontSize: 22),
+      ),
     ),
   );
 }
