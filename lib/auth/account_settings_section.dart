@@ -1,24 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:zywny_auth/zywny_auth.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 
 import '../ui/theme.dart';
 
-/// O código do aluno (D-NEG-VINCULO): o tutor digita este código no painel
-/// dele para vincular a conta que a pessoa já tem.
-///
-/// Sai do `uid` (o identificador da conta no Firebase): oito caracteres em
-/// maiúsculas, com um hífen no meio — o bastante para não repetir entre
-/// alunos e curto para o tutor digitar.
-String studentCodeFor(String uid) {
-  final clean = uid.replaceAll(RegExp('[^A-Za-z0-9]'), '').toUpperCase();
-  final eight = clean.padRight(8, '0').substring(0, 8);
-  return '${eight.substring(0, 4)}-${eight.substring(4)}';
-}
-
 /// A seção "Conta" das configurações gerais (D02): quem está conectado, o
-/// apelido, o e-mail, o código do aluno, a saída e a exclusão da conta
+/// apelido, o e-mail, a saída e a exclusão da conta
 /// (D-NEG-PRIVACIDADE: a LGPD pede que a pessoa possa apagar os dados).
 class AccountSettingsSection extends StatelessWidget {
   const AccountSettingsSection({super.key, required this.store});
@@ -106,7 +93,6 @@ class AccountSettingsSection extends StatelessWidget {
       builder: (context, _) {
         final user = store.currentUser;
         if (user == null) return const SizedBox.shrink();
-        final code = studentCodeFor(user.uid);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -125,7 +111,6 @@ class AccountSettingsSection extends StatelessWidget {
               title: const Text('E-mail'),
               subtitle: Text(user.email ?? 'a rede social não informou'),
             ),
-            _codeTile(context, code),
             ListTile(
               dense: true,
               leading: const Icon(Icons.logout, size: 20),
@@ -144,35 +129,6 @@ class AccountSettingsSection extends StatelessWidget {
       },
     );
   }
-
-  /// O código do aluno, que o tutor digita para vincular, com o botão de copiar.
-  Widget _codeTile(BuildContext context, String code) => ListTile(
-    dense: true,
-    leading: const Icon(Icons.badge_outlined, size: 20),
-    title: const Text('Código do aluno'),
-    subtitle: const Text('o tutor digita este código para te vincular'),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          code,
-          style: const TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: kAccent,
-          ),
-        ),
-        IconButton(
-          tooltip: 'Copiar o código',
-          icon: const Icon(Icons.content_copy, size: 18),
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: code));
-            _say(context, 'Código copiado: $code');
-          },
-        ),
-      ],
-    ),
-  );
 }
 
 /// O diálogo do apelido: o campo e os dois botões. O campo é do diálogo

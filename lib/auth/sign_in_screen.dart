@@ -183,7 +183,7 @@ class SignInScreen extends StatelessWidget {
         for (final (i, provider) in providers.indexed)
           Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-            child: _ProviderButton(
+            child: SocialProviderButton(
               provider: provider,
               primary: i == 0,
               busy: estado.busy == provider,
@@ -233,10 +233,12 @@ class AuthMessage extends StatelessWidget {
   );
 }
 
-/// O botão de um provedor. O principal (o primeiro) é cheio; os outros são
-/// delineados, menores.
-class _ProviderButton extends StatelessWidget {
-  const _ProviderButton({
+/// O botão de um provedor (a entrada dos apps). O principal (o primeiro) é
+/// branco com borda, como o do Google; os outros são delineados. Público para
+/// os apps que montam a própria entrada (UX21 E12).
+class SocialProviderButton extends StatelessWidget {
+  const SocialProviderButton({
+    super.key,
     required this.provider,
     required this.primary,
     required this.busy,

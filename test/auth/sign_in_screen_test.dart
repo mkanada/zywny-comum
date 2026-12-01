@@ -106,4 +106,46 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  testWidgets('o botão de um provedor é público: delineado, e toca', (
+    tester,
+  ) async {
+    var toques = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SocialProviderButton(
+            provider: SocialProvider.apple,
+            primary: false,
+            busy: false,
+            onTap: () => toques++,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Entrar com Apple'), findsOne);
+    expect(find.byType(OutlinedButton), findsOne);
+    await tester.tap(find.byType(OutlinedButton));
+    expect(toques, 1);
+  });
+
+  testWidgets('o principal é cheio e leva o G do Google', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SocialProviderButton(
+            provider: SocialProvider.google,
+            primary: true,
+            busy: false,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(FilledButton), findsOne);
+    expect(find.text('G'), findsOne);
+    expect(find.text('Entrar com Google'), findsOne);
+  });
 }

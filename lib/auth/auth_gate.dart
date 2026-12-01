@@ -9,6 +9,14 @@ import 'nickname_cubit.dart';
 import 'reconnect_cubit.dart';
 import 'sign_in_screen.dart';
 
+/// O texto abaixo de "Como você quer ser chamado?" quando o app não diz outro (UX21 E9).
+const kNicknameDefaultSubtitle =
+    'O Zywny te chama pelo apelido. Ele fica só no seu aparelho.';
+
+/// O aceite da política quando o app não diz outro (UX21 E9).
+const kNicknameDefaultAcceptance =
+    'Li a política de privacidade e aceito o uso dos meus dados de estudo.';
+
 /// O portão da autenticação (D02): o que decide se o app abre.
 ///
 /// Sem conta, o app mostra só a tela de entrada (D-NEG-SEM-CONTA). Com a
@@ -24,6 +32,8 @@ class AuthGate extends StatelessWidget {
     required this.child,
     this.requireNickname = false,
     this.signInSubtitle = kSignInDefaultSubtitle,
+    this.nicknameSubtitle = kNicknameDefaultSubtitle,
+    this.nicknameAcceptance = kNicknameDefaultAcceptance,
   });
 
   /// Quem guarda a sessão (D01); `null` deixa o app passar direto.
@@ -40,6 +50,14 @@ class AuthGate extends StatelessWidget {
   /// O texto abaixo do título da tela de entrada (E5): cada app diz o que a
   /// conta faz nele.
   final String signInSubtitle;
+
+  /// O texto abaixo de "Como você quer ser chamado?" (UX21 E9): cada app diz
+  /// quem vê o apelido.
+  final String nicknameSubtitle;
+
+  /// O aceite da política na pergunta do apelido (UX21 E9): cada app diz quem
+  /// vê os dados de estudo.
+  final String nicknameAcceptance;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +99,12 @@ class AuthGate extends StatelessWidget {
     if (requireNickname &&
         user != null &&
         (user.nickname ?? '').trim().isEmpty) {
-      return _NicknameStep(store: store, user: user);
+      return _NicknameStep(
+        store: store,
+        user: user,
+        subtitle: nicknameSubtitle,
+        acceptance: nicknameAcceptance,
+      );
     }
     return child;
   }
@@ -185,10 +208,17 @@ class _ReconnectScreen extends StatelessWidget {
 /// de privacidade — com o aviso para quem tem menos de 12 anos (o aceite do
 /// responsável é dado no formulário da plataforma).
 class _NicknameStep extends StatelessWidget {
-  const _NicknameStep({required this.store, required this.user});
+  const _NicknameStep({
+    required this.store,
+    required this.user,
+    required this.subtitle,
+    required this.acceptance,
+  });
 
   final AuthStore store;
   final AuthUser user;
+  final String subtitle;
+  final String acceptance;
 
   @override
   Widget build(BuildContext context) => BlocProvider(
@@ -212,8 +242,7 @@ class _NicknameStep extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'O Zywny te chama pelo apelido. Ele fica só no seu aparelho, e é o '
-          'que o seu tutor vê.',
+          subtitle,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: kInkCaption),
@@ -261,10 +290,9 @@ class _NicknameStep extends StatelessWidget {
       onChanged: (v) => cubit.mudarAceite(v ?? false),
       controlAffinity: ListTileControlAffinity.leading,
       contentPadding: EdgeInsets.zero,
-      title: const Text(
-        'Li a política de privacidade e aceito o uso dos meus dados de '
-        'estudo (o tutor vê o que eu pratico).',
-        style: TextStyle(fontSize: 13, height: 1.35),
+      title: Text(
+        acceptance,
+        style: const TextStyle(fontSize: 13, height: 1.35),
       ),
     ),
   ];
