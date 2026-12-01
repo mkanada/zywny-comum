@@ -30,6 +30,7 @@ import 'practice_mode.dart';
 import 'practice_report.dart';
 import 'practice_session.dart';
 import 'repeat_ladder.dart';
+import 'round_log.dart';
 import 'shift_detector.dart';
 import 'wrong_mark.dart';
 
@@ -880,8 +881,24 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// Verdicts da sessão + o compasso de cada um, para o [report].
   final List<ReportEntry> _entries = [];
 
+  /// O registro da rodada para o relatório detalhado (TC13), só de acréscimo.
+  final List<LoggedVerdict> _verdictLog = [];
+  final List<LoggedRung> _rungLog = [];
+
+  /// O degrau que toca agora (o trecho que repete e a tentativa dele); `null`
+  /// fora da escada. Os vereditos dentro do trecho levam a tentativa.
+  ({int first, int last, int attempt})? _rungNow;
+
   /// Resumo do que foi avaliado até agora.
   PracticeReport get report => PracticeReport(_entries, speed: scheduler.speed);
+
+  /// O registro inteiro da rodada (TC13): só cresce, nunca é cortado pela volta
+  /// da escada (ao contrário do [report]).
+  List<LoggedVerdict> get verdictLog => List.unmodifiable(_verdictLog);
+
+  /// Os degraus da escada que começaram na rodada (TC13), na ordem. Também só
+  /// cresce.
+  List<LoggedRung> get rungLog => List.unmodifiable(_rungLog);
 
   /// `true` se já houve algum veredito (para decidir se vale mostrar o
   /// resumo).
@@ -1315,6 +1332,8 @@ class PracticeCubit extends Cubit<PracticeState> {
     final startMs = _measureStartMs(span.first);
     final endMs = _measureEndMs(span.last);
     final attempt = _rewindBook.rewind(measure, from: span.first);
+    // `rewind` devolve 2 na primeira repetição; o registro conta 1.
+    _logRung(measure, span, attempt - 1, ladder);
     _keyLog.clear();
     _dropAfter(measure);
     scheduler.setSpeed(rung.speed ?? _baseSpeed);
@@ -1446,6 +1465,36 @@ class PracticeCubit extends Cubit<PracticeState> {
     _publish(notice: RepeatNotice.none);
   }
 
+  /// Grava o degrau que começou no registro da rodada (TC13) e o põe como o
+  /// degrau em curso, para os vereditos do trecho levarem a tentativa. [attempt]
+  /// é a repetição: 1 na primeira.
+  void _logRung(
+    int measure,
+    ({int first, int last}) span,
+    int attempt,
+    RepeatLadder ladder,
+  ) {
+    _rungNow = (first: span.first, last: span.last, attempt: attempt);
+    _rungLog.add(
+      LoggedRung(
+        measure: measure,
+        first: span.first,
+        last: span.last,
+        attempt: attempt,
+        rungIndex: ladder.index,
+        rungCount: ladder.length,
+        speed: ladder.current.speed,
+      ),
+    );
+  }
+
+  /// A tentativa da escada que vale para o compasso [index]: 0 fora dela.
+  int _attemptAt(int index) {
+    final now = _rungNow;
+    if (now == null || index < now.first || index > now.last) return 0;
+    return now.attempt;
+  }
+
   /// Solta a escada (parar, ou a rodada acabou): sem aviso pendente.
   void _cancelRepeat() {
     _holdTimer?.cancel();
@@ -1454,6 +1503,7 @@ class PracticeCubit extends Cubit<PracticeState> {
     _listen = RepeatListen.none;
     _replayRun++;
     _ladder = null;
+    _rungNow = null;
     scheduler.metronomeMuted = false;
     _repeatHold = false;
     _countInHold = false;
@@ -1752,6 +1802,17 @@ class PracticeCubit extends Cubit<PracticeState> {
             : (_wait?.state?.onMs ?? _lastPlayedMusicalMs));
     final index = _measureAt(ms);
     _entries.add(ReportEntry(verdict, index, pass: passOf?.call(index) ?? 1));
+    _verdictLog.add(
+      LoggedVerdict(
+        kind: verdict.kind,
+        pitch: verdict.pitch,
+        deltaMs: verdict.deltaMs,
+        ms: ms,
+        measureIndex: index,
+        eventId: verdict.eventId,
+        attempt: _attemptAt(index),
+      ),
+    );
     if (rewindOnError &&
         (verdict.kind == PracticeVerdictKind.wrong ||
             verdict.kind == PracticeVerdictKind.missed)) {
@@ -1826,6 +1887,15 @@ class PracticeCubit extends Cubit<PracticeState> {
       ),
     );
     final mark = _markWrong(verdict.pitch);
+    // O `wrong` não tem `eventId`, e a coluna dele só existe agora (`_markWrong`):
+    // ela entra no último veredito do registro, que é este (`_record` acabou de
+    // gravá-lo).
+    if (mark != null && _verdictLog.isNotEmpty) {
+      final last = _verdictLog.length - 1;
+      _verdictLog[last] = _verdictLog[last].withTargets(
+        List.unmodifiable(mark.targetIds),
+      );
+    }
     ghosts?.press(
       verdict.pitch,
       targetIds: mark == null || _wait != null ? null : mark.targetIds,
