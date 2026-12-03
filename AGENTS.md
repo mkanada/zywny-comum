@@ -36,3 +36,20 @@ partitura). O guia completo, com as regras dos motores, está em
   compara com `tool/catraca_bloc.txt`, que só tem linhas `# framework: …`. Arquivo novo
   com `setState`/`ValueNotifier`/`ListenableBuilder` quebra a catraca; um dono de objeto
   do framework entra com a marca e o motivo.
+
+# Regra de projeto: o design system (`zywny_ui`)
+
+As telas dos três repositórios usam o pacote `zywny_ui` (`zywny-comum/packages/zywny_ui`).
+O guia completo é o `README.md` dele; o plano, `zywny-aprendizado/docs/plano/DS00-design-system.md`.
+
+- **Cor, espaço, raio e fonte vêm dos tokens** (`context.zt.colors.ink`, `context.zt.space.m`,
+  `context.zt.radius.l`, `context.zt.text.caption`); nada de `Color(0x…)`, `Colors.xxx`,
+  `fontSize: 14`, `BorderRadius.circular(8)` ou `SizedBox(height: 12)` com número em código novo.
+- **Use o componente do DS** (`ZCard`, `ZSection`, `ZListRow`, `ZPill`, `ZBanner`,
+  `showZConfirm`…) antes de escrever um local; os botões são os do Material, um
+  `FilledButton` por tela.
+- O tema é `buildAppTheme(ZywnyTokens.classic)`; o catálogo de todos os componentes abre com
+  sete toques no cabeçalho de "Sobre o Zywny" ou Ctrl+Shift+D.
+- **Catraca:** `zywny-comum/tool/catraca_estilo.sh <repo>` roda no `just qualidade` e compara
+  com `tool/catraca_estilo.txt`; arquivo novo com valor solto quebra, e a exceção leva
+  `# exceção: motivo` no registro.

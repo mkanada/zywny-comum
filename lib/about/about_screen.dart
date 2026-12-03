@@ -6,13 +6,19 @@
 // terminaram (1819, 1821 ou 1822), por isso o texto diz só "a partir de
 // 1816".
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../ui/brand.dart';
 import '../ui/theme.dart';
 import 'about_cubit.dart';
+
+/// O alvo dos sete toques: o cabeçalho vinho, com a versão.
+const Key kAboutCatalogTapKey = ValueKey<String>('sobre-catalogo');
 
 /// O motto da abertura (`SplashScreen`); aqui, no cabeçalho.
 const String kAboutMotto = 'Todo grande pianista começou na primeira tecla.';
@@ -70,35 +76,57 @@ class _AboutView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: kLibraryCardBg,
-      appBar: AppBar(
-        title: const Text('Sobre o Zywny'),
+    return BlocListener<AboutCubit, AboutState>(
+      listenWhen: (a, b) => b.catalogOpens > a.catalogOpens,
+      listener: (context, _) =>
+          unawaited(Navigator.of(context).push(zCatalogRoute())),
+      child: Scaffold(
         backgroundColor: kLibraryCardBg,
-        surfaceTintColor: Colors.transparent,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            // Rolagem simples, sem `ListView`: o conteúdo é curto, e assim
-            // tudo está montado (leitor de tela, busca de texto).
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BlocSelector<AboutCubit, AboutState, String>(
-                    selector: (state) => state.version,
-                    builder: (context, version) => _Header(version: version),
-                  ),
-                  const SizedBox(height: 26),
-                  ..._nameSection(),
-                  const SizedBox(height: 18),
-                  ..._aimSection(),
-                  const SizedBox(height: 18),
-                  ..._creditsSection(context),
-                ],
+        appBar: AppBar(
+          title: const Text('Sobre o Zywny'),
+          backgroundColor: kLibraryCardBg,
+          surfaceTintColor: Colors.transparent,
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              // Rolagem simples, sem `ListView`: o conteúdo é curto, e assim
+              // tudo está montado (leitor de tela, busca de texto).
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BlocSelector<AboutCubit, AboutState, String>(
+                      selector: (state) => state.version,
+                      // DS04: sete toques no cabeçalho (o da versão) abrem o
+                      // catálogo do design system; o cabeçalho inteiro, porque a
+                      // versão some quando o aparelho não a informa. Um
+                      // `Listener`, não um `GestureDetector`: o detector de
+                      // toque entra na arena e atrasa a rolagem que começa no
+                      // cabeçalho até o dedo passar da folga (18 dp).
+                      builder: (context, version) => Listener(
+                        key: kAboutCatalogTapKey,
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: (e) =>
+                            context.read<AboutCubit>().pressHeader(e.position),
+                        onPointerUp: (e) => context
+                            .read<AboutCubit>()
+                            .releaseHeader(e.position),
+                        onPointerCancel: (_) =>
+                            context.read<AboutCubit>().cancelHeader(),
+                        child: _Header(version: version),
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    ..._nameSection(),
+                    const SizedBox(height: 18),
+                    ..._aimSection(),
+                    const SizedBox(height: 18),
+                    ..._creditsSection(context),
+                  ],
+                ),
               ),
             ),
           ),
@@ -190,10 +218,8 @@ class _AboutView extends StatelessWidget {
     Align(
       alignment: Alignment.centerLeft,
       child: OutlinedButton.icon(
-        onPressed: () => openLicenses(
-          context,
-          context.read<AboutCubit>().state.version,
-        ),
+        onPressed: () =>
+            openLicenses(context, context.read<AboutCubit>().state.version),
         icon: const Icon(Icons.description_outlined, size: 18),
         label: const Text('Licenças de código aberto'),
       ),

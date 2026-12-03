@@ -11,6 +11,9 @@ void main() {
 
       expect(estado.copyWith(), estado);
       expect(estado.copyWith(version: 'Versão 2.0.0').version, 'Versão 2.0.0');
+      expect(estado.copyWith(catalogTaps: 3).catalogTaps, 3);
+      expect(estado.copyWith(catalogOpens: 1).catalogOpens, 1);
+      expect(estado.copyWith(catalogTaps: 3).catalogOpens, 0);
     });
 
     test('é igual pelo valor (Equatable)', () {
@@ -21,6 +24,10 @@ void main() {
       expect(
         const AboutState(version: 'x'),
         isNot(equals(const AboutState(version: 'y'))),
+      );
+      expect(
+        const AboutState(catalogOpens: 1),
+        isNot(equals(const AboutState(catalogOpens: 2))),
       );
     });
   });
@@ -41,17 +48,87 @@ void main() {
       expect: () => [const AboutState(version: 'Versão 1.0.3 (4)')],
     );
 
-    test('se a tela fechar antes da versão chegar, não emite nem lança', () async {
-      final versao = Completer<String>();
-      final cubit = AboutCubit(loadVersion: () => versao.future);
+    test(
+      'se a tela fechar antes da versão chegar, não emite nem lança',
+      () async {
+        final versao = Completer<String>();
+        final cubit = AboutCubit(loadVersion: () => versao.future);
 
-      final carga = cubit.load();
-      await cubit.close();
-      versao.complete('Versão 1.0.3 (4)');
+        final carga = cubit.load();
+        await cubit.close();
+        versao.complete('Versão 1.0.3 (4)');
 
-      await expectLater(carga, completes);
-      expect(cubit.isClosed, isTrue);
-      expect(cubit.state.version, '', reason: 'o estado não mudou depois do close');
-    });
+        await expectLater(carga, completes);
+        expect(cubit.isClosed, isTrue);
+        expect(
+          cubit.state.version,
+          '',
+          reason: 'o estado não mudou depois do close',
+        );
+      },
+    );
+
+    blocTest<AboutCubit, AboutState>(
+      'seis toques só contam',
+      build: () => AboutCubit(loadVersion: () async => ''),
+      act: (cubit) {
+        for (var i = 0; i < 6; i++) {
+          cubit.tapHeader();
+        }
+      },
+      expect: () => [for (var i = 1; i <= 6; i++) AboutState(catalogTaps: i)],
+    );
+
+    blocTest<AboutCubit, AboutState>(
+      'o sétimo pede o catálogo e zera',
+      build: () => AboutCubit(loadVersion: () async => ''),
+      act: (cubit) {
+        for (var i = 0; i < kAboutCatalogTaps; i++) {
+          cubit.tapHeader();
+        }
+      },
+      expect: () => [
+        for (var i = 1; i < kAboutCatalogTaps; i++) AboutState(catalogTaps: i),
+        const AboutState(catalogTaps: 0, catalogOpens: 1),
+      ],
+    );
+
+    blocTest<AboutCubit, AboutState>(
+      'quatorze toques pedem duas vezes',
+      build: () => AboutCubit(loadVersion: () async => ''),
+      act: (cubit) {
+        for (var i = 0; i < kAboutCatalogTaps * 2; i++) {
+          cubit.tapHeader();
+        }
+      },
+      verify: (cubit) {
+        expect(cubit.state.catalogTaps, 0);
+        expect(cubit.state.catalogOpens, 2);
+      },
+    );
+
+    blocTest<AboutCubit, AboutState>(
+      'apertar e soltar no mesmo lugar é um toque',
+      build: () => AboutCubit(loadVersion: () async => ''),
+      act: (cubit) {
+        cubit.pressHeader(const Offset(10, 10));
+        cubit.releaseHeader(const Offset(15, 20));
+      },
+      expect: () => [const AboutState(catalogTaps: 1)],
+    );
+
+    blocTest<AboutCubit, AboutState>(
+      'arrasto, cancelamento e soltar sem apertar não contam',
+      build: () => AboutCubit(loadVersion: () async => ''),
+      act: (cubit) {
+        cubit.pressHeader(const Offset(10, 10));
+        cubit.releaseHeader(const Offset(10, 10 + kAboutTapSlop + 1));
+        cubit.pressHeader(const Offset(10, 10));
+        cubit.cancelHeader();
+        cubit.releaseHeader(const Offset(10, 10));
+        cubit.releaseHeader(const Offset(10, 10));
+      },
+      expect: () => <AboutState>[],
+    );
   });
 }

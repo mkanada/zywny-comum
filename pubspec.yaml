@@ -18,6 +18,7 @@ workspace:
   - packages/zywny_auth
   - packages/zywny_bloc
   - packages/zywny_clock
+  - packages/zywny_ui
 
 dependencies:
   flutter:
@@ -42,6 +43,9 @@ dependencies:
   # no código (a migração vem em CT05b a CT05f).
   zywny_clock:
     path: packages/zywny_clock
+  # Design system (DS01): tokens, tema e componentes.
+  zywny_ui:
+    path: packages/zywny_ui
 
   cupertino_icons: ^1.0.8
   file_selector: ^1.0.3
