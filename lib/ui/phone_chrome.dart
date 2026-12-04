@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:zywny_ui/zywny_ui.dart';
+
 import '../practice/hand.dart';
 import '../practice/study_mode.dart';
 import 'side_panel.dart';
-import 'theme.dart';
 import 'widgets.dart';
 
 /// Peças de tela do celular em paisagem — artboards `Celular*` do artefato
@@ -107,17 +108,18 @@ class PhoneRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Container(
       width: kPhoneRailWidth,
       padding: const EdgeInsets.fromLTRB(0, 10, 0, 14),
-      decoration: const BoxDecoration(
-        color: kPanelSideBg,
-        border: Border(left: BorderSide(color: kBorderPanel)),
+      decoration: BoxDecoration(
+        color: t.colors.panelSide,
+        border: Border(left: BorderSide(color: t.colors.borderPanel)),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _playButton(),
+          _playButton(context),
           if (onListen != null)
             IconButton(
               key: tourKeys?.listen,
@@ -125,7 +127,7 @@ class PhoneRail extends StatelessWidget {
               onPressed: onListen,
               iconSize: 22,
               visualDensity: VisualDensity.compact,
-              color: kAccentDark,
+              color: t.colors.accentDark,
               icon: Icon(listening ? Icons.stop : Icons.hearing),
             ),
           if (showRestart)
@@ -135,7 +137,7 @@ class PhoneRail extends StatelessWidget {
               onPressed: onRestart,
               iconSize: 24,
               visualDensity: VisualDensity.compact,
-              color: kInk,
+              color: t.colors.ink,
               icon: const Icon(Icons.skip_previous),
             ),
           _RailButton(
@@ -151,7 +153,7 @@ class PhoneRail extends StatelessWidget {
             tooltip: 'Mais opções',
             onPressed: onOptions,
             iconSize: 22,
-            color: kIconQuiet,
+            color: t.colors.iconQuiet,
             icon: const Icon(Icons.more_horiz),
           ),
         ],
@@ -160,13 +162,13 @@ class PhoneRail extends StatelessWidget {
   }
 
   /// O botão de tocar (ou de pausar), com o ícone e o aviso que a tela manda.
-  Widget _playButton() => IconButton.filled(
+  Widget _playButton(BuildContext context) => IconButton.filled(
     key: tourKeys?.play,
     tooltip: playTooltip ?? (playing ? 'Pausar' : 'Tocar'),
     onPressed: onPlayPause,
     style: IconButton.styleFrom(
-      backgroundColor: kAccent,
-      foregroundColor: Colors.white,
+      backgroundColor: context.zt.colors.accent,
+      foregroundColor: context.zt.colors.onAccent,
       minimumSize: const Size(52, 52),
       maximumSize: const Size(52, 52),
     ),
@@ -235,10 +237,11 @@ class _RailButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Tooltip(
       message: tooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(t.radius.s),
         onTap: onTap,
         child: SizedBox(
           width: 64,
@@ -249,18 +252,9 @@ class _RailButton extends StatelessWidget {
               Text(
                 top,
                 maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  height: 1.15,
-                  color: kInk,
-                ),
+                style: t.text.bodyStrong.copyWith(height: 1.15),
               ),
-              Text(
-                bottom,
-                maxLines: 1,
-                style: const TextStyle(fontSize: 10.5, color: kInkCaption),
-              ),
+              Text(bottom, maxLines: 1, style: t.text.captionSmall),
             ],
           ),
         ),
@@ -311,12 +305,13 @@ class PhoneTitleBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Container(
       height: kPhoneTitleBarHeight,
       padding: const EdgeInsets.only(left: 6, right: 12),
-      decoration: const BoxDecoration(
-        color: kPanelSideBg,
-        border: Border(bottom: BorderSide(color: kBorderPanel)),
+      decoration: BoxDecoration(
+        color: t.colors.panelSide,
+        border: Border(bottom: BorderSide(color: t.colors.borderPanel)),
       ),
       child: Row(
         children: [
@@ -326,35 +321,36 @@ class PhoneTitleBar extends StatelessWidget {
             onPressed: onBack,
             iconSize: 22,
             visualDensity: VisualDensity.compact,
-            color: kInkCaption,
+            color: t.colors.inkCaption,
             icon: const Icon(Icons.arrow_back),
           ),
-          const SizedBox(width: 4),
+          SizedBox(width: t.space.xs),
           if (number case final number?) ...[
             Text(
               '$number',
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: kInkCaption,
+              style: t.text.bodyStrong.copyWith(
+                color: t.colors.inkCaption,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: t.space.s),
           ],
           Expanded(
             child: Text(
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: serifDisplay(fontSize: 18),
+              style: t.text.section,
             ),
           ),
           if (center case final center?) ...[
-            const SizedBox(width: 12),
+            SizedBox(width: t.space.m),
             Expanded(child: center),
           ],
-          for (final widget in trailing) ...[const SizedBox(width: 8), widget],
+          for (final widget in trailing) ...[
+            SizedBox(width: t.space.s),
+            widget,
+          ],
         ],
       ),
     );
@@ -379,12 +375,13 @@ class PhoneSoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return IconButton(
       tooltip: tooltip,
       onPressed: loading ? null : onPressed,
       iconSize: 22,
       visualDensity: VisualDensity.compact,
-      color: on ? kAccentDark : kInkCaption,
+      color: on ? t.colors.accentDark : t.colors.inkCaption,
       icon: loading
           ? const SizedBox(
               width: 18,
@@ -413,13 +410,14 @@ class PhoneKeyboardNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     if (compact) {
       return IconButton(
         tooltip: 'Conecte o teclado para praticar',
         onPressed: onTap,
         iconSize: 18,
         visualDensity: VisualDensity.compact,
-        color: kInkCaption,
+        color: t.colors.inkCaption,
         icon: const Icon(Icons.piano_off),
       );
     }
@@ -431,14 +429,14 @@ class PhoneKeyboardNotice extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.piano_off, size: 18, color: kInkCaption),
-            const SizedBox(width: 6),
+            Icon(Icons.piano_off, size: 18, color: t.colors.inkCaption),
+            SizedBox(width: t.space.xs),
             Flexible(
               child: Text(
                 'Conecte o teclado para praticar',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: kInkCaption),
+                style: t.text.captionSmall,
               ),
             ),
           ],
@@ -458,6 +456,7 @@ class ScoreTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -465,15 +464,15 @@ class ScoreTitle extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: serifDisplay(fontSize: 20).copyWith(height: 1.1),
+          style: t.text.section.copyWith(height: 1.1),
         ),
         if (caption case final caption?) ...[
-          const SizedBox(height: 1),
+          SizedBox(height: t.space.xxs),
           Text(
             caption,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, color: kInkCaption),
+            style: t.text.captionSmall,
           ),
         ],
       ],
@@ -489,12 +488,13 @@ class PhoneStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: kAccentSoftBg,
-        borderRadius: BorderRadius.circular(14),
+        color: t.colors.accentSoft,
+        borderRadius: BorderRadius.circular(t.radius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -502,18 +502,17 @@ class PhoneStatusPill extends StatelessWidget {
           Container(
             width: 7,
             height: 7,
-            decoration: const BoxDecoration(
-              color: kAccent,
+            decoration: BoxDecoration(
+              color: t.colors.accent,
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 6),
+          SizedBox(width: t.space.xs),
           Text(
             text,
-            style: const TextStyle(
-              fontSize: 12,
+            style: t.text.captionSmall.copyWith(
               fontWeight: FontWeight.w600,
-              color: kAccentDark,
+              color: t.colors.accentDark,
             ),
           ),
         ],
@@ -539,13 +538,17 @@ class PhoneCountersPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const bold = TextStyle(fontWeight: FontWeight.w700, fontSize: 12);
+    final t = context.zt;
+    final bold = t.text.captionSmall.copyWith(
+      fontWeight: FontWeight.w700,
+      color: t.colors.ink,
+    );
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: kLibraryCardBg,
-        borderRadius: BorderRadius.circular(14),
+        color: t.colors.card,
+        borderRadius: BorderRadius.circular(t.radius.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -553,24 +556,23 @@ class PhoneCountersPill extends StatelessWidget {
           Container(
             width: 10,
             height: 10,
-            decoration: const BoxDecoration(
-              color: kGoodColor,
+            decoration: BoxDecoration(
+              color: t.colors.good,
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 6),
+          SizedBox(width: t.space.xs),
           Text('$correct', style: bold),
-          const SizedBox(width: 12),
-          const Text(
+          SizedBox(width: t.space.m),
+          Text(
             '×',
-            style: TextStyle(
-              color: kBadColor,
+            style: t.text.body.copyWith(
+              color: t.colors.bad,
               fontWeight: FontWeight.w700,
-              fontSize: 15,
               height: 1,
             ),
           ),
-          const SizedBox(width: 4),
+          SizedBox(width: t.space.xs),
           Text('$mistakes', style: bold),
         ],
       ),
@@ -595,18 +597,19 @@ class PhoneScorePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     final percent = total == 0 ? null : hits * 100 ~/ total;
     final goal = goalPercent;
     final color = percent == null || goal == null
-        ? kInk
-        : (hits * 100 >= goal * total ? kGoodColor : kOkColor);
+        ? t.colors.ink
+        : (hits * 100 >= goal * total ? t.colors.good : t.colors.ok);
     const tabular = [FontFeature.tabularFigures()];
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: kLibraryCardBg,
-        borderRadius: BorderRadius.circular(14),
+        color: t.colors.card,
+        borderRadius: BorderRadius.circular(t.radius.pill),
       ),
       alignment: Alignment.center,
       child: Text.rich(
@@ -614,9 +617,8 @@ class PhoneScorePill extends StatelessWidget {
           children: [
             TextSpan(
               text: percent == null ? '—' : '$percent%',
-              style: TextStyle(
+              style: t.text.label.copyWith(
                 fontWeight: FontWeight.w700,
-                fontSize: 13,
                 color: color,
                 fontFeatures: tabular,
               ),
@@ -624,11 +626,7 @@ class PhoneScorePill extends StatelessWidget {
             if (goal != null)
               TextSpan(
                 text: ' · meta $goal%',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: kInkCaption,
-                  fontFeatures: tabular,
-                ),
+                style: t.text.captionSmall.copyWith(fontFeatures: tabular),
               ),
           ],
         ),
@@ -683,7 +681,11 @@ class PhoneOptionsDrawer extends StatelessWidget {
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [...top, if (!trailMode) ..._studyControls(), ...children],
+          children: [
+            ...top,
+            if (!trailMode) ..._studyControls(context),
+            ...children,
+          ],
         ),
       ),
     );
@@ -691,64 +693,70 @@ class PhoneOptionsDrawer extends StatelessWidget {
 
   /// Fora da trilha: o modo, a mão e o andamento (na trilha, quem manda é a
   /// etapa).
-  List<Widget> _studyControls() => [..._modeControls(), ..._handAndTempo()];
+  List<Widget> _studyControls(BuildContext context) => [
+    ..._modeControls(context),
+    ..._handAndTempo(context),
+  ];
 
   /// O modo de treino e a explicação dele.
-  List<Widget> _modeControls() => [
-    _Section(
-      label: 'MODO',
-      child: IgnorePointer(
-        ignoring: onModeChanged == null,
-        child: Opacity(
-          opacity: onModeChanged == null ? 0.5 : 1,
-          child: Segmented<StudyMode>(
-            value: mode,
-            options: StudyMode.values,
-            labelOf: (m) => m.label,
-            onChanged: (m) => onModeChanged?.call(m),
+  List<Widget> _modeControls(BuildContext context) {
+    final t = context.zt;
+    return [
+      _Section(
+        label: 'MODO',
+        child: IgnorePointer(
+          ignoring: onModeChanged == null,
+          child: Opacity(
+            opacity: onModeChanged == null ? 0.5 : 1,
+            child: Segmented<StudyMode>(
+              value: mode,
+              options: StudyMode.values,
+              labelOf: (m) => m.label,
+              onChanged: (m) => onModeChanged?.call(m),
+            ),
           ),
         ),
       ),
-    ),
-    Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Text(
-        mode.explanation,
-        style: const TextStyle(fontSize: 12, color: kInkCaption),
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(mode.explanation, style: t.text.captionSmall),
       ),
-    ),
-  ];
+    ];
+  }
 
   /// A mão do treino e o andamento (a barra e o número).
-  List<Widget> _handAndTempo() => [
-    const SizedBox(height: 10),
-    _Section(
-      label: 'MÃO',
-      child: Segmented<Hand>(
-        value: hand,
-        options: Hand.values,
-        labelOf: (h) => h.label,
-        onChanged: onHandChanged,
-      ),
-    ),
-    const SizedBox(height: 10),
-    Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        const _Caption('ANDAMENTO'),
-        Text(
-          '$tempoPercent%',
-          style: const TextStyle(fontSize: 13, color: kInk),
+  List<Widget> _handAndTempo(BuildContext context) {
+    final t = context.zt;
+    return [
+      SizedBox(height: t.space.s),
+      _Section(
+        label: 'MÃO',
+        child: Segmented<Hand>(
+          value: hand,
+          options: Hand.values,
+          labelOf: (h) => h.label,
+          onChanged: onHandChanged,
         ),
-      ],
-    ),
-    Slider(
-      value: tempoPercent.toDouble().clamp(25, 150),
-      min: 25,
-      max: 150,
-      onChanged: (v) => onTempoChanged(v.round()),
-    ),
-  ];
+      ),
+      SizedBox(height: t.space.s),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const _Caption('ANDAMENTO'),
+          Text(
+            '$tempoPercent%',
+            style: t.text.caption.copyWith(color: t.colors.ink),
+          ),
+        ],
+      ),
+      Slider(
+        value: tempoPercent.toDouble().clamp(25, 150),
+        min: 25,
+        max: 150,
+        onChanged: (v) => onTempoChanged(v.round()),
+      ),
+    ];
+  }
 }
 
 /// Linha de interruptor da gaveta (mesmo desenho de "Metrônomo" no artefato).
@@ -768,6 +776,7 @@ class PhoneToggleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return SizedBox(
       height: 40,
       child: Row(
@@ -775,7 +784,7 @@ class PhoneToggleRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+              style: t.text.label.copyWith(fontWeight: FontWeight.w500),
             ),
           ),
           Switch(value: value, onChanged: onChanged),
@@ -811,29 +820,32 @@ class PhoneSliderRow extends StatelessWidget {
   final ValueChanged<double>? onChangeEnd;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _Caption(label),
-          Text(
-            formatValue(value),
-            style: const TextStyle(fontSize: 13, color: kInk),
-          ),
-        ],
-      ),
-      Slider(
-        value: value.clamp(min, max),
-        min: min,
-        max: max,
-        divisions: divisions,
-        onChanged: onChanged,
-        onChangeEnd: onChangeEnd,
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final t = context.zt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _Caption(label),
+            Text(
+              formatValue(value),
+              style: t.text.caption.copyWith(color: t.colors.ink),
+            ),
+          ],
+        ),
+        Slider(
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          divisions: divisions,
+          onChanged: onChanged,
+          onChangeEnd: onChangeEnd,
+        ),
+      ],
+    );
+  }
 }
 
 /// Linha-botão da gaveta para o que não cabe num interruptor (abrir o
@@ -854,22 +866,20 @@ class PhoneActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(t.radius.s),
       onTap: onTap,
       child: SizedBox(
         height: 44,
         child: Row(
           children: [
-            Icon(icon, size: 20, color: kIconQuiet),
-            const SizedBox(width: 12),
+            Icon(icon, size: 20, color: t.colors.iconQuiet),
+            SizedBox(width: t.space.m),
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: t.text.label.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
             ?trailing,
@@ -902,7 +912,11 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [_Caption(label), const SizedBox(height: 4), child],
+    children: [
+      _Caption(label),
+      SizedBox(height: context.zt.space.xs),
+      child,
+    ],
   );
 }
 
@@ -914,11 +928,9 @@ class _Caption extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: const TextStyle(
-      fontSize: 11.5,
+    style: context.zt.text.captionSmall.copyWith(
       fontWeight: FontWeight.w600,
       letterSpacing: 0.7,
-      color: kInkCaption,
     ),
   );
 }

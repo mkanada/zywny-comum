@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'theme.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 /// Largura do painel lateral da partitura no celular.
 const double kPhoneSidePanelWidth = 400;
@@ -32,7 +32,7 @@ class PhoneSidePanel extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     return Stack(
       children: [
-        if (scrim) _scrim(),
+        if (scrim) _scrim(context),
         Positioned(
           right: 0,
           top: 0,
@@ -41,7 +41,7 @@ class PhoneSidePanel extends StatelessWidget {
               ? width * 0.6
               : kPhoneSidePanelWidth,
           child: Material(
-            color: kSurface,
+            color: context.zt.colors.surface,
             elevation: 8,
             child: SafeArea(
               left: false,
@@ -50,7 +50,7 @@ class PhoneSidePanel extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _header(),
+                    _header(context),
                     Expanded(child: child),
                   ],
                 ),
@@ -63,39 +63,38 @@ class PhoneSidePanel extends StatelessWidget {
   }
 
   /// O véu que fecha o painel ao toque (só quando há [scrim]).
-  Widget _scrim() => Positioned.fill(
+  Widget _scrim(BuildContext context) => Positioned.fill(
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onClose,
-      child: const ColoredBox(color: kScrim),
+      child: ColoredBox(color: context.zt.colors.scrim),
     ),
   );
 
   /// O título do painel e o botão de fechar.
-  Widget _header() => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Expanded(
-        child: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: kInk,
+  Widget _header(BuildContext context) {
+    final t = context.zt;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.text.bodyStrong,
           ),
         ),
-      ),
-      IconButton(
-        tooltip: 'Fechar',
-        onPressed: onClose,
-        iconSize: 20,
-        color: kIconQuiet,
-        icon: const Icon(Icons.close),
-      ),
-    ],
-  );
+        IconButton(
+          tooltip: 'Fechar',
+          onPressed: onClose,
+          iconSize: 20,
+          color: t.colors.iconQuiet,
+          icon: const Icon(Icons.close),
+        ),
+      ],
+    );
+  }
 }
 
 /// Um painel lateral como rota modal: devolve o que o corpo [builder] der em

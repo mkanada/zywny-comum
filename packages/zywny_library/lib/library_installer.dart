@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import 'library_package.dart';
 import 'library_cubit.dart';
@@ -184,7 +185,7 @@ class _BusyDialog extends StatelessWidget {
               height: 24,
               child: CircularProgressIndicator(strokeWidth: 3),
             ),
-            const SizedBox(width: 20),
+            const ZGap.horizontal(ZSpace.l),
             Expanded(child: Text(message)),
           ],
         ),

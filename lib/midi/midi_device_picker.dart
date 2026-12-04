@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../ui/device_kind.dart';
-import '../ui/theme.dart';
 
 import 'package:zywny_midi/midi_device_manager.dart';
 import 'package:zywny_midi/midi_labels.dart';
@@ -70,7 +70,7 @@ class MidiStatusPill extends StatelessWidget {
           // Só o ícone: teclado (verde) ou teclado riscado — a palavra
           // sobrava ao lado dele.
           child: Material(
-            color: kChipBg,
+            color: context.zt.colors.chip,
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -81,7 +81,9 @@ class MidiStatusPill extends StatelessWidget {
                 child: Icon(
                   connected ? Icons.piano : Icons.piano_off,
                   size: 22,
-                  color: connected ? kGoodColor : kInk,
+                  color: connected
+                      ? context.zt.colors.good
+                      : context.zt.colors.ink,
                 ),
               ),
             ),
@@ -194,7 +196,7 @@ Widget _pickerBody(
           'Não deu para conectar. $error',
           style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
-        const SizedBox(height: 8),
+        const ZGap(ZSpace.s),
       ],
       if (devices.isEmpty)
         _noDevices(context, deviceManager, search)
@@ -227,13 +229,13 @@ Widget _noDevices(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.piano_off, size: 36, color: kInkCaption),
-        const SizedBox(height: 8),
+        Icon(Icons.piano_off, size: 36, color: context.zt.colors.inkCaption),
+        const ZGap(ZSpace.s),
         Text(
           unavailableText?.title ?? 'Nenhum teclado encontrado',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          style: context.zt.text.bodyStrong,
         ),
-        const SizedBox(height: 6),
+        const ZGap(ZSpace.xs),
         Text(
           unavailableText?.body ??
               midiHelpText(
@@ -242,14 +244,14 @@ Widget _noDevices(
               ),
         ),
         if (bluetoothNote != null) ...[
-          const SizedBox(height: 8),
+          const ZGap(ZSpace.s),
           Text(
             bluetoothNote,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ],
         if (unavailableText == null || unavailableText.action != null) ...[
-          const SizedBox(height: 12),
+          const ZGap(ZSpace.m),
           _searchButton(search, unavailableText?.action),
         ],
       ],

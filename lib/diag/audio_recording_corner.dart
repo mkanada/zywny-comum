@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import 'audio_recording_cubit.dart';
 import 'audio_recording_service.dart';
@@ -70,7 +71,8 @@ class AudioRecordingCorner extends StatelessWidget {
                     context.read<AudioRecordingCubit>().pontoSolto(e.pointer),
               ),
             ),
-            if (state.gravando || state.aviso != null) _noticeChip(state),
+            if (state.gravando || state.aviso != null)
+              _noticeChip(context, state),
           ],
         ),
       ),
@@ -78,48 +80,53 @@ class AudioRecordingCorner extends StatelessWidget {
   );
 
   /// O aviso de gravação (com o tempo) ou a última nota, no canto de baixo.
-  Widget _noticeChip(AudioRecordingState state) => Positioned(
-    left: 8,
-    bottom: 8,
-    child: IgnorePointer(
-      child: Directionality(
-        textDirection: TextDirection.ltr,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: const Color(0xCC000000),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (state.gravando) ...[
-                  const Icon(
-                    Icons.fiber_manual_record,
-                    color: Color(0xFFFF3B30),
-                    size: 14,
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  state.gravando
-                      ? 'Gravando ${_formatar(state.decorrido)}'
-                      : state.aviso!,
-                  style: const TextStyle(
-                    color: Color(0xFFFFFFFF),
-                    fontSize: 12,
-                    decoration: TextDecoration.none,
-                    fontWeight: FontWeight.w500,
-                  ),
+  Widget _noticeChip(BuildContext context, AudioRecordingState state) =>
+      Positioned(
+        left: 8,
+        bottom: 8,
+        child: IgnorePointer(
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.zt.colors.scrim,
+                borderRadius: BorderRadius.circular(context.zt.radius.m),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (state.gravando) ...[
+                      const Icon(
+                        Icons.fiber_manual_record,
+                        // O vermelho de "gravando" (o do iOS), não o de erro
+                        // do app: fica como está, para exceção na catraca.
+                        color: Color(0xFFFF3B30),
+                        size: 14,
+                      ),
+                      const ZGap.horizontal(ZSpace.xs),
+                    ],
+                    Text(
+                      state.gravando
+                          ? 'Gravando ${_formatar(state.decorrido)}'
+                          : state.aviso!,
+                      style: context.zt.text.captionSmall.copyWith(
+                        color: context.zt.colors.onAccent,
+                        fontWeight: FontWeight.w500,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 
   /// "mm:ss", como o aviso da gravação mostra.
   static String _formatar(Duration decorrido) {

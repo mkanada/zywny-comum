@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zywny_audio/native_sound_engine.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import 'sound_engine_debug_cubit.dart';
 
@@ -52,7 +53,7 @@ class _SoundEngineDebugView extends StatelessWidget {
                   icon: const Icon(Icons.graphic_eq),
                   label: const Text('Tocar escala de teste (.sf2)'),
                 ),
-                const SizedBox(width: 12),
+                const ZGap.horizontal(ZSpace.m),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

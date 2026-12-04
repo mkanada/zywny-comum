@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import 'package:zywny_midi/midi_device_manager.dart';
 
@@ -61,7 +62,7 @@ class MidiMonitorPanel extends StatelessWidget {
             const Divider(height: 1),
             _deviceLine(context),
             _keyboardPaint(context),
-            const SizedBox(height: 8),
+            const ZGap(ZSpace.s),
             const Divider(height: 1),
             Expanded(child: _messagesArea(context)),
           ],

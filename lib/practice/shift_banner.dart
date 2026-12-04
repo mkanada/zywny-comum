@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
 import 'package:zywny_midi/midi_input_service.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import 'shift_detector.dart';
 import 'shift_notice_cubit.dart';
@@ -129,31 +130,31 @@ class _ShiftBannerView extends StatelessWidget {
       selector: (state) => state.shown,
       builder: (context, notice) {
         if (notice == null) return const SizedBox.shrink();
+        final t = context.zt;
         final scheme = Theme.of(context).colorScheme;
         return Align(
           alignment: Alignment.topCenter,
           child: Padding(
-            padding: const EdgeInsets.all(8),
+            padding: EdgeInsets.all(t.space.s),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: Material(
                 key: const ValueKey('shift-banner'),
                 color: scheme.inverseSurface,
                 elevation: 3,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(t.radius.s),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(t.radius.s),
                   onTap: context.read<ShiftBannerCubit>().fechar,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: t.space.m,
+                      vertical: t.space.s,
                     ),
                     child: Text(
                       notice.message,
-                      style: TextStyle(
+                      style: t.text.body.copyWith(
                         color: scheme.onInverseSurface,
-                        fontSize: 15,
                       ),
                     ),
                   ),

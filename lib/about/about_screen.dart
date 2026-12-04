@@ -14,7 +14,6 @@ import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
 import '../ui/brand.dart';
-import '../ui/theme.dart';
 import 'about_cubit.dart';
 
 /// O alvo dos sete toques: o cabeçalho vinho, com a versão.
@@ -76,15 +75,16 @@ class _AboutView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return BlocListener<AboutCubit, AboutState>(
       listenWhen: (a, b) => b.catalogOpens > a.catalogOpens,
       listener: (context, _) =>
           unawaited(Navigator.of(context).push(zCatalogRoute())),
       child: Scaffold(
-        backgroundColor: kLibraryCardBg,
+        backgroundColor: t.colors.card,
         appBar: AppBar(
           title: const Text('Sobre o Zywny'),
-          backgroundColor: kLibraryCardBg,
+          backgroundColor: t.colors.card,
           surfaceTintColor: Colors.transparent,
         ),
         body: SafeArea(
@@ -94,7 +94,12 @@ class _AboutView extends StatelessWidget {
               // Rolagem simples, sem `ListView`: o conteúdo é curto, e assim
               // tudo está montado (leitor de tela, busca de texto).
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                padding: EdgeInsets.fromLTRB(
+                  t.space.l,
+                  t.space.xs,
+                  t.space.l,
+                  t.space.xl,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -119,11 +124,11 @@ class _AboutView extends StatelessWidget {
                         child: _Header(version: version),
                       ),
                     ),
-                    const SizedBox(height: 26),
+                    const ZGap(ZSpace.xl),
                     ..._nameSection(),
-                    const SizedBox(height: 18),
+                    const ZGap(ZSpace.l),
                     ..._aimSection(),
-                    const SizedBox(height: 18),
+                    const ZGap(ZSpace.l),
                     ..._creditsSection(context),
                   ],
                 ),
@@ -137,91 +142,114 @@ class _AboutView extends StatelessWidget {
 
   /// De onde vem o nome: o professor de Chopin e o que o nome quer dizer.
   List<Widget> _nameSection() => const [
-    _Section(title: 'De onde vem o nome'),
-    _Paragraph(
-      'Wojciech Żywny (1756–1842) foi violinista, pianista e '
-      'professor. Nasceu na Boêmia, hoje República Tcheca, e viveu '
-      'em Varsóvia, onde, a partir de 1816, ensinou piano a um '
-      'menino de seis anos chamado Frédéric Chopin.',
-    ),
-    _Paragraph(
-      'Żywny deu a Chopin o alicerce: as primeiras lições, o gosto '
-      'por Bach e Mozart, a alegria de tocar. E, segundo se conta, '
-      'teve a humildade de admitir quando o aluno já não tinha '
-      'mais o que aprender com ele.',
-    ),
-    _Paragraph(
-      'O nome do app é uma homenagem a esse professor: o de quem '
-      'ensina a primeira tecla, com paciência, para que o aluno '
-      'possa ir mais longe do que ele. No app, o Ż perdeu o ponto: '
-      'Zywny. Lê-se, mais ou menos, “JÍV-ni”.',
+    ZSection(
+      title: 'De onde vem o nome',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Paragraph(
+            'Wojciech Żywny (1756–1842) foi violinista, pianista e '
+            'professor. Nasceu na Boêmia, hoje República Tcheca, e viveu '
+            'em Varsóvia, onde, a partir de 1816, ensinou piano a um '
+            'menino de seis anos chamado Frédéric Chopin.',
+          ),
+          _Paragraph(
+            'Żywny deu a Chopin o alicerce: as primeiras lições, o gosto '
+            'por Bach e Mozart, a alegria de tocar. E, segundo se conta, '
+            'teve a humildade de admitir quando o aluno já não tinha '
+            'mais o que aprender com ele.',
+          ),
+          _Paragraph(
+            'O nome do app é uma homenagem a esse professor: o de quem '
+            'ensina a primeira tecla, com paciência, para que o aluno '
+            'possa ir mais longe do que ele. No app, o Ż perdeu o ponto: '
+            'Zywny. Lê-se, mais ou menos, “JÍV-ni”.',
+          ),
+        ],
+      ),
     ),
   ];
 
   /// O que o Zywny quer ser: um professor de bolso, e as metas do app.
   List<Widget> _aimSection() => const [
-    _Section(title: 'O que o Zywny quer ser'),
-    _Paragraph(
-      'Um professor de bolso para quem toca teclado. A ideia é '
-      'simples: você toca de verdade, e o app escuta.',
-    ),
-    SizedBox(height: 4),
-    _Goal(
-      icon: Icons.piano,
-      lead: 'Treinar no seu teclado.',
-      text:
-          'Ligue um teclado MIDI e o Zywny acompanha cada nota que '
-          'você toca: espera por você (modo espera) ou anda no '
-          'ritmo da música (tempo real), e mostra o que acertou e '
-          'o que errou.',
-    ),
-    _Goal(
-      icon: Icons.school_outlined,
-      lead: 'Ensinar do zero.',
-      text:
-          'O curso inicial leva do teclado e da pauta até uma '
-          'peça a duas mãos. Professores podem escrever os seus '
-          'próprios cursos.',
-    ),
-    _Goal(
-      icon: Icons.route,
-      lead: 'Estudar com método.',
-      text:
-          'Cada música vira uma trilha de trechos curtos e etapas '
-          'que se liberam como fases de um jogo, do devagar ao '
-          'andamento real.',
-    ),
-    _Goal(
-      icon: Icons.library_music_outlined,
-      lead: 'Trazer a sua música.',
-      text:
-          'O Zywny não traz partituras: elas chegam em '
-          'bibliotecas que você instala. Dá para transpor para um '
-          'tom mais fácil, mudar o tamanho da notação e escolher '
-          'as cores.',
-    ),
-    _Goal(
-      icon: Icons.devices_outlined,
-      lead: 'Estar onde você estiver.',
-      text: 'No celular, no computador e no navegador.',
+    ZSection(
+      title: 'O que o Zywny quer ser',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Paragraph(
+            'Um professor de bolso para quem toca teclado. A ideia é '
+            'simples: você toca de verdade, e o app escuta.',
+          ),
+          ZGap(ZSpace.xs),
+          _Goal(
+            icon: Icons.piano,
+            lead: 'Treinar no seu teclado.',
+            text:
+                'Ligue um teclado MIDI e o Zywny acompanha cada nota que '
+                'você toca: espera por você (modo espera) ou anda no '
+                'ritmo da música (tempo real), e mostra o que acertou e '
+                'o que errou.',
+          ),
+          _Goal(
+            icon: Icons.school_outlined,
+            lead: 'Ensinar do zero.',
+            text:
+                'O curso inicial leva do teclado e da pauta até uma '
+                'peça a duas mãos. Professores podem escrever os seus '
+                'próprios cursos.',
+          ),
+          _Goal(
+            icon: Icons.route,
+            lead: 'Estudar com método.',
+            text:
+                'Cada música vira uma trilha de trechos curtos e etapas '
+                'que se liberam como fases de um jogo, do devagar ao '
+                'andamento real.',
+          ),
+          _Goal(
+            icon: Icons.library_music_outlined,
+            lead: 'Trazer a sua música.',
+            text:
+                'O Zywny não traz partituras: elas chegam em '
+                'bibliotecas que você instala. Dá para transpor para um '
+                'tom mais fácil, mudar o tamanho da notação e escolher '
+                'as cores.',
+          ),
+          _Goal(
+            icon: Icons.devices_outlined,
+            lead: 'Estar onde você estiver.',
+            text: 'No celular, no computador e no navegador.',
+          ),
+        ],
+      ),
     ),
   ];
 
   /// Os créditos (o Verovio e o som do piano) e as licenças.
   List<Widget> _creditsSection(BuildContext context) => [
-    const _Section(title: 'Créditos'),
-    const _Paragraph(
-      'As partituras são desenhadas com o Verovio. O som do piano '
-      'vem do soundfont TimGM6mb.',
-    ),
-    const SizedBox(height: 4),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: OutlinedButton.icon(
-        onPressed: () =>
-            openLicenses(context, context.read<AboutCubit>().state.version),
-        icon: const Icon(Icons.description_outlined, size: 18),
-        label: const Text('Licenças de código aberto'),
+    ZSection(
+      title: 'Créditos',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Paragraph(
+            'As partituras são desenhadas com o Verovio. O som do piano '
+            'vem do soundfont TimGM6mb.',
+          ),
+          const ZGap(ZSpace.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => openLicenses(
+                context,
+                context.read<AboutCubit>().state.version,
+              ),
+              icon: const Icon(Icons.description_outlined, size: 18),
+              label: const Text('Licenças de código aberto'),
+            ),
+          ),
+        ],
       ),
     ),
   ];
@@ -234,49 +262,47 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Container(
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      padding: EdgeInsets.all(t.space.xl),
       decoration: BoxDecoration(
         color: kBrandWine,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(t.radius.l),
       ),
       child: Column(
         children: [
           const MonogramZ(size: 84),
-          const SizedBox(height: 6),
-          const Text(
+          const ZGap(ZSpace.xs),
+          Text(
             'Zywny',
-            style: TextStyle(
+            style: t.text.display.copyWith(
               fontFamily: kBrandSerif,
               package: kBrandPackage,
               fontWeight: FontWeight.w600,
-              fontSize: 38,
               color: kBrandCream,
             ),
           ),
-          const SizedBox(height: 8),
-          const Text(
+          const ZGap(ZSpace.s),
+          Text(
             kAboutMotto,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: t.text.section.copyWith(
               fontFamily: kBrandSerif,
               package: kBrandPackage,
               fontStyle: FontStyle.italic,
               fontWeight: FontWeight.w500,
-              fontSize: 20,
               height: 1.3,
               color: kBrandSoft,
             ),
           ),
           if (version.isNotEmpty) ...[
-            const SizedBox(height: 14),
+            const ZGap(ZSpace.m),
             Text(
               version,
-              style: const TextStyle(
+              style: t.text.caption.copyWith(
                 fontFamily: kBrandSans,
                 package: kBrandPackage,
                 fontWeight: FontWeight.w500,
-                fontSize: 13,
                 color: kBrandMuted,
               ),
             ),
@@ -287,21 +313,6 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Semantics(
-      header: true,
-      child: Text(title, style: serifDisplay(fontSize: 26)),
-    ),
-  );
-}
-
 class _Paragraph extends StatelessWidget {
   const _Paragraph(this.text);
 
@@ -309,11 +320,8 @@ class _Paragraph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 15.5, height: 1.5, color: kInk),
-    ),
+    padding: EdgeInsets.only(bottom: context.zt.space.s),
+    child: Text(text, style: context.zt.text.body.copyWith(height: 1.5)),
   );
 }
 
@@ -326,21 +334,22 @@ class _Goal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: EdgeInsets.symmetric(vertical: t.space.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(
-              color: kAccentSoftBg,
+            decoration: BoxDecoration(
+              color: t.colors.accentSoft,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 20, color: kAccentDark),
+            child: Icon(icon, size: 20, color: t.colors.accentDark),
           ),
-          const SizedBox(width: 12),
+          const ZGap.horizontal(ZSpace.m),
           Expanded(
             child: Text.rich(
               TextSpan(
@@ -352,7 +361,7 @@ class _Goal extends StatelessWidget {
                   TextSpan(text: text),
                 ],
               ),
-              style: const TextStyle(fontSize: 15, height: 1.45, color: kInk),
+              style: t.text.body.copyWith(height: 1.45),
             ),
           ),
         ],

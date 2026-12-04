@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'theme.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 /// Controle segmentado (pílulas dentro de uma trilha cinza) — usado tanto
 /// no painel de opções (`OptionsPanel`) quanto na barra de transporte larga
@@ -28,11 +28,12 @@ class Segmented<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: kChipBg,
-        borderRadius: BorderRadius.circular(10),
+        color: t.colors.chip,
+        borderRadius: BorderRadius.circular(t.radius.s),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -66,14 +67,15 @@ class _SegmentButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1),
       child: Material(
-        color: selected ? kSurface : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        color: selected ? t.colors.surface : Colors.transparent,
+        borderRadius: BorderRadius.circular(t.radius.s),
         elevation: selected ? 1 : 0,
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(t.radius.s),
           onTap: onTap,
           child: Container(
             height: 32,
@@ -82,11 +84,9 @@ class _SegmentButton extends StatelessWidget {
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? kInk : kInkCaption,
-              ),
+              style: selected
+                  ? t.text.label
+                  : t.text.caption.copyWith(fontWeight: FontWeight.w500),
             ),
           ),
         ),

@@ -8,9 +8,9 @@ import 'package:zywny_audio/sound_engine.dart';
 
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_midi/midi_input_service.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../ui/side_panel.dart';
-import '../ui/theme.dart';
 import 'latency_calibration.dart';
 import 'measure_text.dart';
 import 'practice_report.dart';
@@ -109,6 +109,7 @@ class _LoopSheet extends StatelessWidget {
 
   Widget _corpo(BuildContext context, LoopSheetState state) {
     final cubit = context.read<LoopSheetCubit>();
+    final t = context.zt;
     return sheetBody(
       sidePanel: sidePanel,
       child: Column(
@@ -119,7 +120,7 @@ class _LoopSheet extends StatelessWidget {
             state.a == state.b
                 ? 'Repetir o compasso ${state.a + 1}'
                 : 'Repetir do compasso ${state.a + 1} ao ${state.b + 1}',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            style: t.text.bodyStrong,
           ),
           if (choice.total > 1) ...[
             _LoopSlider(
@@ -137,7 +138,7 @@ class _LoopSheet extends StatelessWidget {
               onCurrent: () => cubit.fim(choice.current),
             ),
           ],
-          const SizedBox(height: 8),
+          const ZGap(ZSpace.s),
           FilledButton(
             onPressed: () => Navigator.pop(context, (a: state.a, b: state.b)),
             child: const Text('Repetir este trecho'),
@@ -330,7 +331,7 @@ class _CalibrationDialog extends StatelessWidget {
                         '${result > kCalibrationWarnMs ? '\nAlta (> ${kCalibrationWarnMs.round()} ms) — fone Bluetooth?' : ''}',
           }),
           if (state.phase == CalibrationPhase.running) ...[
-            const SizedBox(height: 12),
+            const ZGap(ZSpace.m),
             LinearProgressIndicator(
               value: state.clicksPlayed / kCalibrationClicks,
             ),
@@ -442,6 +443,7 @@ class _PracticeSummarySheet extends StatelessWidget {
 
   Widget _corpo(BuildContext context, bool details) {
     final worst = report.worstMeasures();
+    final t = context.zt;
     return sheetBody(
       sidePanel: options.sidePanel,
       child: Column(
@@ -452,14 +454,14 @@ class _PracticeSummarySheet extends StatelessWidget {
             report.isEmpty
                 ? 'Nenhuma nota avaliada'
                 : 'Precisão ${(report.accuracy * 100).round()}%',
-            style: serifDisplay(fontSize: 22),
+            style: t.text.title,
           ),
-          if (!report.isEmpty) ..._counts(report, worst),
+          if (!report.isEmpty) ..._counts(context, report, worst),
           if (options.legend != null) ...[
-            const SizedBox(height: 12),
+            const ZGap(ZSpace.m),
             options.legend!,
           ],
-          const SizedBox(height: 12),
+          const ZGap(ZSpace.m),
           if (worst.isNotEmpty && options.onRepeatWorst != null)
             FilledButton(
               onPressed: () {
@@ -481,7 +483,8 @@ class _PracticeSummarySheet extends StatelessWidget {
               onPressed: context.read<PracticeSummaryCubit>().alternarDetalhes,
               child: Text(details ? 'Esconder detalhes' : 'Detalhes'),
             ),
-          if (details && !report.isEmpty) ..._detailRows(report, worst),
+          if (details && !report.isEmpty)
+            ..._detailRows(context, report, worst),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Fechar'),
@@ -493,36 +496,47 @@ class _PracticeSummarySheet extends StatelessWidget {
 
   /// As contagens (certas, fora do tempo, erradas, perdidas), o tempo e os
   /// compassos que deram mais trabalho.
-  List<Widget> _counts(PracticeReport report, List<MeasureStats> worst) => [
-    const SizedBox(height: 8),
-    Wrap(
-      spacing: 16,
-      runSpacing: 4,
-      children: [
-        _Stat('${report.correct}', 'certas', kGoodColor),
-        _Stat('${report.early + report.late}', 'fora do tempo', kOkColor),
-        _Stat('${report.wrong}', 'erradas', kBadColor),
-        _Stat('${report.missed}', 'perdidas', kLowScoreColor),
-      ],
-    ),
-    const SizedBox(height: 8),
-    Text(practiceTimingPhrase(report)),
-    if (worst.isNotEmpty) ...[
-      const SizedBox(height: 4),
-      Text(
-        'Deram mais trabalho: compassos '
-        '${joinMeasureNumbers([for (final m in worst) m.index + 1], ranges: false)}.',
+  List<Widget> _counts(
+    BuildContext context,
+    PracticeReport report,
+    List<MeasureStats> worst,
+  ) {
+    final t = context.zt;
+    return [
+      const ZGap(ZSpace.s),
+      Wrap(
+        spacing: 16,
+        runSpacing: 4,
+        children: [
+          _Stat('${report.correct}', 'certas', t.colors.good),
+          _Stat('${report.early + report.late}', 'fora do tempo', t.colors.ok),
+          _Stat('${report.wrong}', 'erradas', t.colors.bad),
+          _Stat('${report.missed}', 'perdidas', t.colors.lowScore),
+        ],
       ),
-    ],
-  ];
+      const ZGap(ZSpace.s),
+      Text(practiceTimingPhrase(report)),
+      if (worst.isNotEmpty) ...[
+        const ZGap(ZSpace.xs),
+        Text(
+          'Deram mais trabalho: compassos '
+          '${joinMeasureNumbers([for (final m in worst) m.index + 1], ranges: false)}.',
+        ),
+      ],
+    ];
+  }
 
   /// Os detalhes: a média e o desvio do atraso, e os compassos com erro.
-  List<Widget> _detailRows(PracticeReport report, List<MeasureStats> worst) => [
+  List<Widget> _detailRows(
+    BuildContext context,
+    PracticeReport report,
+    List<MeasureStats> worst,
+  ) => [
     Text(
       'Em média ${_signedMs(report.meanDeltaMs)} '
       '(desvio ${report.meanAbsDeltaMs.round()} ms'
       '${report.stdDevMs > 0 ? ', regularidade ±${report.stdDevMs.round()} ms' : ''})',
-      style: const TextStyle(color: kInkCaption),
+      style: TextStyle(color: context.zt.colors.inkCaption),
     ),
     for (final m in worst)
       Text(
@@ -531,7 +545,7 @@ class _PracticeSummarySheet extends StatelessWidget {
         '${m.wrong} erradas, ${m.missed} perdidas, '
         '${m.imprecise} fora do tempo',
       ),
-    const SizedBox(height: 8),
+    const ZGap(ZSpace.s),
   ];
 }
 
@@ -549,19 +563,22 @@ class _Stat extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
-      children: [
-        TextSpan(
-          text: value,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: color,
+  Widget build(BuildContext context) {
+    final t = context.zt;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: value,
+            style: TextStyle(
+              fontSize: t.text.section.fontSize,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
-        ),
-        TextSpan(text: ' $label'),
-      ],
-    ),
-  );
+          TextSpan(text: ' $label'),
+        ],
+      ),
+    );
+  }
 }

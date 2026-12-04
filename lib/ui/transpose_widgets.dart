@@ -5,8 +5,10 @@ import 'package:zywny_music/tone_choices.dart';
 import 'package:zywny_music/transposition.dart';
 
 import '../trail/trail_progress.dart' show StudiedTone;
+
+import 'package:zywny_ui/zywny_ui.dart';
+
 import 'phone_chrome.dart';
-import 'theme.dart';
 
 /// As peças de tela de "Transpor" (fase Q, docs/plano/Q08): o selo da
 /// partitura, as três escolhas da gaveta, a lista dos 12 tons e a linha
@@ -53,6 +55,7 @@ class TransposeSeal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Semantics(
       button: true,
       label: 'Transposição: $text',
@@ -65,23 +68,22 @@ class TransposeSeal extends StatelessWidget {
             height: 28,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: kAccentSoftBg,
-              borderRadius: BorderRadius.circular(14),
+              color: t.colors.accentSoft,
+              borderRadius: BorderRadius.circular(t.radius.pill),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.swap_vert, size: 15, color: kAccentDark),
-                const SizedBox(width: 5),
+                Icon(Icons.swap_vert, size: 15, color: t.colors.accentDark),
+                const ZGap.horizontal(ZSpace.xs),
                 Flexible(
                   child: Text(
                     text,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: t.text.captionSmall.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: kAccentDark,
+                      color: t.colors.accentDark,
                     ),
                   ),
                 ),
@@ -159,10 +161,7 @@ class TransposeSection extends StatelessWidget {
         if (alsoStudied case final text?)
           Padding(
             padding: const EdgeInsets.only(top: 2, bottom: 4),
-            child: Text(
-              text,
-              style: const TextStyle(fontSize: 12, color: kInkCaption),
-            ),
+            child: Text(text, style: context.zt.text.captionSmall),
           ),
       ],
     );
@@ -190,10 +189,7 @@ class _ChoiceRow extends StatelessWidget {
       onTap: onTap,
       trailing: caption == null
           ? null
-          : Text(
-              caption!,
-              style: const TextStyle(fontSize: 13, color: kInkCaption),
-            ),
+          : Text(caption!, style: context.zt.text.caption),
     );
   }
 }
@@ -222,9 +218,11 @@ Future<ToneChoice?> showToneList(
                       ? Icons.radio_button_checked
                       : Icons.radio_button_off,
                   size: 20,
-                  color: choice.fifths == currentFifths ? kAccent : kIconQuiet,
+                  color: choice.fifths == currentFifths
+                      ? context.zt.colors.accent
+                      : context.zt.colors.iconQuiet,
                 ),
-                const SizedBox(width: 12),
+                const ZGap.horizontal(ZSpace.m),
                 Expanded(child: Text(choice.label)),
               ],
             ),

@@ -1,42 +1,19 @@
-lib/about/about_screen.dart CO=0 CS=0 FS=6 BR=1 SB=9 K=6
-lib/app/general_settings_panel.dart CO=0 CS=1 FS=9 BR=1 SB=5 K=8
-lib/app/libraries_section.dart CO=0 CS=0 FS=1 BR=0 SB=0 K=2
-lib/app/splash_screen.dart CO=0 CS=0 FS=4 BR=1 SB=4 K=0
-lib/audio/sound_engine_debug_panel_native.dart CO=0 CS=0 FS=0 BR=0 SB=1 K=0
-lib/auth/account_settings_section.dart CO=0 CS=1 FS=1 BR=0 SB=0 K=1
-lib/auth/auth_gate.dart CO=0 CS=1 FS=4 BR=0 SB=13 K=4
-lib/auth/sign_in_screen.dart CO=1 CS=1 FS=3 BR=2 SB=8 K=12
-lib/diag/audio_recording_corner.dart CO=3 CS=0 FS=1 BR=1 SB=1 K=0
-lib/diag/audio_recording_help.dart CO=0 CS=0 FS=1 BR=0 SB=0 K=5
-lib/diag/bug_report_page.dart CO=0 CS=0 FS=4 BR=0 SB=14 K=9
-lib/midi/midi_device_picker.dart CO=0 CS=0 FS=1 BR=0 SB=5 K=4
-lib/midi/midi_monitor_panel.dart CO=0 CS=0 FS=0 BR=0 SB=1 K=0
+lib/auth/sign_in_screen.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: o azul da marca Google no botão "Entrar com Google" (a marca não muda com tema)
+lib/diag/audio_recording_corner.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: o vermelho de "gravando" (iOS), não o de erro do app
 lib/midi/piano_keyboard.dart CO=2 CS=5 FS=0 BR=0 SB=0 K=0 # exceção: o teclado de piano
 lib/practice/count_in_overlay.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a contagem sobre a partitura
-lib/practice/latency_meter_screen.dart CO=0 CS=0 FS=5 BR=0 SB=11 K=6
-lib/practice/practice_colors.dart CO=10 CS=0 FS=0 BR=0 SB=0 K=0
-lib/practice/practice_tools.dart CO=0 CS=0 FS=3 BR=0 SB=9 K=5
-lib/practice/review_button.dart CO=0 CS=0 FS=1 BR=0 SB=0 K=1
-lib/practice/shift_banner.dart CO=0 CS=0 FS=1 BR=2 SB=0 K=0
-lib/practice/transpose_check.dart CO=0 CS=0 FS=1 BR=1 SB=1 K=4
+lib/practice/practice_colors.dart CO=10 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: as cores semânticas da avaliação na partitura (certa, pendente, errada, tempo, fantasma), configuráveis em Cores; a partitura não segue o tema
+lib/practice/practice_tools.dart CO=0 CS=0 FS=0 BR=0 SB=1 K=0 # exceção: a coluna do rótulo do loop (44), medida de largura sem token
 lib/settings/color_picker.dart CO=8 CS=9 FS=0 BR=2 SB=7 K=0 # exceção: o seletor de cores
-lib/settings/color_picker_cubit.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0
-lib/trail/trail_widgets.dart CO=0 CS=0 FS=18 BR=0 SB=6 K=20
+lib/settings/color_picker_cubit.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: monta a cor do RGB escolhido no seletor de cores (não é estilo solto)
 lib/ui/brand.dart CO=5 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a marca não muda com tema
-lib/ui/page_pager.dart CO=0 CS=0 FS=0 BR=0 SB=0 K=2
-lib/ui/phone_chrome.dart CO=0 CS=1 FS=18 BR=5 SB=14 K=34
-lib/ui/practice_legend.dart CO=0 CS=0 FS=1 BR=0 SB=1 K=1
-lib/ui/side_panel.dart CO=0 CS=0 FS=1 BR=0 SB=0 K=4
 lib/ui/theme.dart CO=0 CS=6 FS=0 BR=0 SB=0 K=42 # exceção: as constantes k… antigas, lidas da paleta até o DS14
-lib/ui/transpose_widgets.dart CO=0 CS=0 FS=3 BR=1 SB=2 K=7
-lib/ui/widgets.dart CO=0 CS=0 FS=1 BR=3 SB=0 K=4
-packages/zywny_library/lib/library_installer.dart CO=0 CS=0 FS=0 BR=0 SB=1 K=0
 packages/zywny_ui/lib/src/tokens/z_palette.dart CO=26 CS=2 FS=0 BR=0 SB=0 K=21 # exceção: os valores dos tokens; tons de fundo suave do DS07 (só fundo, não texto)
-score_bridge/lib/src/ghost_layer.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0
-score_bridge/lib/src/scene_painter.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0
-score_bridge/lib/src/scene_walk.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0
-score_bridge/lib/src/score_cubit.dart CO=3 CS=0 FS=0 BR=0 SB=0 K=0
-score_bridge/lib/src/score_cursor.dart CO=2 CS=0 FS=0 BR=0 SB=0 K=0
-score_bridge/lib/src/score_page_view.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0
-score_bridge/lib/src/score_view.dart CO=3 CS=0 FS=0 BR=0 SB=0 K=0
-score_bridge/lib/src/segmentation.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0
+score_bridge/lib/src/ghost_layer.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a cor padrão da fantasma na partitura (a partitura não segue o tema)
+score_bridge/lib/src/scene_painter.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a cor inicial da página na pintura da partitura (a partitura não segue o tema)
+score_bridge/lib/src/scene_walk.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: monta a cor do hexadecimal do MEI (não é estilo solto)
+score_bridge/lib/src/score_cubit.dart CO=3 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: as cores padrão do destaque e da nota escondida na partitura (a partitura não segue o tema)
+score_bridge/lib/src/score_cursor.dart CO=2 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a cor padrão do cursor da partitura (a partitura não segue o tema)
+score_bridge/lib/src/score_page_view.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: o fundo da partitura é sempre branco
+score_bridge/lib/src/score_view.dart CO=3 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: as cores padrão da vista da partitura (fundo branco, barra e página; a partitura não segue o tema)
+score_bridge/lib/src/segmentation.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a cor inicial da segmentação da partitura (a partitura não segue o tema)

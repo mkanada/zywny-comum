@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'theme.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 /// Os botões de página da partitura parada: um quarto de círculo em cada
 /// canto de baixo da pauta, `‹` na esquerda e `›` na direita, só com a
@@ -64,10 +64,10 @@ class _HalfCircle extends StatelessWidget {
       borderRadius: onLeft
           ? const BorderRadius.only(topRight: radius)
           : const BorderRadius.only(topLeft: radius),
-      side: const BorderSide(color: kBorderSoft),
+      side: BorderSide(color: context.zt.colors.borderSoft),
     );
     return Material(
-      color: kSurface.withValues(alpha: 0.92),
+      color: context.zt.colors.surface.withValues(alpha: 0.92),
       elevation: 2,
       shape: shape,
       clipBehavior: Clip.antiAlias,

@@ -9,12 +9,12 @@ library;
 import 'package:flutter/material.dart';
 
 import 'package:zywny_library/library_term_scope.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../ui/phone_chrome.dart' show kPhoneTitleBarHeight;
 import '../practice/measure_text.dart';
 import '../practice/review_button.dart';
 import '../ui/side_panel.dart';
-import '../ui/theme.dart';
 import 'stage_result.dart' show StagePass, StageResult, kTrailPassAccuracy;
 import 'trail_cubit.dart' show ReinforcementView;
 import 'trail_plan.dart';
@@ -67,6 +67,7 @@ class TrailTitleChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -76,23 +77,11 @@ class TrailTitleChip extends StatelessWidget {
         child: Text.rich(
           TextSpan(
             children: [
-              TextSpan(
-                text: text,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              TextSpan(text: text, style: t.text.label),
               if (stateText.isNotEmpty)
-                TextSpan(
-                  text: ' · $stateText',
-                  style: const TextStyle(fontSize: 12, color: kInkCaption),
-                ),
+                TextSpan(text: ' · $stateText', style: t.text.captionSmall),
               if (onTap != null)
-                const TextSpan(
-                  text: ' ▾',
-                  style: TextStyle(fontSize: 12, color: kInkCaption),
-                ),
+                TextSpan(text: ' ▾', style: t.text.captionSmall),
             ],
           ),
           maxLines: 1,
@@ -165,6 +154,7 @@ Future<StageSummaryAction?> showStageSummary(
 /// O conteúdo do resumo: o resultado, os compassos com erro, a revisão e as
 /// ações.
 Widget _stageSummaryBody(BuildContext context, StageSummaryInfo info) {
+  final t = context.zt;
   final result = info.result;
   final passed = result.passed;
   final goal = (kTrailPassAccuracy * 100).round();
@@ -173,18 +163,19 @@ Widget _stageSummaryBody(BuildContext context, StageSummaryInfo info) {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(info.stageRef, style: const TextStyle(color: kInkCaption)),
-      const SizedBox(height: 4),
-      Text('${result.percent}%', style: serifDisplay(fontSize: 40)),
+      Text(info.stageRef, style: TextStyle(color: t.colors.inkCaption)),
+      const ZGap(ZSpace.xs),
+      Text(
+        '${result.percent}%',
+        style: t.text.title.copyWith(fontSize: kZTypeScale.last),
+      ),
       Text(
         passed ? 'Aprovado · meta $goal%' : 'Precisa de $goal% para passar',
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: passed ? kGoodColor : kBadColor,
+        style: t.text.bodyStrong.copyWith(
+          color: passed ? t.colors.good : t.colors.bad,
         ),
       ),
-      const SizedBox(height: 8),
+      const ZGap(ZSpace.s),
       Text(
         result.nothingToPlay
             ? 'Esta mão não tem notas neste trecho.'
@@ -193,7 +184,7 @@ Widget _stageSummaryBody(BuildContext context, StageSummaryInfo info) {
             : 'Erros ${badLogical.length == 1 ? 'no compasso' : 'nos compassos'} '
                   '${joinMeasureNumbers(badLogical)} — marcados na partitura.',
       ),
-      const SizedBox(height: 12),
+      const ZGap(ZSpace.m),
       if (info.reviewCount > 0)
         ...reviewButton(
           hasSides: info.reviewHasSides,
@@ -241,24 +232,16 @@ List<Widget> _summaryActions(BuildContext context, StageSummaryInfo info) {
 /// Pede a confirmação de pular a etapa; se o aluno confirma, o resumo devolve
 /// `skip`.
 Future<void> _askSkipStage(BuildContext context) async {
-  final skip = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Pular etapa?'),
-      content: const Text('A etapa fica marcada como pulada.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Continuar aqui'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Pular'),
-        ),
-      ],
+  final skip = await showZConfirm(
+    context,
+    const ZConfirm(
+      title: 'Pular etapa?',
+      message: 'A etapa fica marcada como pulada.',
+      confirmLabel: 'Pular',
+      cancelLabel: 'Continuar aqui',
     ),
   );
-  if (skip == true && context.mounted) {
+  if (skip && context.mounted) {
     Navigator.pop(context, StageSummaryAction.skip);
   }
 }
@@ -281,10 +264,10 @@ Future<TrailConclusionAction?> showTrailConclusion(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Trilha concluída!', style: serifDisplay(fontSize: 28)),
-          const SizedBox(height: 4),
+          Text('Trilha concluída!', style: context.zt.text.display),
+          const ZGap(ZSpace.xs),
           const Text('A música inteira a 100% foi aprovada.'),
-          const SizedBox(height: 12),
+          const ZGap(ZSpace.m),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(context, TrailConclusionAction.library),
@@ -306,26 +289,10 @@ Future<bool> confirmTrailReset(
   required String title,
   required String message,
   required String confirmLabel,
-}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
-  );
-  return ok ?? false;
-}
+}) => showZConfirm(
+  context,
+  ZConfirm(title: title, message: message, confirmLabel: confirmLabel),
+);
 
 /// Gaveta da trilha (J06): todos os trechos e etapas agrupados, com estado
 /// de cada uma. Abre com um toque na faixa; em paisagem é uma coluna lateral
@@ -383,7 +350,7 @@ class TrailDrawer extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _progressHeader(),
+          _progressHeader(context),
           if (currentId != null)
             OutlinedButton.icon(
               onPressed: onSkipCurrent,
@@ -394,8 +361,8 @@ class TrailDrawer extends StatelessWidget {
             child: ListView(
               children: [
                 for (var seg = 0; seg < plan.segmentCount; seg++)
-                  _segmentGroup(seg),
-                _finalGroup(),
+                  _segmentGroup(context, seg),
+                _finalGroup(context),
               ],
             ),
           ),
@@ -409,31 +376,34 @@ class TrailDrawer extends StatelessWidget {
 
   /// O todo, à vista: quantas etapas da trilha já foram feitas (e o texto do
   /// outro tom, se há).
-  Widget _progressHeader() => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TrailProgressBar(
-          done: progress.doneCount(plan),
-          skipped: progress.skipped,
-          total: plan.stages.length,
-          height: 6,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          trailProgressText(
+  Widget _progressHeader(BuildContext context) {
+    final t = context.zt;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TrailProgressBar(
             done: progress.doneCount(plan),
-            total: plan.stages.length,
             skipped: progress.skipped,
+            total: plan.stages.length,
+            height: 6,
           ),
-          style: const TextStyle(fontSize: 12, color: kInkCaption),
-        ),
-        if (alsoStudied case final text?)
-          Text(text, style: const TextStyle(fontSize: 12, color: kInkCaption)),
-      ],
-    ),
-  );
+          const ZGap(ZSpace.xs),
+          Text(
+            trailProgressText(
+              done: progress.doneCount(plan),
+              total: plan.stages.length,
+              skipped: progress.skipped,
+            ),
+            style: t.text.captionSmall,
+          ),
+          if (alsoStudied case final text?)
+            Text(text, style: t.text.captionSmall),
+        ],
+      ),
+    );
+  }
 
   /// Reiniciar a trilha, depois de confirmar (o progresso volta a zero).
   Widget _restartButton(BuildContext context) {
@@ -455,7 +425,8 @@ class TrailDrawer extends StatelessWidget {
     );
   }
 
-  Widget _segmentGroup(int seg) {
+  Widget _segmentGroup(BuildContext context, int seg) {
+    final t = context.zt;
     final stages = [
       for (final s in plan.stages)
         if (s.segment == seg) s,
@@ -470,13 +441,14 @@ class TrailDrawer extends StatelessWidget {
       title: Text(
         'Trecho ${seg + 1} · compassos ${first.first + 1}–${first.last + 1} '
         '· $done/${stages.length}',
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        style: t.text.label,
       ),
-      children: [for (final s in stages) _stageRow(s.id, s.label)],
+      children: [for (final s in stages) _stageRow(context, s.id, s.label)],
     );
   }
 
-  Widget _stageRow(String id, String label) {
+  Widget _stageRow(BuildContext context, String id, String label) {
+    final t = context.zt;
     final open = progress.isOpen(plan, id);
     final record = progress.records[id];
     final state = record?.state ?? StageState.pendente;
@@ -485,12 +457,17 @@ class TrailDrawer extends StatelessWidget {
     final canRepeat = open && state != StageState.pendente && repeat != null;
     final trailingText = look.trailing.isEmpty
         ? null
-        : Text(look.trailing, style: const TextStyle(fontSize: 12));
+        : Text(look.trailing, style: t.text.captionSmall);
+    final iconColor = switch (look.icon) {
+      Icons.check_circle => t.colors.good,
+      Icons.play_arrow => t.colors.accentDark,
+      _ => t.colors.inkCaption,
+    };
     return ListTile(
       dense: true,
       enabled: open,
-      leading: Icon(look.icon, size: 20, color: look.iconColor),
-      title: Text(label, style: const TextStyle(fontSize: 14)),
+      leading: Icon(look.icon, size: 20, color: iconColor),
+      title: Text(label, style: t.text.caption.copyWith(color: t.colors.ink)),
       trailing: canRepeat
           ? Row(
               mainAxisSize: MainAxisSize.min,
@@ -500,7 +477,7 @@ class TrailDrawer extends StatelessWidget {
                   tooltip: 'Repetir etapa',
                   visualDensity: VisualDensity.compact,
                   iconSize: 20,
-                  color: kAccentDark,
+                  color: t.colors.accentDark,
                   onPressed: () => repeat(id),
                   icon: const Icon(Icons.replay),
                 ),
@@ -511,51 +488,47 @@ class TrailDrawer extends StatelessWidget {
     );
   }
 
-  /// O ícone, a cor e o texto de uma etapa: cadeado se está fechada; a nota se
+  /// O ícone e o texto de uma etapa: cadeado se está fechada; a nota se
   /// foi aprovada; "pulada"; "atual" se é a da vez; senão, um círculo vazio.
-  ({IconData icon, Color iconColor, String trailing}) _stageLook(
+  /// A cor do ícone sai do ícone, em [_stageRow].
+  ({IconData icon, String trailing}) _stageLook(
     String id,
     bool open,
     StageState state,
     int? best,
   ) {
-    if (!open) return (icon: Icons.lock, iconColor: kInkCaption, trailing: '');
+    if (!open) return (icon: Icons.lock, trailing: '');
     if (state == StageState.aprovada) {
-      return (
-        icon: Icons.check_circle,
-        iconColor: kGoodColor,
-        trailing: '$best%',
-      );
+      return (icon: Icons.check_circle, trailing: '$best%');
     }
     if (state == StageState.pulada) {
-      return (
-        icon: Icons.skip_next,
-        iconColor: kInkCaption,
-        trailing: 'pulada',
-      );
+      return (icon: Icons.skip_next, trailing: 'pulada');
     }
     if (id == currentId) {
-      return (
-        icon: Icons.play_arrow,
-        iconColor: kAccentDark,
-        trailing: 'atual',
-      );
+      return (icon: Icons.play_arrow, trailing: 'atual');
     }
-    return (icon: Icons.circle_outlined, iconColor: kInkCaption, trailing: '');
+    return (icon: Icons.circle_outlined, trailing: '');
   }
 
-  Widget _finalGroup() {
+  Widget _finalGroup(BuildContext context) {
+    final t = context.zt;
     final finals = [
       for (final s in plan.stages)
         if (s.segment == null) s,
     ];
     if (finals.isEmpty && blocks.isEmpty) {
       // J07 faz a fase final funcionar; até lá, só o grupo à vista.
-      return const ListTile(
+      return ListTile(
         dense: true,
         enabled: false,
-        title: Text('Fase final', style: TextStyle(fontSize: 14)),
-        trailing: Text('em breve', style: TextStyle(fontSize: 12)),
+        title: Text(
+          'Fase final',
+          style: t.text.caption.copyWith(color: t.colors.ink),
+        ),
+        trailing: Text(
+          'em breve',
+          style: t.text.captionSmall.copyWith(color: t.colors.ink),
+        ),
       );
     }
     final done = finals
@@ -566,16 +539,17 @@ class TrailDrawer extends StatelessWidget {
           finals.any((s) => s.id == currentId) || blocks.isNotEmpty,
       title: Text(
         finals.isEmpty ? 'Fase final' : 'Fase final · $done/${finals.length}',
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        style: t.text.label,
       ),
       children: [
-        for (final s in finals) _stageRow(s.id, s.label),
-        for (var i = 0; i < blocks.length; i++) _blockRow(i),
+        for (final s in finals) _stageRow(context, s.id, s.label),
+        for (var i = 0; i < blocks.length; i++) _blockRow(context, i),
       ],
     );
   }
 
-  Widget _blockRow(int index) {
+  Widget _blockRow(BuildContext context, int index) {
+    final t = context.zt;
     final block = blocks[index];
     final String trailing;
     final IconData icon;
@@ -595,14 +569,17 @@ class TrailDrawer extends StatelessWidget {
     return ListTile(
       dense: true,
       enabled: false,
-      leading: Icon(icon, size: 20, color: kInkCaption),
+      leading: Icon(icon, size: 20, color: t.colors.inkCaption),
       title: Text(
         'Reforço ${index + 1} · compassos ${block.first + 1}–${block.last + 1}',
-        style: const TextStyle(fontSize: 14),
+        style: t.text.caption.copyWith(color: t.colors.ink),
       ),
       trailing: trailing.isEmpty
           ? null
-          : Text(trailing, style: const TextStyle(fontSize: 12)),
+          : Text(
+              trailing,
+              style: t.text.captionSmall.copyWith(color: t.colors.ink),
+            ),
     );
   }
 }
@@ -629,16 +606,18 @@ class TrailProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = total <= 0 ? 1 : total;
+    final t = context.zt;
+    final c = t.colors;
+    final total = this.total <= 0 ? 1 : this.total;
     final skip = skipped.clamp(0, done);
-    final approved = (done - skip).clamp(0, t);
+    final approved = (done - skip).clamp(0, total);
     return SizedBox(
       width: width,
       height: height,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(height / 2),
         child: ColoredBox(
-          color: kBorderSoft,
+          color: c.borderSoft,
           child: Row(
             // Sem isto as fatias (ColoredBox sem filho) encolhem a altura 0 e
             // a barra aparece vazia.
@@ -647,22 +626,22 @@ class TrailProgressBar extends StatelessWidget {
               if (approved > 0)
                 Expanded(
                   flex: approved,
-                  child: const ColoredBox(color: kAccent),
+                  child: ColoredBox(color: c.accent),
                 ),
               if (skip > 0)
                 Expanded(
                   flex: skip,
-                  child: const DecoratedBox(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: kAccentSoftBg,
+                      color: c.accentSoft,
                       border: Border.symmetric(
-                        horizontal: BorderSide(color: kAccent),
+                        horizontal: BorderSide(color: c.accent),
                       ),
                     ),
                   ),
                 ),
-              if (t - approved - skip > 0)
-                Spacer(flex: (t - approved - skip).clamp(0, t)),
+              if (total - approved - skip > 0)
+                Spacer(flex: (total - approved - skip).clamp(0, total)),
             ],
           ),
         ),
@@ -695,12 +674,13 @@ class TrailNSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return Row(
       children: [
-        const Expanded(
+        Expanded(
           child: Text(
             'Compassos por trecho da trilha',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            style: t.text.label.copyWith(fontWeight: FontWeight.w500),
           ),
         ),
         IconButton(
@@ -709,18 +689,15 @@ class TrailNSelector extends StatelessWidget {
               ? () => onChanged(value - 1)
               : null,
           iconSize: 20,
-          color: kIconQuiet,
+          color: t.colors.iconQuiet,
           icon: const Icon(Icons.remove),
         ),
-        Text(
-          '$value',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
+        Text('$value', style: t.text.bodyStrong),
         IconButton(
           tooltip: 'Mais compassos por trecho',
           onPressed: value < max ? () => onChanged(value + 1) : null,
           iconSize: 20,
-          color: kIconQuiet,
+          color: t.colors.iconQuiet,
           icon: const Icon(Icons.add),
         ),
       ],

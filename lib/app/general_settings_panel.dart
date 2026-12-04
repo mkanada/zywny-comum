@@ -22,6 +22,7 @@ import 'package:zywny_music/chord.dart' show ChordNotation;
 import 'package:zywny_music/note_names.dart' show NoteNaming;
 
 import 'package:zywny_midi/midi_device_manager.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../midi/midi_device_picker.dart';
 import '../practice/latency_meter_screen.dart';
@@ -34,7 +35,6 @@ import 'package:zywny_library/library_cubit.dart';
 import 'package:zywny_library/library_term_scope.dart';
 
 import '../ui/device_kind.dart';
-import '../ui/theme.dart';
 import '../settings/settings_cubit.dart';
 import '../settings/color_picker.dart';
 import 'general_settings_cubit.dart';
@@ -214,20 +214,21 @@ class GeneralSettingsPanel extends StatelessWidget {
     ?courses,
     ..._soundRows(context),
     ..._midiRows(context),
-    ..._textRows(),
+    ..._textRows(context),
     if (showTranspose) ..._transposeRows(),
-    ..._rhythmRows(),
+    ..._rhythmRows(context),
     if (showTrail) ..._trailRows(context),
     ..._colorRows(),
     ..._helpRows(context),
     ..._advancedRows(context),
-    const SizedBox(height: 12),
+    const ZGap(ZSpace.m),
   ];
 
   /// O som: se toca e por onde sai (o app ou o teclado). O timbre do piano e a
   /// saída pelo teclado são ajustes: ficam em [_advancedRows].
   List<Widget> _soundRows(BuildContext context) {
     final busy = live?.busy ?? false;
+    final t = context.zt;
     return [
       const _Header('Som'),
       SwitchListTile(
@@ -237,15 +238,17 @@ class GeneralSettingsPanel extends StatelessWidget {
         value: settings.state.soundOn,
         onChanged: busy ? null : (v) => settings.setSoundOn(v),
       ),
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-        child: Text(
-          'O som sai por',
-          style: TextStyle(fontSize: 12, color: kInkCaption),
-        ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(t.space.l, t.space.xs, t.space.l, 0),
+        child: Text('O som sai por', style: t.text.captionSmall),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        padding: EdgeInsets.fromLTRB(
+          t.space.l,
+          t.space.xs,
+          t.space.l,
+          t.space.s,
+        ),
         child: SegmentedButton<SoundOutput>(
           showSelectedIcon: false,
           segments: [
@@ -372,7 +375,7 @@ class GeneralSettingsPanel extends StatelessWidget {
       children: [
         ..._midiAdvancedRows(),
         ..._soundAdvancedRows(),
-        ..._repeatNoticeRows(),
+        ..._repeatNoticeRows(context),
         if (BugReportScope.current != null && audioRecordingSupported) ...[
           const _Header('Gravar o som do microfone'),
           const AudioRecordingHelp(),
@@ -410,30 +413,38 @@ class GeneralSettingsPanel extends StatelessWidget {
   }
 
   /// O texto: o nome das notas e a cifra (um curso pode fixar a sua).
-  List<Widget> _textRows() => [
-    const _Header('Texto'),
-    Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _noteNamesPart(),
-          const SizedBox(height: 14),
-          _chordNotationPart(),
-        ],
+  List<Widget> _textRows(BuildContext context) {
+    final t = context.zt;
+    return [
+      const _Header('Texto'),
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          t.space.l,
+          t.space.xs,
+          t.space.l,
+          t.space.s,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _noteNamesPart(context),
+            const ZGap(ZSpace.m),
+            _chordNotationPart(context),
+          ],
+        ),
       ),
-    ),
-  ];
+    ];
+  }
 
   /// Os nomes das notas: Dó-Ré-Mi ou C-D-E.
-  Widget _noteNamesPart() => Column(
+  Widget _noteNamesPart(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text(
+      Text(
         'Nomes das notas',
-        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        style: context.zt.text.caption.copyWith(fontWeight: FontWeight.w500),
       ),
-      const SizedBox(height: 6),
+      const ZGap(ZSpace.xs),
       SegmentedButton<NoteNaming>(
         showSelectedIcon: false,
         segments: const [
@@ -447,14 +458,14 @@ class GeneralSettingsPanel extends StatelessWidget {
   );
 
   /// A cifra: C7M (brasileira) ou Cmaj7 (americana).
-  Widget _chordNotationPart() => Column(
+  Widget _chordNotationPart(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text(
+      Text(
         'Cifra',
-        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        style: context.zt.text.caption.copyWith(fontWeight: FontWeight.w500),
       ),
-      const SizedBox(height: 6),
+      const ZGap(ZSpace.xs),
       SegmentedButton<ChordNotation>(
         showSelectedIcon: false,
         segments: const [
@@ -470,10 +481,10 @@ class GeneralSettingsPanel extends StatelessWidget {
         selected: {settings.state.chordNotation},
         onSelectionChanged: (s) => settings.setChordNotation(s.first),
       ),
-      const SizedBox(height: 6),
-      const Text(
+      const ZGap(ZSpace.xs),
+      Text(
         'Um curso pode fixar a sua cifra; nele, esta escolha não vale.',
-        style: TextStyle(fontSize: 12, color: kInkCaption),
+        style: context.zt.text.captionSmall,
       ),
     ],
   );
@@ -491,7 +502,7 @@ class GeneralSettingsPanel extends StatelessWidget {
   ];
 
   /// O ritmo: a margem de tempo que o aluno tem para acertar.
-  List<Widget> _rhythmRows() => [
+  List<Widget> _rhythmRows(BuildContext context) => [
     const _Header('Ritmo'),
     _SliderRow(
       label: 'Margem do tempo (no andamento original)',
@@ -502,19 +513,19 @@ class GeneralSettingsPanel extends StatelessWidget {
       formatValue: (v) => '±${v.round()} ms',
       onChanged: (v) => settings.setRhythmToleranceMs(v),
     ),
-    const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16),
+    Padding(
+      padding: EdgeInsets.symmetric(horizontal: context.zt.space.l),
       child: Text(
         'Quanto a nota pode sair antes ou depois e ainda contar como certa. '
         'Mais devagar, a margem cresce junto: a 50%, vale o dobro.',
-        style: TextStyle(fontSize: 12, color: kInkCaption),
+        style: context.zt.text.captionSmall,
       ),
     ),
   ];
 
   /// O aviso da repetição de compasso (um ajuste fino, dos avançados): quanto
   /// tempo o "Errou" ou o "Acertou" fica na tela.
-  List<Widget> _repeatNoticeRows() => [
+  List<Widget> _repeatNoticeRows(BuildContext context) => [
     _SliderRow(
       label: 'Aviso de erro e acerto da repetição',
       value: settings.state.repeatNoticeSeconds,
@@ -526,13 +537,13 @@ class GeneralSettingsPanel extends StatelessWidget {
           : '${v.toStringAsFixed(1).replaceAll('.', ',')} s',
       onChanged: (v) => settings.setRepeatNoticeSeconds(v),
     ),
-    const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16),
+    Padding(
+      padding: EdgeInsets.symmetric(horizontal: context.zt.space.l),
       child: Text(
         'Quanto tempo o aviso grande de "Errou" ou "Acertou" fica na tela '
         'quando você repete um compasso errado. Em 0, não aparece e a repetição '
         'começa na hora.',
-        style: TextStyle(fontSize: 12, color: kInkCaption),
+        style: context.zt.text.captionSmall,
       ),
     ),
   ];
@@ -542,26 +553,31 @@ class GeneralSettingsPanel extends StatelessWidget {
   List<Widget> _trailRows(BuildContext context) => [
     const _Header('Trilha de estudo'),
     Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: context.zt.space.l),
       child: TrailNSelector(
         value: settings.state.trailMeasures,
         max: 20,
         onChanged: (v) => unawaited(_changeTrailN(context, settings, v)),
       ),
     ),
-    const Padding(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+    Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.zt.space.l,
+        context.zt.space.s,
+        context.zt.space.l,
+        0,
+      ),
       child: Text(
         'Etapas de cada trecho (arraste para mudar a ordem)',
-        style: TextStyle(fontSize: 13, color: kInkCaption),
+        style: context.zt.text.caption,
       ),
     ),
-    _phaseOrder(),
-    _speedChips(),
+    _phaseOrder(context),
+    _speedChips(context),
   ];
 
   /// As etapas do trecho, arrastáveis pela alça; a caixa liga e desliga cada uma.
-  Widget _phaseOrder() =>
+  Widget _phaseOrder(BuildContext context) =>
       // Arrastar pela alça muda a ordem; a caixa liga e desliga a etapa.
       ReorderableListView(
         shrinkWrap: true,
@@ -592,23 +608,28 @@ class GeneralSettingsPanel extends StatelessWidget {
                     ),
               secondary: ReorderableDragStartListener(
                 index: i,
-                child: const Icon(Icons.drag_handle, color: kInkCaption),
+                child: Icon(
+                  Icons.drag_handle,
+                  color: context.zt.colors.inkCaption,
+                ),
               ),
             ),
         ],
       );
 
   /// Os andamentos no ritmo que a trilha usa (o último marcado não sai).
-  Widget _speedChips() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+  Widget _speedChips(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      context.zt.space.l,
+      context.zt.space.s,
+      context.zt.space.l,
+      0,
+    ),
     child: Wrap(
       spacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        const Text(
-          'Andamentos no ritmo',
-          style: TextStyle(fontSize: 13, color: kInkCaption),
-        ),
+        Text('Andamentos no ritmo', style: context.zt.text.caption),
         for (final speed in kTrailSpeeds)
           FilterChip(
             label: Text('${(speed * 100).round()}%'),
@@ -780,11 +801,7 @@ class _RowAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     label,
-    style: const TextStyle(
-      fontSize: 13.5,
-      fontWeight: FontWeight.w600,
-      color: kAccent,
-    ),
+    style: context.zt.text.label.copyWith(color: context.zt.colors.accent),
   );
 }
 
@@ -885,7 +902,7 @@ class GeneralSettingsScreen extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: EdgeInsets.all(context.zt.space.s),
                   child: _painel(),
                 ),
               ),
@@ -975,8 +992,8 @@ class _ColorRow extends StatelessWidget {
         height: 28,
         decoration: BoxDecoration(
           color: value,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.black26),
+          borderRadius: BorderRadius.circular(context.zt.radius.s),
+          border: Border.all(color: context.zt.colors.border),
         ),
       ),
       onTap: () async {

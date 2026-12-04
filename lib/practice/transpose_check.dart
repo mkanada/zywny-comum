@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
 import 'package:zywny_midi/midi_input_service.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../midi/piano_keyboard.dart';
 
@@ -15,7 +16,6 @@ import 'package:zywny_music/note_names.dart' show NoteNaming;
 import 'package:zywny_music/transposition.dart';
 
 import '../settings/settings_cubit.dart' show KeyboardTransposeBehavior;
-import '../ui/theme.dart';
 
 /// O Dó central, a tecla que a conferência pede (altura **escrita**).
 const int kCheckKeyMidi = 60;
@@ -465,7 +465,7 @@ class _TransposeCheckDialog extends StatelessWidget {
               ...body,
               if (state.step == TransposeStep.listening ||
                   state.step == TransposeStep.instruction) ...[
-                const SizedBox(height: 12),
+                const ZGap(ZSpace.m),
                 _KeyboardHint(input: input, naming: naming),
               ],
             ],
@@ -497,29 +497,43 @@ class _TransposeCheckDialog extends StatelessWidget {
     final target = signedTranspose(transposition.keyboard);
     final key = _nomeDaTecla;
     return switch (state.step) {
-      TransposeStep.instruction => _instrucao(cubit, transposition, target),
-      TransposeStep.listening => _escutando(key),
-      TransposeStep.noKey => _semTecla(cubit),
-      TransposeStep.wrongOctave => _outraOitava(cubit, key),
-      TransposeStep.offset => _deslocado(cubit, state, target),
-      TransposeStep.ear => _ouvido(cubit),
-      TransposeStep.earNoSound => _ouvidoSemSom(cubit, target),
-      TransposeStep.earNo => _ouvidoNao(cubit, target),
-      TransposeStep.inputTest => _testeDaEntrada(cubit, state),
+      TransposeStep.instruction => _instrucao(
+        context,
+        cubit,
+        transposition,
+        target,
+      ),
+      TransposeStep.listening => _escutando(context, key),
+      TransposeStep.noKey => _semTecla(context, cubit),
+      TransposeStep.wrongOctave => _outraOitava(context, cubit, key),
+      TransposeStep.offset => _deslocado(context, cubit, state, target),
+      TransposeStep.ear => _ouvido(context, cubit),
+      TransposeStep.earNoSound => _ouvidoSemSom(context, cubit, target),
+      TransposeStep.earNo => _ouvidoNao(context, cubit, target),
+      TransposeStep.inputTest => _testeDaEntrada(context, cubit, state),
       TransposeStep.done => _concluido(context, cubit, state),
     };
   }
 
   /// O passo 1: ajustar o TRANSPOSE do teclado para a [target].
   ({List<Widget> body, List<Widget> actions}) _instrucao(
+    BuildContext context,
     TransposeCheckCubit cubit,
     Transposition t,
     String target,
   ) => (
     body: [
-      _stepText('No seu teclado, ajuste o TRANSPOSE para $target.', bold: true),
-      _stepText('Assim ${t.soundsLike(kCheckKeyMidi, naming: naming)}.'),
+      _stepText(
+        context,
+        'No seu teclado, ajuste o TRANSPOSE para $target.',
+        bold: true,
+      ),
+      _stepText(
+        context,
+        'Assim ${t.soundsLike(kCheckKeyMidi, naming: naming)}.',
+      ),
       _stepCaption(
+        context,
         'Costuma ser um botão TRANSPOSE ou uma função no menu; veja o '
         'manual do seu teclado.',
       ),
@@ -533,28 +547,37 @@ class _TransposeCheckDialog extends StatelessWidget {
   );
 
   /// Toque a tecla [key] (o Dó) e espera.
-  ({List<Widget> body, List<Widget> actions}) _escutando(String key) => (
+  ({List<Widget> body, List<Widget> actions}) _escutando(
+    BuildContext context,
+    String key,
+  ) => (
     body: [
-      _stepText('Toque o $key.', bold: true),
-      _stepCaption('A tecla marcada, no meio do teclado.'),
+      _stepText(context, 'Toque o $key.', bold: true),
+      _stepCaption(context, 'A tecla marcada, no meio do teclado.'),
     ],
     actions: const [],
   );
 
   /// Nenhuma tecla chegou: confira a conexão.
   ({List<Widget> body, List<Widget> actions}) _semTecla(
+    BuildContext context,
     TransposeCheckCubit cubit,
   ) => (
-    body: [_stepText('Não chegou nada do teclado. Ele está conectado?')],
+    body: [
+      _stepText(context, 'Não chegou nada do teclado. Ele está conectado?'),
+    ],
     actions: [_botaoTentarDeNovo(cubit)],
   );
 
   /// A tecla veio, mas numa outra oitava.
   ({List<Widget> body, List<Widget> actions}) _outraOitava(
+    BuildContext context,
     TransposeCheckCubit cubit,
     String key,
   ) => (
-    body: [_stepText('Essa não é o $key. Toque o Dó do meio do teclado.')],
+    body: [
+      _stepText(context, 'Essa não é o $key. Toque o Dó do meio do teclado.'),
+    ],
     actions: [
       FilledButton(
         onPressed: cubit.ouvirTecla,
@@ -565,12 +588,14 @@ class _TransposeCheckDialog extends StatelessWidget {
 
   /// O teclado está deslocado de [target] por alguns semitons.
   ({List<Widget> body, List<Widget> actions}) _deslocado(
+    BuildContext context,
     TransposeCheckCubit cubit,
     TransposeCheckState state,
     String target,
   ) => (
     body: [
       _stepText(
+        context,
         'Seu teclado parece estar em ${signedTranspose(state.offset)}. '
         'Ajuste para $target.',
       ),
@@ -580,11 +605,12 @@ class _TransposeCheckDialog extends StatelessWidget {
 
   /// O teste de ouvido: a nota do app soa igual à tecla Dó?
   ({List<Widget> body, List<Widget> actions}) _ouvido(
+    BuildContext context,
     TransposeCheckCubit cubit,
   ) => (
     body: [
-      _stepText('O app tocou essa nota pelo som dele.'),
-      _stepText('Soou igual à sua tecla Dó?', bold: true),
+      _stepText(context, 'O app tocou essa nota pelo som dele.'),
+      _stepText(context, 'Soou igual à sua tecla Dó?', bold: true),
     ],
     actions: [
       TextButton(
@@ -598,11 +624,13 @@ class _TransposeCheckDialog extends StatelessWidget {
 
   /// O app não tem som aqui: a pessoa diz se já ajustou o teclado.
   ({List<Widget> body, List<Widget> actions}) _ouvidoSemSom(
+    BuildContext context,
     TransposeCheckCubit cubit,
     String target,
   ) => (
     body: [
       _stepText(
+        context,
         'Não deu para tocar aqui. Você ajustou o TRANSPOSE para $target?',
       ),
     ],
@@ -616,15 +644,17 @@ class _TransposeCheckDialog extends StatelessWidget {
 
   /// No teste de ouvido, a nota não soou igual: confira o TRANSPOSE.
   ({List<Widget> body, List<Widget> actions}) _ouvidoNao(
+    BuildContext context,
     TransposeCheckCubit cubit,
     String target,
   ) => (
-    body: [_stepText('Confira o TRANSPOSE: precisa ser $target.')],
+    body: [_stepText(context, 'Confira o TRANSPOSE: precisa ser $target.')],
     actions: [_botaoTentarDeNovo(cubit)],
   );
 
   /// O teste da entrada: duas notas, e a pessoa diz qual soou igual ao Dó.
   ({List<Widget> body, List<Widget> actions}) _testeDaEntrada(
+    BuildContext context,
     TransposeCheckCubit cubit,
     TransposeCheckState state,
   ) {
@@ -632,6 +662,7 @@ class _TransposeCheckDialog extends StatelessWidget {
     return (
       body: [
         _stepText(
+          context,
           tocadas < 2
               ? 'Vão soar duas notas no teclado, uma de cada vez…'
               : 'Qual soou igual à sua tecla Dó: a 1ª ou a 2ª?',
@@ -666,8 +697,9 @@ class _TransposeCheckDialog extends StatelessWidget {
     TransposeCheckState state,
   ) => (
     body: [
-      _stepText('Pronto.', bold: true),
+      _stepText(context, 'Pronto.', bold: true),
       _stepText(
+        context,
         state.out == true
             ? 'Este teclado manda a nota já transposta; o app cuida do '
                   'resto.'
@@ -690,18 +722,16 @@ class _TransposeCheckDialog extends StatelessWidget {
 }
 
 /// Um parágrafo do passo (em negrito, se [bold]).
-Widget _stepText(String s, {bool bold = false}) => Padding(
-  padding: const EdgeInsets.only(bottom: 8),
-  child: Text(
-    s,
-    style: bold ? const TextStyle(fontWeight: FontWeight.w600) : null,
-  ),
-);
+Widget _stepText(BuildContext context, String s, {bool bold = false}) =>
+    Padding(
+      padding: EdgeInsets.only(bottom: context.zt.space.s),
+      child: Text(s, style: bold ? context.zt.text.bodyStrong : null),
+    );
 
 /// A legenda discreta de um passo.
-Widget _stepCaption(String s) => Padding(
-  padding: const EdgeInsets.only(bottom: 8),
-  child: Text(s, style: const TextStyle(fontSize: 13, color: kInkCaption)),
+Widget _stepCaption(BuildContext context, String s) => Padding(
+  padding: EdgeInsets.only(bottom: context.zt.space.s),
+  child: Text(s, style: context.zt.text.caption),
 );
 
 /// O teclado desenhado do passo 2: duas oitavas em volta do Dó central, com a
@@ -714,6 +744,7 @@ class _KeyboardHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite
@@ -721,8 +752,8 @@ class _KeyboardHint extends StatelessWidget {
             : 320.0;
         return Container(
           decoration: BoxDecoration(
-            border: Border.all(color: kBorder),
-            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: t.colors.border),
+            borderRadius: BorderRadius.circular(t.radius.s),
           ),
           clipBehavior: Clip.antiAlias,
           child: BlocBuilder<StateStreamable<Set<int>>, Set<int>>(
@@ -731,11 +762,11 @@ class _KeyboardHint extends StatelessWidget {
               size: Size(width, 88),
               painter: PianoKeyboardPainter(
                 held: held,
-                heldColor: kAccent,
+                heldColor: t.colors.accent,
                 lowest: kCheckKeyMidi - 12,
                 highest: kCheckKeyMidi + 12,
                 marked: const {kCheckKeyMidi},
-                markedColor: kAccent,
+                markedColor: t.colors.accent,
                 names: true,
                 naming: naming,
               ),

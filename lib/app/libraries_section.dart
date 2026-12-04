@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_library/library_cubit.dart';
-
-import '../ui/theme.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 /// A seção **Bibliotecas** das configurações gerais (B06): as instaladas, a
 /// em uso marcada, trocar de uma para outra, remover e ver os créditos. Fala
@@ -38,11 +37,11 @@ class LibrariesSection extends StatelessWidget {
             ),
           ),
           if (state.installed.isEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Text(
                 'Nenhuma biblioteca instalada.',
-                style: TextStyle(fontSize: 13, color: kInkCaption),
+                style: context.zt.text.caption,
               ),
             ),
           for (final library in state.installed)
@@ -68,28 +67,19 @@ class LibrariesSection extends StatelessWidget {
   }
 
   Future<void> _remove(BuildContext context, InstalledLibrary library) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remover ${library.name}?'),
-        content: Text(
-          'As partituras saem do aparelho. Seu progresso e seus ajustes '
-          'ficam guardados: se você instalar ${library.name} de novo, '
-          'tudo volta.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remover'),
-          ),
-        ],
+    final ok = await showZConfirm(
+      context,
+      ZConfirm(
+        title: 'Remover ${library.name}?',
+        message:
+            'As partituras saem do aparelho. Seu progresso e seus ajustes '
+            'ficam guardados: se você instalar ${library.name} de novo, '
+            'tudo volta.',
+        confirmLabel: 'Remover',
+        destructive: true,
       ),
     );
-    if (ok != true) return;
+    if (!ok) return;
     try {
       await store.remove(library.id);
     } on Object catch (e) {
@@ -153,7 +143,7 @@ class _LibraryRow extends StatelessWidget {
     return ListTile(
       dense: true,
       selected: active,
-      selectedColor: kAccent,
+      selectedColor: context.zt.colors.accent,
       leading: selectable
           ? Icon(
               active

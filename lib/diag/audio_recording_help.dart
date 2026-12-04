@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
-import '../ui/theme.dart';
 import 'audio_recording_service.dart';
 
 /// Nas configurações: como gravar o microfone (segurar o canto inferior
@@ -43,12 +43,10 @@ class AudioRecordingHelp extends StatelessWidget {
           leading: const Icon(Icons.folder_open_outlined, size: 20),
           title: const Text('Abrir a pasta das gravações'),
           subtitle: Text(folder),
-          trailing: const Text(
+          trailing: Text(
             'Abrir',
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: kAccent,
+            style: context.zt.text.label.copyWith(
+              color: context.zt.colors.accent,
             ),
           ),
           onTap: () => unawaited(_openFolder(context)),
@@ -89,7 +87,7 @@ class AudioCornerFigure extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 280),
         child: AspectRatio(
           aspectRatio: 16 / 10,
-          child: CustomPaint(painter: _CornerPainter(Theme.of(context))),
+          child: CustomPaint(painter: _CornerPainter(context.zt.colors)),
         ),
       ),
     );
@@ -97,9 +95,9 @@ class AudioCornerFigure extends StatelessWidget {
 }
 
 class _CornerPainter extends CustomPainter {
-  _CornerPainter(this.theme);
+  _CornerPainter(this.colors);
 
-  final ThemeData theme;
+  final ZywnyColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -111,15 +109,12 @@ class _CornerPainter extends CustomPainter {
 
   /// O corpo do cartão: o fundo e a borda.
   void _paintBody(Canvas canvas, Size size) {
-    final outline = theme.colorScheme.outline;
+    final outline = colors.border;
     final body = RRect.fromRectAndRadius(
       Offset.zero & size,
       const Radius.circular(14),
     );
-    canvas.drawRRect(
-      body,
-      Paint()..color = theme.colorScheme.surfaceContainerHighest,
-    );
+    canvas.drawRRect(body, Paint()..color = colors.chip);
     canvas.drawRRect(
       body,
       Paint()
@@ -132,7 +127,7 @@ class _CornerPainter extends CustomPainter {
   /// A "partitura": cinco pautas, só para dar contexto.
   void _paintStaff(Canvas canvas, Size size) {
     final staff = Paint()
-      ..color = theme.colorScheme.outlineVariant
+      ..color = colors.borderSoft
       ..strokeWidth = 1;
     for (var s = 0; s < 2; s++) {
       final top = size.height * (0.18 + s * 0.28);
@@ -155,11 +150,14 @@ class _CornerPainter extends CustomPainter {
       corner,
       bottomLeft: const Radius.circular(14),
     );
-    canvas.drawRRect(clip, Paint()..color = kAccent.withValues(alpha: 0.28));
+    canvas.drawRRect(
+      clip,
+      Paint()..color = colors.accent.withValues(alpha: 0.28),
+    );
     canvas.drawRRect(
       clip,
       Paint()
-        ..color = kAccent
+        ..color = colors.accent
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
@@ -176,7 +174,7 @@ class _CornerPainter extends CustomPainter {
           fontFamily: Icons.touch_app.fontFamily,
           package: Icons.touch_app.fontPackage,
           fontSize: side * 0.62,
-          color: kAccentDark,
+          color: colors.accentDark,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -189,7 +187,7 @@ class _CornerPainter extends CustomPainter {
         style: TextStyle(
           fontSize: size.width * 0.055,
           fontWeight: FontWeight.w600,
-          color: kAccentDark,
+          color: colors.accentDark,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -201,5 +199,10 @@ class _CornerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CornerPainter old) => old.theme != theme;
+  bool shouldRepaint(_CornerPainter old) =>
+      old.colors.chip != colors.chip ||
+      old.colors.border != colors.border ||
+      old.colors.borderSoft != colors.borderSoft ||
+      old.colors.accent != colors.accent ||
+      old.colors.accentDark != colors.accentDark;
 }

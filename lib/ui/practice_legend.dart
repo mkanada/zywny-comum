@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'theme.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 /// Legenda das cores do treino (U08): uma bolinha e uma palavra por cor, com
 /// as cores **de agora** (o aluno as troca nas configurações). Cor sozinha
@@ -31,8 +31,8 @@ class PracticeLegend extends StatelessWidget {
           height: 10,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 5),
-        Text(label, style: const TextStyle(fontSize: 11.5, color: kInkCaption)),
+        const ZGap.horizontal(ZSpace.xs),
+        Text(label, style: context.zt.text.captionSmall),
       ],
     );
     return Wrap(

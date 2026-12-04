@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../ui/brand.dart';
 import 'splash_cubit.dart';
@@ -38,7 +39,7 @@ class SplashScreen extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const MonogramZ(size: 170),
-                                const SizedBox(width: 44),
+                                const ZGap.horizontal(ZSpace.xxl),
                                 Flexible(child: _Words(landscape: true)),
                               ],
                             )
@@ -46,7 +47,7 @@ class SplashScreen extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const MonogramZ(size: 200),
-                                const SizedBox(height: 20),
+                                const ZGap(ZSpace.l),
                                 _Words(landscape: false),
                               ],
                             ),
@@ -67,13 +68,12 @@ class _Label extends StatelessWidget {
   const _Label();
 
   @override
-  Widget build(BuildContext context) => const Text(
+  Widget build(BuildContext context) => Text(
     'VARSÓVIA · 1816',
-    style: TextStyle(
+    style: context.zt.text.caption.copyWith(
       fontFamily: kBrandSans,
       package: kBrandPackage,
       fontWeight: FontWeight.w500,
-      fontSize: 13,
       letterSpacing: 4,
       color: kBrandGold,
       decoration: TextDecoration.none,
@@ -88,6 +88,7 @@ class _Words extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     final align = landscape
         ? CrossAxisAlignment.start
         : CrossAxisAlignment.center;
@@ -96,38 +97,36 @@ class _Words extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: align,
       children: [
-        const Text(
+        Text(
           'Zywny',
-          style: TextStyle(
+          style: t.text.displayLarge.copyWith(
             fontFamily: kBrandSerif,
             package: kBrandPackage,
             fontWeight: FontWeight.w600,
-            fontSize: 52,
             letterSpacing: 1,
             height: 1,
             color: kBrandCream,
             decoration: TextDecoration.none,
           ),
         ),
-        const SizedBox(height: 16),
+        const ZGap(ZSpace.l),
         Container(
           width: 48,
           height: 3,
           decoration: BoxDecoration(
             color: kBrandGold,
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(t.radius.s),
           ),
         ),
-        const SizedBox(height: 16),
+        const ZGap(ZSpace.l),
         Text(
           'Todo grande pianista começou na primeira tecla.',
           textAlign: textAlign,
-          style: const TextStyle(
+          style: t.text.title.copyWith(
             fontFamily: kBrandSerif,
             package: kBrandPackage,
             fontStyle: FontStyle.italic,
             fontWeight: FontWeight.w500,
-            fontSize: 21,
             height: 1.35,
             color: kBrandSoft,
             decoration: TextDecoration.none,
@@ -142,14 +141,13 @@ class _Credit extends StatelessWidget {
   const _Credit();
 
   @override
-  Widget build(BuildContext context) => const Text(
+  Widget build(BuildContext context) => Text(
     'Inspirado em Wojciech Żywny, o primeiro professor de Chopin',
     textAlign: TextAlign.center,
-    style: TextStyle(
+    style: context.zt.text.caption.copyWith(
       fontFamily: kBrandSans,
       package: kBrandPackage,
       fontWeight: FontWeight.w500,
-      fontSize: 13,
       height: 1.5,
       color: kBrandMuted,
       decoration: TextDecoration.none,

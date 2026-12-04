@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:zywny_auth/zywny_auth.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../ui/brand.dart';
-import '../ui/theme.dart';
 import 'auth_gate_cubit.dart';
 import 'nickname_cubit.dart';
 import 'reconnect_cubit.dart';
@@ -115,15 +115,15 @@ class _AuthLoading extends StatelessWidget {
   const _AuthLoading();
 
   @override
-  Widget build(BuildContext context) => const ColoredBox(
-    color: kLibraryBg,
-    child: SafeArea(
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.zt.colors.background,
+    child: const SafeArea(
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             BrandMonogram(),
-            SizedBox(height: 18),
+            ZGap(ZSpace.l),
             SizedBox(
               width: 22,
               height: 22,
@@ -155,46 +155,44 @@ class _ReconnectScreen extends StatelessWidget {
   Widget _painel(BuildContext context, ReconnectState estado) {
     final cubit = context.read<ReconnectCubit>();
     final error = estado.error;
+    final t = context.zt;
     return AuthPanel(
       header: [
         const Center(child: BrandMonogram()),
-        const SizedBox(height: 18),
+        const ZGap(ZSpace.l),
         Text(
           'Conexão necessária',
           textAlign: TextAlign.center,
-          style: serifDisplay(fontSize: 26),
+          style: t.text.display,
         ),
-        const SizedBox(height: 8),
+        const ZGap(ZSpace.s),
         Text(
           message,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: kInkCaption),
+              ?.copyWith(color: t.colors.inkCaption),
         ),
-        const SizedBox(height: 22),
+        const ZGap(ZSpace.l),
       ],
       children: [
-        if (error != null) ...[
-          AuthMessage(text: error),
-          const SizedBox(height: 14),
-        ],
+        if (error != null) ...[AuthMessage(text: error), const ZGap(ZSpace.m)],
         FilledButton(
           onPressed: estado.busy ? null : cubit.tentarDeNovo,
           style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: EdgeInsets.symmetric(vertical: t.space.m),
           ),
           child: estado.busy
-              ? const SizedBox(
+              ? SizedBox(
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: t.colors.onAccent,
                   ),
                 )
               : const Text('Tentar novamente'),
         ),
-        const SizedBox(height: 8),
+        const ZGap(ZSpace.s),
         TextButton(
           onPressed: estado.busy ? null : cubit.trocarDeConta,
           child: const Text('Trocar de conta'),
@@ -231,40 +229,38 @@ class _NicknameStep extends StatelessWidget {
   Widget _painel(BuildContext context, NicknameState estado) {
     final cubit = context.read<NicknameCubit>();
     final error = estado.error;
+    final t = context.zt;
     return AuthPanel(
       header: [
         const Center(child: BrandMonogram()),
-        const SizedBox(height: 18),
+        const ZGap(ZSpace.l),
         Text(
           'Como você quer ser chamado?',
           textAlign: TextAlign.center,
-          style: serifDisplay(fontSize: 24),
+          style: t.text.title,
         ),
-        const SizedBox(height: 8),
+        const ZGap(ZSpace.s),
         Text(
           subtitle,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: kInkCaption),
+              ?.copyWith(color: t.colors.inkCaption),
         ),
-        const SizedBox(height: 18),
+        const ZGap(ZSpace.l),
       ],
       children: [
         _nicknameField(cubit),
-        const SizedBox(height: 12),
-        ..._acceptance(cubit, estado),
-        const SizedBox(height: 8),
-        const Text(
+        const ZGap(ZSpace.m),
+        ..._acceptance(context, cubit, estado),
+        const ZGap(ZSpace.s),
+        Text(
           'Menor de 12 anos? O aceite do responsável é dado no formulário da '
           'plataforma.',
-          style: TextStyle(fontSize: 12, color: kInkCaption, height: 1.35),
+          style: t.text.captionSmall.copyWith(height: 1.35),
         ),
-        const SizedBox(height: 18),
-        if (error != null) ...[
-          AuthMessage(text: error),
-          const SizedBox(height: 14),
-        ],
-        _continueButton(cubit, estado),
+        const ZGap(ZSpace.l),
+        if (error != null) ...[AuthMessage(text: error), const ZGap(ZSpace.m)],
+        _continueButton(context, cubit, estado),
       ],
     );
   }
@@ -284,7 +280,11 @@ class _NicknameStep extends StatelessWidget {
   );
 
   /// O aceite da política de privacidade (o uso dos dados de estudo).
-  List<Widget> _acceptance(NicknameCubit cubit, NicknameState estado) => [
+  List<Widget> _acceptance(
+    BuildContext context,
+    NicknameCubit cubit,
+    NicknameState estado,
+  ) => [
     CheckboxListTile(
       value: estado.accepted,
       onChanged: (v) => cubit.mudarAceite(v ?? false),
@@ -292,18 +292,21 @@ class _NicknameStep extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       title: Text(
         acceptance,
-        style: const TextStyle(fontSize: 13, height: 1.35),
+        style: context.zt.text.caption.copyWith(height: 1.35),
       ),
     ),
   ];
 
   /// O botão de continuar, desligado até o apelido e o aceite estarem prontos.
-  Widget _continueButton(NicknameCubit cubit, NicknameState estado) =>
-      FilledButton(
-        onPressed: estado.podeContinuar ? cubit.continuar : null,
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-        ),
-        child: const Text('Continuar'),
-      );
+  Widget _continueButton(
+    BuildContext context,
+    NicknameCubit cubit,
+    NicknameState estado,
+  ) => FilledButton(
+    onPressed: estado.podeContinuar ? cubit.continuar : null,
+    style: FilledButton.styleFrom(
+      padding: EdgeInsets.symmetric(vertical: context.zt.space.m),
+    ),
+    child: const Text('Continuar'),
+  );
 }

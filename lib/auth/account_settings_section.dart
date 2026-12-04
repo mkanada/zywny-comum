@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zywny_auth/zywny_auth.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
-
-import '../ui/theme.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 /// A seção "Conta" das configurações gerais (D02): quem está conectado, o
 /// apelido, o e-mail, a saída e a exclusão da conta
@@ -56,33 +55,19 @@ class AccountSettingsSection extends StatelessWidget {
   }
 
   Future<void> _confirmDeleteAccount(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const Text('Apagar minha conta?'),
-        content: const Text(
-          'A conta é apagada no servidor e os dados que ficaram neste '
-          'aparelho somem. O que você praticou some com ela.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            // A ação que apaga tudo aparece na cor de perigo (R22).
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Apagar'),
-          ),
-        ],
+    final ok = await showZConfirm(
+      context,
+      const ZConfirm(
+        title: 'Apagar minha conta?',
+        message:
+            'A conta é apagada no servidor e os dados que ficaram neste '
+            'aparelho somem. O que você praticou some com ela.',
+        confirmLabel: 'Apagar',
+        // A ação que apaga tudo aparece na cor de perigo (R22).
+        destructive: true,
       ),
     );
-    if (ok != true || !context.mounted) return;
+    if (!ok || !context.mounted) return;
     await _finish(context, store.deleteAccount);
   }
 
@@ -201,10 +186,6 @@ class _RowAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     label,
-    style: const TextStyle(
-      fontSize: 13.5,
-      fontWeight: FontWeight.w600,
-      color: kAccent,
-    ),
+    style: context.zt.text.label.copyWith(color: context.zt.colors.accent),
   );
 }

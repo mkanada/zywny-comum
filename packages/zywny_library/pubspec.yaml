@@ -24,6 +24,8 @@ dependencies:
   web: ^1.1.0
   zywny_music:
     path: ../zywny_music
+  zywny_ui:
+    path: ../zywny_ui
 
 dev_dependencies:
   flutter_test:

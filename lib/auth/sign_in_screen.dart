@@ -4,7 +4,6 @@ import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
 import '../ui/brand.dart';
-import '../ui/theme.dart';
 import 'sign_in_cubit.dart';
 
 /// Largura mínima e altura máxima da tela para a entrada pôr a marca e os
@@ -38,10 +37,11 @@ class AuthPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: kLibraryBg,
+      color: context.zt.colors.background,
       child: SafeArea(
         child: LayoutBuilder(
-          builder: (context, c) => _centrado(_cartao(_ladoAtivo(c))),
+          builder: (context, c) =>
+              _centrado(context, _cartao(context, _ladoAtivo(c))),
         ),
       ),
     );
@@ -53,38 +53,55 @@ class AuthPanel extends StatelessWidget {
       c.maxWidth >= kAuthSideBySideMinWidth &&
       c.maxHeight < kAuthSideBySideMaxHeight;
 
-  Widget _cartao(bool lado) => ConstrainedBox(
-    constraints: BoxConstraints(maxWidth: lado ? 820 : 420),
-    child: Material(
-      color: kLibraryCardBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: kBorder),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-        child: lado
-            ? _ladoALado(header, children)
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [...header, ...children],
-              ),
-      ),
-    ),
-  );
-
-  Widget _centrado(Widget content) => Center(
-    child: scrollable
-        ? SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            child: content,
-          )
-        : Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            child: content,
+  Widget _cartao(BuildContext context, bool lado) {
+    final t = context.zt;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: lado ? 820 : 420),
+      child: Material(
+        color: t.colors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(t.radius.l),
+          side: BorderSide(color: t.colors.border),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            t.space.xl,
+            t.space.xl,
+            t.space.xl,
+            t.space.xl,
           ),
-  );
+          child: lado
+              ? _ladoALado(header, children)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [...header, ...children],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _centrado(BuildContext context, Widget content) {
+    final t = context.zt;
+    return Center(
+      child: scrollable
+          ? SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: t.space.l,
+                vertical: t.space.l,
+              ),
+              child: content,
+            )
+          : Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: t.space.l,
+                vertical: t.space.l,
+              ),
+              child: content,
+            ),
+    );
+  }
 
   /// A marca à esquerda e os botões à direita, no celular deitado.
   static Widget _ladoALado(List<Widget> header, List<Widget> children) => Row(
@@ -97,7 +114,7 @@ class AuthPanel extends StatelessWidget {
           children: header,
         ),
       ),
-      const SizedBox(width: 32),
+      const ZGap.horizontal(ZSpace.xxl),
       Expanded(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -158,32 +175,33 @@ class SignInScreen extends StatelessWidget {
   Widget _painel(BuildContext context, SignInState estado) {
     final cubit = context.read<SignInCubit>();
     final message = estado.message;
+    final t = context.zt;
     return AuthPanel(
       header: [
         const Center(child: BrandMonogram()),
-        const SizedBox(height: 18),
+        const ZGap(ZSpace.l),
         Text(
           'Entrar no Zywny',
           textAlign: TextAlign.center,
-          style: serifDisplay(fontSize: 26),
+          style: t.text.display,
         ),
-        const SizedBox(height: 8),
+        const ZGap(ZSpace.s),
         Text(
           subtitle,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: kInkCaption),
+              ?.copyWith(color: t.colors.inkCaption),
         ),
-        const SizedBox(height: 22),
+        const ZGap(ZSpace.l),
       ],
       children: [
         if (message != null) ...[
           AuthMessage(text: message),
-          const SizedBox(height: 14),
+          const ZGap(ZSpace.m),
         ],
         for (final (i, provider) in providers.indexed)
           Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+            padding: EdgeInsets.only(top: i == 0 ? 0 : t.space.s),
             child: SocialProviderButton(
               provider: provider,
               primary: i == 0,
@@ -191,12 +209,12 @@ class SignInScreen extends StatelessWidget {
               onTap: () => cubit.entrar(provider),
             ),
           ),
-        const SizedBox(height: 18),
+        const ZGap(ZSpace.l),
         Text(
           'Ao entrar você aceita a política de privacidade do Zywny.',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: kInkMuted),
+              ?.copyWith(color: t.colors.inkMuted),
         ),
       ],
     );
@@ -211,29 +229,30 @@ class AuthMessage extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    decoration: BoxDecoration(
-      color: context.zt.colors.badTint.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(
-        color: context.zt.colors.badTint.withValues(alpha: 0.35),
+  Widget build(BuildContext context) {
+    final t = context.zt;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: t.space.m, vertical: t.space.m),
+      decoration: BoxDecoration(
+        color: t.colors.badTint.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(t.radius.s),
+        border: Border.all(color: t.colors.badTint.withValues(alpha: 0.35)),
       ),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(Icons.error_outline, size: 18, color: kBadColor),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(fontSize: 13, color: kInk, height: 1.35),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline, size: 18, color: t.colors.bad),
+          const ZGap.horizontal(ZSpace.s),
+          Expanded(
+            child: Text(
+              text,
+              style: t.text.caption.copyWith(color: t.colors.ink, height: 1.35),
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 /// O botão de um provedor (a entrada dos apps). O principal (o primeiro) é
@@ -260,6 +279,7 @@ class SocialProviderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     final label = Text('Entrar com ${provider.label}');
     final icon = busy
         ? const SizedBox(
@@ -272,7 +292,7 @@ class SocialProviderButton extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         icon,
-        const SizedBox(width: 10),
+        const ZGap.horizontal(ZSpace.s),
         Flexible(child: label),
       ],
     );
@@ -280,8 +300,8 @@ class SocialProviderButton extends StatelessWidget {
       return OutlinedButton(
         onPressed: busy ? null : onTap,
         style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          foregroundColor: kInk,
+          padding: EdgeInsets.symmetric(vertical: t.space.m),
+          foregroundColor: t.colors.ink,
         ),
         child: child,
       );
@@ -291,10 +311,10 @@ class SocialProviderButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         // O botão do Google é branco, com a borda da biblioteca: é o que a
         // tela do Google usa.
-        backgroundColor: kSurface,
-        foregroundColor: kInk,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        side: const BorderSide(color: kBorder),
+        backgroundColor: t.colors.surface,
+        foregroundColor: t.colors.ink,
+        padding: EdgeInsets.symmetric(vertical: t.space.m),
+        side: BorderSide(color: t.colors.border),
       ),
       child: child,
     );
@@ -310,27 +330,29 @@ class _ProviderIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     if (provider == SocialProvider.google) {
       return Container(
         width: 20,
         height: 20,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: t.colors.surface,
           shape: BoxShape.circle,
         ),
-        child: const Text(
+        child: Text(
           'G',
-          style: TextStyle(
-            fontSize: 13,
+          style: t.text.caption.copyWith(
             height: 1,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF4285F4),
+            // O azul da marca Google (o botão de entrar com Google): não
+            // migra para os tokens (a marca não muda com tema).
+            color: const Color(0xFF4285F4),
           ),
         ),
       );
     }
-    return Icon(_iconFor(provider), size: 20, color: kInkCaption);
+    return Icon(_iconFor(provider), size: 20, color: t.colors.inkCaption);
   }
 
   static IconData _iconFor(SocialProvider provider) => switch (provider) {

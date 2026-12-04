@@ -11,9 +11,9 @@ import 'package:zywny_audio/engine_opener.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_midi/midi_device_manager.dart';
 import 'package:zywny_midi/midi_out_sound_engine.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../diag/diag_screens.dart';
-import '../ui/theme.dart';
 import 'latency_meter.dart';
 import 'latency_meter_runner.dart';
 import 'mic_capture.dart';
@@ -119,6 +119,7 @@ class _LatencyMeterView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     return DiagScreen(
       name: 'medidor de latência',
       child: Scaffold(
@@ -130,21 +131,18 @@ class _LatencyMeterView extends StatelessWidget {
               child:
                   BlocBuilder<LatencyMeterScreenCubit, LatencyMeterScreenState>(
                     builder: (context, state) => ListView(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(t.space.l),
                       children: [
-                        Text(
-                          device.name,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 8),
+                        Text(device.name, style: t.text.bodyStrong),
+                        const ZGap(ZSpace.s),
                         const Text(
                           'O app manda algumas notas ao teclado e escuta, pelo '
                           'microfone do celular, quando o som sai. Assim mede o '
                           'atraso entre o app mandar a nota e você ouvi-la.',
                         ),
-                        const SizedBox(height: 12),
+                        const ZGap(ZSpace.m),
                         ..._tips(),
-                        const SizedBox(height: 16),
+                        const ZGap(ZSpace.l),
                         if (state.runner != null)
                           BlocProvider.value(
                             value: state.runner!.meter,
@@ -152,7 +150,7 @@ class _LatencyMeterView extends StatelessWidget {
                           ),
                         if (state.result != null)
                           _Report(result: state.result!),
-                        const SizedBox(height: 16),
+                        const ZGap(ZSpace.l),
                         _measureButton(context, state),
                       ],
                     ),
@@ -205,22 +203,20 @@ class _Tip extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 18, color: kInkCaption),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(fontSize: 13, color: kInkCaption),
-          ),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final t = context.zt;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: t.space.xxs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: t.colors.inkCaption),
+          const ZGap.horizontal(ZSpace.s),
+          Expanded(child: Text(text, style: t.text.caption)),
+        ],
+      ),
+    );
+  }
 }
 
 /// O andamento da rodada e o volume do microfone. Lê o [LatencyMeterCubit] da
@@ -244,29 +240,26 @@ class _Running extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      BlocSelector<LatencyMeterCubit, LatencyMeterState, MeterProgress>(
-        selector: (state) => state.progress,
-        builder: (context, p) => Text(
-          _label(p),
-          style: const TextStyle(fontWeight: FontWeight.w600),
+  Widget build(BuildContext context) {
+    final t = context.zt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        BlocSelector<LatencyMeterCubit, LatencyMeterState, MeterProgress>(
+          selector: (state) => state.progress,
+          builder: (context, p) => Text(_label(p), style: t.text.bodyStrong),
         ),
-      ),
-      const SizedBox(height: 8),
-      const Text(
-        'Volume que o microfone ouve',
-        style: TextStyle(fontSize: 12, color: kInkCaption),
-      ),
-      const SizedBox(height: 4),
-      BlocSelector<LatencyMeterCubit, LatencyMeterState, double>(
-        selector: (state) => state.level,
-        builder: (context, level) =>
-            LinearProgressIndicator(value: _bar(level), minHeight: 8),
-      ),
-    ],
-  );
+        const ZGap(ZSpace.s),
+        Text('Volume que o microfone ouve', style: t.text.captionSmall),
+        const ZGap(ZSpace.xs),
+        BlocSelector<LatencyMeterCubit, LatencyMeterState, double>(
+          selector: (state) => state.level,
+          builder: (context, level) =>
+              LinearProgressIndicator(value: _bar(level), minHeight: 8),
+        ),
+      ],
+    );
+  }
 }
 
 /// O resultado: o número, o que ele quer dizer e o que está por trás dele.
@@ -277,6 +270,7 @@ class _Report extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.zt;
     final failure = result.failure;
     if (failure != null) return _Failure(result: result);
     final ms = result.keyboardMs!;
@@ -285,17 +279,17 @@ class _Report extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${ms.round()} ms', style: serifDisplay(fontSize: 40)),
+        Text(
+          '${ms.round()} ms',
+          style: serifDisplay(fontSize: kZTypeScale.last),
+        ),
         Text(
           'de atraso entre o app mandar a nota e o teclado soar',
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        const SizedBox(height: 8),
-        Text(
-          latencyVerdict(ms),
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 12),
+        const ZGap(ZSpace.s),
+        Text(latencyVerdict(ms), style: t.text.bodyStrong),
+        const ZGap(ZSpace.m),
         Text(
           stats.stdMs < 4
               ? 'Estável: o atraso quase não varia de uma nota para outra '
@@ -304,19 +298,19 @@ class _Report extends StatelessWidget {
                     '(${stats.used} de ${stats.total} notas ouvidas). Essa '
                     'oscilação atrapalha o ritmo mais que o atraso fixo.',
         ),
-        const SizedBox(height: 8),
+        const ZGap(ZSpace.s),
         Text(
           mic != null
               ? 'O microfone mediu ${stats.medianMs.round()} ms; descontei '
                     '${mic.round()} ms do próprio microfone do celular.'
               : _uncorrected(result.referenceStatus, stats.medianMs),
-          style: const TextStyle(fontSize: 12, color: kInkCaption),
+          style: t.text.captionSmall,
         ),
         if (result.pingsMs.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const ZGap(ZSpace.s),
           Text(
             'Notas: ${[for (final p in result.pingsMs) p == null ? '—' : p.round()].join(' · ')} ms (medida crua do microfone)',
-            style: const TextStyle(fontSize: 12, color: kInkCaption),
+            style: t.text.captionSmall,
           ),
         ],
       ],
@@ -362,6 +356,6 @@ class _Failure extends StatelessWidget {
             'ligados, e se o microfone está liberado para o app.',
       MeterFailure.cancelled => 'Medida interrompida.',
     };
-    return Text(text, style: const TextStyle(color: kBadColor));
+    return Text(text, style: TextStyle(color: context.zt.colors.bad));
   }
 }

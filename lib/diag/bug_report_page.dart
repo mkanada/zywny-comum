@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
-import '../ui/theme.dart';
 import 'bug_report_delivery.dart';
 import 'bug_report_form_cubit.dart';
 import 'bug_report_sender.dart';
@@ -85,7 +85,7 @@ class _BugReportView extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<BugReportFormCubit, BugReportFormState>(
       builder: (context, form) => Scaffold(
-        backgroundColor: kLibraryBg,
+        backgroundColor: context.zt.colors.background,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -108,25 +108,28 @@ class _BugReportView extends StatelessWidget {
     final enviado = form.enviado;
     final acabou = gerado != null || enviado != null;
     return [
-      Text('Reportar um bug', style: serifDisplay(fontSize: 24)),
-      const SizedBox(height: 4),
-      const Text(
+      Text('Reportar um bug', style: context.zt.text.title),
+      const ZGap(ZSpace.xs),
+      Text(
         'A tela, o som e o metrônomo estão parados. Conte o que '
         'aconteceu; o arquivo leva também uma imagem da tela e o '
         'registro dos últimos exercícios.',
-        style: TextStyle(color: kInkCaption),
+        style: TextStyle(color: context.zt.colors.inkCaption),
       ),
-      const SizedBox(height: 12),
+      const ZGap(ZSpace.m),
       if (!acabou) ...[
-        if (screenshot != null) _screenshotPreview(),
-        const SizedBox(height: 12),
+        if (screenshot != null) _screenshotPreview(context),
+        const ZGap(ZSpace.m),
         ..._questions(),
       ],
-      const SizedBox(height: 16),
+      const ZGap(ZSpace.l),
       if (form.erro != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Text(form.erro!, style: const TextStyle(color: kBadColor)),
+          child: Text(
+            form.erro!,
+            style: TextStyle(color: context.zt.colors.bad),
+          ),
         ),
       if (enviado != null)
         _Sent(receipt: enviado, onClose: onCancel)
@@ -138,12 +141,14 @@ class _BugReportView extends StatelessWidget {
   }
 
   /// A imagem da tela, pequena, para o aluno conferir o que vai no arquivo.
-  Widget _screenshotPreview() => ConstrainedBox(
+  Widget _screenshotPreview(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(maxHeight: 160),
     child: Align(
       alignment: Alignment.centerLeft,
       child: DecoratedBox(
-        decoration: BoxDecoration(border: Border.all(color: kBorder)),
+        decoration: BoxDecoration(
+          border: Border.all(color: context.zt.colors.border),
+        ),
         child: Image.memory(screenshot!, fit: BoxFit.contain),
       ),
     ),
@@ -162,7 +167,7 @@ class _BugReportView extends StatelessWidget {
         border: OutlineInputBorder(),
       ),
     ),
-    const SizedBox(height: 12),
+    const ZGap(ZSpace.m),
     TextField(
       controller: happened,
       minLines: 2,
@@ -185,14 +190,14 @@ class _BugReportView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (podeEnviar) ...[
-          const Text(
+          Text(
             'Enviar à equipe manda o texto acima, a imagem da tela e o '
             'registro do app para a equipe do zywny, que o lê para consertar o '
             'erro. Só a equipe vê. Ao apagar a conta, o que ainda não foi lido '
             'é apagado junto.',
-            style: TextStyle(color: kInkCaption, fontSize: 13),
+            style: context.zt.text.caption,
           ),
-          const SizedBox(height: 12),
+          const ZGap(ZSpace.m),
         ],
         Wrap(
           alignment: WrapAlignment.end,
@@ -244,17 +249,14 @@ class _Done extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           children: [
-            Icon(Icons.check_circle, color: kGoodColor),
-            SizedBox(width: 8),
-            Text(
-              'Relatório pronto',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-            ),
+            Icon(Icons.check_circle, color: context.zt.colors.good),
+            const ZGap.horizontal(ZSpace.s),
+            Text('Relatório pronto', style: context.zt.text.bodyStrong),
           ],
         ),
-        const SizedBox(height: 8),
+        const ZGap(ZSpace.s),
         Text(
           where == null
               ? 'O arquivo foi baixado pelo navegador (pasta de downloads). '
@@ -265,10 +267,13 @@ class _Done extends StatelessWidget {
               : 'Envie o arquivo $name. Ele está em:',
         ),
         if (where != null) ...[
-          const SizedBox(height: 4),
-          SelectableText(where, style: const TextStyle(color: kInkCaption)),
+          const ZGap(ZSpace.xs),
+          SelectableText(
+            where,
+            style: TextStyle(color: context.zt.colors.inkCaption),
+          ),
         ],
-        const SizedBox(height: 16),
+        const ZGap(ZSpace.l),
         Align(
           alignment: Alignment.centerRight,
           child: FilledButton(onPressed: onClose, child: const Text('Fechar')),
@@ -290,24 +295,24 @@ class _Sent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           children: [
-            Icon(Icons.check_circle, color: kGoodColor),
-            SizedBox(width: 8),
-            Text(
-              'Relatório enviado',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-            ),
+            Icon(Icons.check_circle, color: context.zt.colors.good),
+            const ZGap.horizontal(ZSpace.s),
+            Text('Relatório enviado', style: context.zt.text.bodyStrong),
           ],
         ),
-        const SizedBox(height: 8),
+        const ZGap(ZSpace.s),
         const Text(
           'Obrigado! A equipe lê os relatórios e abre um chamado para cada '
           'um. Se precisar citar este, o código é:',
         ),
-        const SizedBox(height: 4),
-        SelectableText(receipt.id, style: const TextStyle(color: kInkCaption)),
-        const SizedBox(height: 16),
+        const ZGap(ZSpace.xs),
+        SelectableText(
+          receipt.id,
+          style: TextStyle(color: context.zt.colors.inkCaption),
+        ),
+        const ZGap(ZSpace.l),
         Align(
           alignment: Alignment.centerRight,
           child: FilledButton(onPressed: onClose, child: const Text('Fechar')),
