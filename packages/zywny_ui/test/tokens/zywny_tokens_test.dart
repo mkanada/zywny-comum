@@ -8,6 +8,7 @@ void main() {
   _parte3();
   _parte4();
   _parte5();
+  _parte6();
 }
 
 void _parte1() {
@@ -174,4 +175,50 @@ void _parte5() {
       expect(type.displayLarge.color, type.display.color);
     },
   );
+}
+
+void _parte6() {
+  test('scaled multiplica espaços, raios, textos e alvo de toque', () {
+    final ampliado = ZywnyTokens.classic.scaled(1.5);
+    expect(ampliado.space.m, 18);
+    expect(ampliado.space.xxl, 48);
+    expect(ampliado.radius.m, 18);
+    expect(ampliado.radius.pill, 999);
+    expect(ampliado.text.body.fontSize, 15 * 1.5);
+    expect(ampliado.text.displayLarge.fontSize, 56 * 1.5);
+    expect(ampliado.text.title.fontFamily, contains('SourceSerif4'));
+    expect(ampliado.text.body.fontFamily, contains('IBMPlexSans'));
+    expect(ampliado.layout.minTouchTarget, 48 * 1.5);
+  });
+
+  test('scaled não mexe nas cores nem na largura máxima da coluna', () {
+    final ampliado = ZywnyTokens.classic.scaled(1.5);
+    expect(ampliado.colors, same(ZywnyTokens.classic.colors));
+    expect(ampliado.layout.maxContentWidth, 720);
+  });
+
+  test('scaled(1.0) repete os valores clássicos', () {
+    final igual = ZywnyTokens.classic.scaled(1.0);
+    expect(igual.space.m, ZywnySpace.classic.m);
+    expect(igual.radius.l, ZywnyRadius.classic.l);
+    expect(igual.text.body.fontSize, ZywnyTokens.classic.text.body.fontSize);
+    expect(igual.layout.minTouchTarget, ZywnyLayout.classic.minTouchTarget);
+  });
+
+  testWidgets('o tema escalado chega ao context.zt', (tester) async {
+    ZywnyTokens? lido;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(ZywnyTokens.classic.scaled(2.0)),
+        home: Builder(
+          builder: (context) {
+            lido = context.zt;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(lido?.space.m, 24);
+    expect(lido?.text.body.fontSize, 30);
+  });
 }

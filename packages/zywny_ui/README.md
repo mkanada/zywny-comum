@@ -167,6 +167,16 @@ no 13 e no 15.
 O `displayLarge` (56) fica fora da escala de propósito: é a cifra grande que
 o aluno lê de longe. `kZTypeScale.last` continua 40.
 
+### O tamanho da interface
+
+`ZywnyTokens.classic.scaled(fator)` multiplica espaços, raios, textos e alvo
+de toque pelo fator (as configurações, "Tela", 0,85–1,5; 1,0 é hoje). As cores
+e a largura máxima da coluna (720) não mudam: a coluna limita o comprimento
+da linha, não o tamanho da letra. O app aplica a escala acima de todas as
+rotas (`InterfaceScale`, no `zywny_comum`), que também multiplica o texto do
+Material e os ícones sem tamanho próprio — um controle só move tudo que é
+relativo.
+
 ### A paleta clássica
 
 `ZClassicPalette` guarda os hexadecimais em `static const`. Ela existe porque o

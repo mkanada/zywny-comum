@@ -30,6 +30,12 @@ const double kDefaultRepeatNoticeSeconds = 2;
 const double kMinCourseTextScale = 0.85;
 const double kMaxCourseTextScale = 2.0;
 
+/// Limites do tamanho da interface (as configurações, "Tela"): um controle só
+/// aumenta ou diminui tudo — espaços, raios, textos e alvos de toque — porque
+/// o resto da interface é relativo aos tokens.
+const double kMinInterfaceScale = 0.85;
+const double kMaxInterfaceScale = 1.5;
+
 /// Como o TRANSPOSE de um teclado mexe no MIDI (fase Q, docs/plano/Q00, "O
 /// problema do MIDI do teclado"). Não dá para saber pelo nome do aparelho: a
 /// conferência (Q06) descobre e guarda por teclado. `null` = ainda não
@@ -257,6 +263,23 @@ class TrailSettings extends Equatable {
   ];
 }
 
+/// O tamanho da interface: o fator que multiplica os tokens (espaços, raios,
+/// textos e alvos de toque) e o texto do Material no app inteiro.
+class InterfaceSettings extends Equatable {
+  const InterfaceSettings({this.interfaceScale = 1.0});
+
+  /// Multiplicador do tamanho de tudo, entre [kMinInterfaceScale] e
+  /// [kMaxInterfaceScale]; 1.0 é o tamanho de hoje.
+  final double interfaceScale;
+
+  InterfaceSettings copyWith({double? interfaceScale}) => InterfaceSettings(
+    interfaceScale: interfaceScale ?? this.interfaceScale,
+  );
+
+  @override
+  List<Object?> get props => [interfaceScale];
+}
+
 /// A notação e o texto: os nomes das notas, a cifra e o tamanho do texto dos
 /// cursos.
 class NotationSettings extends Equatable {
@@ -355,8 +378,8 @@ class ScoreSettings extends Equatable {
 /// `settings_cubit.dart`); a tela recebe o estado pelo `BlocBuilder`.
 ///
 /// O estado tem um sub-estado por assunto ([sound], [practice], [colors],
-/// [trail], [notation], [score]). Os getters com os nomes de antes (`soundOn`,
-/// `studentPartColor`…) continuam valendo e leem o sub-estado.
+/// [trail], [notation], [score], [interface]). Os getters com os nomes de antes
+/// (`soundOn`, `studentPartColor`…) continuam valendo e leem o sub-estado.
 class SettingsState extends Equatable {
   SettingsState({
     this.loaded = false,
@@ -366,12 +389,14 @@ class SettingsState extends Equatable {
     TrailSettings? trail,
     NotationSettings? notation,
     ScoreSettings? score,
+    InterfaceSettings? interface,
   }) : sound = sound ?? const SoundSettings(),
        practice = practice ?? const PracticeSettings(),
        colors = colors ?? const ColorSettings(),
        trail = trail ?? TrailSettings(),
        notation = notation ?? const NotationSettings(),
-       score = score ?? const ScoreSettings();
+       score = score ?? const ScoreSettings(),
+       interface = interface ?? const InterfaceSettings();
 
   /// `true` depois do primeiro `load` — antes disso valem os padrões.
   final bool loaded;
@@ -382,6 +407,7 @@ class SettingsState extends Equatable {
   final TrailSettings trail;
   final NotationSettings notation;
   final ScoreSettings score;
+  final InterfaceSettings interface;
 
   SoundOutput get output => sound.output;
   bool get useScoreInstruments => sound.useScoreInstruments;
@@ -413,6 +439,8 @@ class SettingsState extends Equatable {
       score.keyboardTranspose;
   Map<String, Object?> get scoreLayout => score.scoreLayout;
   bool get scorePageFitsBox => score.scorePageFitsBox;
+
+  double get interfaceScale => interface.interfaceScale;
 
   /// As etapas que entram na trilha, na ordem escolhida.
   List<TrailPhase> get trailPlanPhases => [
@@ -448,6 +476,7 @@ class SettingsState extends Equatable {
       'transporPorPadrao': transposeByDefault,
       'layoutDaPartitura': scoreLayout,
       'paginaCabeNaCaixa': scorePageFitsBox,
+      'escalaDaInterface': interfaceScale,
     };
   }
 
@@ -459,6 +488,7 @@ class SettingsState extends Equatable {
     TrailSettings? trail,
     NotationSettings? notation,
     ScoreSettings? score,
+    InterfaceSettings? interface,
   }) => SettingsState(
     loaded: loaded ?? this.loaded,
     sound: sound ?? this.sound,
@@ -467,6 +497,7 @@ class SettingsState extends Equatable {
     trail: trail ?? this.trail,
     notation: notation ?? this.notation,
     score: score ?? this.score,
+    interface: interface ?? this.interface,
   );
 
   @override
@@ -478,5 +509,6 @@ class SettingsState extends Equatable {
     trail,
     notation,
     score,
+    interface,
   ];
 }

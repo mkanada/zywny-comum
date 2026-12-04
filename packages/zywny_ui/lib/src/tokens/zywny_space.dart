@@ -58,4 +58,17 @@ class ZywnySpace {
     ZSpace.xl => xl,
     ZSpace.xxl => xxl,
   };
+
+  /// Os mesmos degraus multiplicados por [fator] (o tamanho da interface das
+  /// configurações): é assim que um controle só aumenta ou diminui todos os
+  /// espaçamentos juntos.
+  ZywnySpace scaled(double fator) => ZywnySpace(
+    xxs: xxs * fator,
+    xs: xs * fator,
+    s: s * fator,
+    m: m * fator,
+    l: l * fator,
+    xl: xl * fator,
+    xxl: xxl * fator,
+  );
 }

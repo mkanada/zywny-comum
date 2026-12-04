@@ -70,7 +70,8 @@ void main() {
       expect(snapshot['avisoDaVoltaS'], 4);
       expect(snapshot['saida'], SoundOutput.appSynth.name);
       expect(snapshot['cifra'], 'brazilian');
-      expect(snapshot.keys, hasLength(19));
+      expect(snapshot['escalaDaInterface'], 1.0);
+      expect(snapshot.keys, hasLength(20));
     });
   });
 
@@ -126,6 +127,44 @@ void main() {
           0xFF123456,
         );
       },
+    );
+
+    blocTest<SettingsCubit, SettingsState>(
+      'setInterfaceScale corta em 1,5 e grava o valor cortado',
+      build: () => SettingsCubit(),
+      act: (cubit) => cubit.setInterfaceScale(99),
+      expect: () => [
+        predicate<SettingsState>(
+          (s) => s.interfaceScale == kMaxInterfaceScale,
+        ),
+      ],
+      verify: (_) async {
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          await SharedPreferencesAsync().getDouble('ui_interface_scale'),
+          kMaxInterfaceScale,
+        );
+      },
+    );
+
+    blocTest<SettingsCubit, SettingsState>(
+      'load lê a escala da interface gravada, cortada nos limites',
+      setUp: () {
+        SharedPreferencesAsyncPlatform.instance =
+            InMemorySharedPreferencesAsync.withData({
+              'ui_interface_scale': 0.1,
+            });
+      },
+      build: () => SettingsCubit(),
+      act: (cubit) => cubit.load(),
+      expect: () => [
+        SettingsState(
+          loaded: true,
+          interface: const InterfaceSettings(
+            interfaceScale: kMinInterfaceScale,
+          ),
+        ),
+      ],
     );
 
     blocTest<SettingsCubit, SettingsState>(

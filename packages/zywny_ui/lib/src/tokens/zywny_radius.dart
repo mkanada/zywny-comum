@@ -24,4 +24,10 @@ class ZywnyRadius {
 
   /// O raio de pastilha.
   final double pill;
+
+  /// Os mesmos raios multiplicados por [fator] (o tamanho da interface das
+  /// configurações). A pastilha não muda: 999 já é "grande o bastante" em
+  /// qualquer escala.
+  ZywnyRadius scaled(double fator) =>
+      ZywnyRadius(s: s * fator, m: m * fator, l: l * fator, pill: pill);
 }

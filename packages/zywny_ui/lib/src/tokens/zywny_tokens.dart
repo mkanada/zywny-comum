@@ -63,6 +63,17 @@ class ZywnyTokens extends ThemeExtension<ZywnyTokens> {
   @override
   ZywnyTokens lerp(ZywnyTokens? other, double t) =>
       other == null || t < 0.5 ? this : other;
+
+  /// Os mesmos tokens no [fator] do tamanho da interface (as configurações):
+  /// espaços, raios, textos e alvo de toque multiplicados; as cores e a
+  /// largura máxima da coluna não mudam. Com `1.0`, tudo igual ao original.
+  ZywnyTokens scaled(double fator) => ZywnyTokens(
+    colors: colors,
+    space: space.scaled(fator),
+    radius: radius.scaled(fator),
+    text: text.scaled(fator),
+    layout: layout.scaled(fator),
+  );
 }
 
 /// `context.zt`: os tokens do tema (os clássicos, se o tema não os tem).

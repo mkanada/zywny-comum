@@ -37,6 +37,7 @@ typedef _Stored = ({
   String? noteNaming,
   String? chordNotation,
   double? textScale,
+  double? interfaceScale,
   bool? transposeByDefault,
   String? keyboardTranspose,
   String? scoreLayout,
@@ -155,6 +156,9 @@ class SettingsCubit extends Cubit<SettingsState> {
   // EX03 (D-EXE-CIFRA): a grafia da cifra nas perguntas de acordes.
   static const _kChordNotation = 'ui_chord_notation';
   static const _kCourseTextScale = 'ui_course_text_scale';
+  // O tamanho da interface (a "Tela" das configurações): multiplica os tokens
+  // e o texto do Material no app inteiro.
+  static const _kInterfaceScale = 'ui_interface_scale';
   // Fase Q (Q03): "Abrir as músicas já sem acidentes".
   static const _kTransposeByDefault = 'score_transpose_default';
   static const _kKeyboardTranspose = 'midi_keyboard_transpose';
@@ -391,6 +395,17 @@ class SettingsCubit extends Cubit<SettingsState> {
     );
   }
 
+  // --- Tamanho da interface -------------------------------------------------
+
+  void setInterfaceScale(double value) {
+    final v = value.clamp(kMinInterfaceScale, kMaxInterfaceScale);
+    if (v == state.interfaceScale) return;
+    _mudou(
+      state.copyWith(interface: state.interface.copyWith(interfaceScale: v)),
+      _prefs.setDouble(_kInterfaceScale, v),
+    );
+  }
+
   void setTransposeByDefault(bool value) {
     if (value == state.transposeByDefault) return;
     _mudou(
@@ -446,7 +461,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   Future<void> load() async {
     final stored = await _readStored();
     if (isClosed) return;
-    emit(_lido(stored));
+    emit(_mergeStored(stored));
     DiagLog.retrato('configuracoes',() => state.diagSnapshot());
     _diagLogChange('carregadas');
   }
@@ -474,6 +489,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     noteNaming: await _readPref(() => _prefs.getString(_kNoteNaming)),
     chordNotation: await _readPref(() => _prefs.getString(_kChordNotation)),
     textScale: await _readPref(() => _prefs.getDouble(_kCourseTextScale)),
+    interfaceScale: await _readPref(() => _prefs.getDouble(_kInterfaceScale)),
     transposeByDefault: await _readPref(
       () => _prefs.getBool(_kTransposeByDefault),
     ),
@@ -486,7 +502,7 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   /// O estado que sai do que foi lido: o que não veio fica como estava no
   /// estado atual (o padrão, na carga inicial). Cada grupo tem a sua função.
-  SettingsState _lido(_Stored s) {
+  SettingsState _mergeStored(_Stored s) {
     final a = state;
     return a.copyWith(
       loaded: true,
@@ -496,6 +512,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       trail: _trilhaLida(s, a.trail),
       notation: _notacaoLida(s, a.notation),
       score: _partituraLida(s, a.score),
+      interface: _interfaceLida(s, a.interface),
     );
   }
 }
@@ -570,6 +587,16 @@ NotationSettings _notacaoLida(_Stored s, NotationSettings a) {
     courseTextScale: escala == null
         ? a.courseTextScale
         : escala.clamp(kMinCourseTextScale, kMaxCourseTextScale),
+  );
+}
+
+/// O tamanho da interface (cortado nos limites).
+InterfaceSettings _interfaceLida(_Stored s, InterfaceSettings a) {
+  final escala = s.interfaceScale;
+  return a.copyWith(
+    interfaceScale: escala == null
+        ? a.interfaceScale
+        : escala.clamp(kMinInterfaceScale, kMaxInterfaceScale),
   );
 }
 

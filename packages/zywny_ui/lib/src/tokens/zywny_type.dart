@@ -132,4 +132,23 @@ class ZywnyType {
 
   /// O texto de pastilha e selo.
   final TextStyle label;
+
+  /// Os mesmos estilos com o tamanho multiplicado por [fator] (o tamanho da
+  /// interface das configurações). Só o `fontSize` muda: família, peso e cor
+  /// continuam os mesmos.
+  ZywnyType scaled(double fator) {
+    TextStyle amplia(TextStyle estilo) =>
+        estilo.copyWith(fontSize: estilo.fontSize! * fator);
+    return ZywnyType(
+      display: amplia(display),
+      displayLarge: amplia(displayLarge),
+      title: amplia(title),
+      section: amplia(section),
+      body: amplia(body),
+      bodyStrong: amplia(bodyStrong),
+      caption: amplia(caption),
+      captionSmall: amplia(captionSmall),
+      label: amplia(label),
+    );
+  }
 }

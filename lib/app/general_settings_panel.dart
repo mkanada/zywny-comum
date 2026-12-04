@@ -214,6 +214,7 @@ class GeneralSettingsPanel extends StatelessWidget {
     ?courses,
     ..._soundRows(context),
     ..._midiRows(context),
+    ..._telaRows(context),
     ..._textRows(context),
     if (showTranspose) ..._transposeRows(),
     ..._rhythmRows(context),
@@ -409,6 +410,34 @@ class GeneralSettingsPanel extends StatelessWidget {
           onChanged: (v) => settings.setUseScoreInstruments(v),
         ),
       ..._soundFontRows(busy),
+    ];
+  }
+
+  /// A tela: o tamanho de tudo na interface. Um controle só aumenta ou
+  /// diminui os espaços, os textos, os cantos e os alvos de toque juntos,
+  /// porque o resto da interface é relativo aos tokens.
+  List<Widget> _telaRows(BuildContext context) {
+    final fator = settings.state.interfaceScale;
+    return [
+      const _Header('Tela'),
+      _SliderRow(
+        label: 'Tamanho da interface',
+        value: fator,
+        min: kMinInterfaceScale,
+        max: kMaxInterfaceScale,
+        step: 0.05,
+        formatValue: (v) => '${(v * 100).round()}%',
+        onChanged: (v) => settings.setInterfaceScale(v),
+      ),
+      if (fator != 1.0)
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: context.zt.space.l),
+          child: Text(
+            'A partitura da lição cresce junto; a do exercício e dos treinos '
+            'segue o tamanho da caixa onde aparece.',
+            style: context.zt.text.captionSmall,
+          ),
+        ),
     ];
   }
 
