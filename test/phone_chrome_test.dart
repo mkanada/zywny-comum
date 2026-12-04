@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zywny_comum/ui/phone_chrome.dart';
-import 'package:zywny_comum/ui/theme.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 Widget _app(Widget child) => MaterialApp(home: Scaffold(body: child));
 
@@ -246,11 +246,11 @@ void main() {
         _app(const PhoneScorePill(hits: 72, total: 100, goalPercent: 90)),
       );
       expect(find.textContaining('72%'), findsOneWidget);
-      expect(percentColor(tester, '72%'), kOkColor);
+      expect(percentColor(tester, '72%'), ZClassicPalette.ok);
       await tester.pumpWidget(
         _app(const PhoneScorePill(hits: 93, total: 100, goalPercent: 90)),
       );
-      expect(percentColor(tester, '93%'), kGoodColor);
+      expect(percentColor(tester, '93%'), ZClassicPalette.good);
     });
 
     testWidgets('sem meta não mostra a meta', (tester) async {

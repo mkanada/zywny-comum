@@ -1,17 +1,17 @@
 // U18 — o tema é o do app, não o que o Material deriva da semente.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zywny_comum/ui/theme.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 void main() {
   test('o primário é o azul do app e as superfícies são as do app', () {
     final scheme = buildAppTheme().colorScheme;
-    expect(scheme.primary, kAccent);
+    expect(scheme.primary, ZClassicPalette.accent);
     expect(scheme.onPrimary, Colors.white);
-    expect(scheme.surface, kSurface);
-    expect(scheme.error, kBadColor);
-    expect(scheme.outline, kBorder);
-    expect(scheme.primaryContainer, kAccentSoftBg);
+    expect(scheme.surface, ZClassicPalette.surface);
+    expect(scheme.error, ZClassicPalette.bad);
+    expect(scheme.outline, ZClassicPalette.border);
+    expect(scheme.primaryContainer, ZClassicPalette.accentSoft);
   });
 
   testWidgets('diálogo branco e botão principal azul', (tester) async {
@@ -44,7 +44,7 @@ void main() {
           )
           .first,
     );
-    expect(dialog.color, kSurface);
+    expect(dialog.color, ZClassicPalette.surface);
     final button = tester.widget<Material>(
       find
           .descendant(
@@ -53,7 +53,7 @@ void main() {
           )
           .first,
     );
-    expect(button.color, kAccent);
+    expect(button.color, ZClassicPalette.accent);
   });
 
   testWidgets('a barra é creme e o título, serifado de 22 (UX21 E6)', (
@@ -62,23 +62,17 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildAppTheme(),
-        home: Scaffold(
-          appBar: AppBar(title: const Text('Alunos')),
-        ),
+        home: Scaffold(appBar: AppBar(title: const Text('Alunos'))),
       ),
     );
     final barra = tester.widget<Material>(
       find
-          .descendant(
-            of: find.byType(AppBar),
-            matching: find.byType(Material),
-          )
+          .descendant(of: find.byType(AppBar), matching: find.byType(Material))
           .first,
     );
-    expect(barra.color, kPanelSideBg);
-    final estilo = DefaultTextStyle.of(
-      tester.element(find.text('Alunos')),
-    ).style;
+    expect(barra.color, ZClassicPalette.panelSide);
+    final estilo = DefaultTextStyle.of(tester.element(find.text('Alunos')))
+        .style;
     expect(estilo.fontSize, 22);
     expect(estilo.fontFamily, serifDisplay(fontSize: 22).fontFamily);
   });

@@ -7,8 +7,7 @@ lib/practice/practice_tools.dart CO=0 CS=0 FS=0 BR=0 SB=1 K=0 # exceção: a col
 lib/settings/color_picker.dart CO=8 CS=9 FS=0 BR=2 SB=7 K=0 # exceção: o seletor de cores
 lib/settings/color_picker_cubit.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: monta a cor do RGB escolhido no seletor de cores (não é estilo solto)
 lib/ui/brand.dart CO=5 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a marca não muda com tema
-lib/ui/theme.dart CO=0 CS=6 FS=0 BR=0 SB=0 K=42 # exceção: as constantes k… antigas, lidas da paleta até o DS14
-packages/zywny_ui/lib/src/tokens/z_palette.dart CO=26 CS=2 FS=0 BR=0 SB=0 K=21 # exceção: os valores dos tokens; tons de fundo suave do DS07 (só fundo, não texto)
+packages/zywny_ui/lib/src/tokens/z_palette.dart CO=26 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: os valores dos tokens; tons de fundo suave do DS07 (só fundo, não texto)
 score_bridge/lib/src/ghost_layer.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a cor padrão da fantasma na partitura (a partitura não segue o tema)
 score_bridge/lib/src/scene_painter.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a cor inicial da página na pintura da partitura (a partitura não segue o tema)
 score_bridge/lib/src/scene_walk.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: monta a cor do hexadecimal do MEI (não é estilo solto)

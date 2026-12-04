@@ -27,7 +27,7 @@ const kPracticeWrongHold = Duration(milliseconds: 150);
 const kPracticeWrongRelease = Duration(milliseconds: 250);
 
 /// Tempo real (T03): adiantado/atrasado — âmbar escuro (o mesmo tom de
-/// `kOkColor`, "fora do tempo" no resumo), distinto do laranja vivo da
+/// `ok`, "fora do tempo" no resumo), distinto do laranja vivo da
 /// fantasma (`kDefaultGhostColor`).
 const kPracticeOffBeatColor = Color(0xFFC07A00);
 

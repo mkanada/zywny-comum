@@ -55,8 +55,8 @@ clássicos quando o tema não os tem.
 
 ### Cores
 
-São 26 nomes. Todos vêm de `ZClassicPalette`, e o nome antigo `k…` continua
-valendo no `zywny_comum`.
+São 26 nomes. Todos vêm de `ZClassicPalette`; o nome antigo `k…` valeu no
+`zywny_comum` até o DS14 e segue na tabela como referência.
 
 | token | valor | nome antigo | quando usar |
 |---|---|---|---|

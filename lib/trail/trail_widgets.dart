@@ -584,7 +584,7 @@ class TrailDrawer extends StatelessWidget {
   }
 }
 
-/// Barra fina do progresso da trilha (U13): as feitas em [kAccent] e, dentro
+/// Barra fina do progresso da trilha (U13): as feitas em `accent` e, dentro
 /// delas, as puladas num tom mais claro, sobre o fundo. Só desenho: o
 /// número vem escrito ao lado, a cor não carrega a informação sozinha.
 class TrailProgressBar extends StatelessWidget {
