@@ -13,16 +13,19 @@ void _parte1() {
   test('ZywnyColors.classic tem os valores de hoje', () {
     expect(ZywnyColors.classic.ink, const Color(0xFF1C1D20));
     expect(ZywnyColors.classic.inkCaption, const Color(0xFF5B5E66));
-    expect(ZywnyColors.classic.inkMuted, const Color(0xFF9A9CA3));
+    expect(ZywnyColors.classic.inkMuted, const Color(0xFF696B73));
     expect(ZywnyColors.classic.iconQuiet, const Color(0xFF4A4D55));
     expect(ZywnyColors.classic.accent, const Color(0xFF2F5BD3));
     expect(ZywnyColors.classic.accentDark, const Color(0xFF1F3F9E));
     expect(ZywnyColors.classic.accentSoft, const Color(0xFFE3E9FA));
     expect(ZywnyColors.classic.onAccent, const Color(0xFFFFFFFF));
-    expect(ZywnyColors.classic.good, const Color(0xFF0E7A5F));
-    expect(ZywnyColors.classic.ok, const Color(0xFFC07A00));
-    expect(ZywnyColors.classic.bad, const Color(0xFFC8412B));
-    expect(ZywnyColors.classic.lowScore, const Color(0xFF8A8D94));
+    expect(ZywnyColors.classic.good, const Color(0xFF0E795E));
+    expect(ZywnyColors.classic.ok, const Color(0xFF965F00));
+    expect(ZywnyColors.classic.bad, const Color(0xFFBF3E29));
+    expect(ZywnyColors.classic.goodTint, const Color(0xFF0E7A5F));
+    expect(ZywnyColors.classic.okTint, const Color(0xFFC07A00));
+    expect(ZywnyColors.classic.badTint, const Color(0xFFC8412B));
+    expect(ZywnyColors.classic.lowScore, const Color(0xFF686B72));
     expect(ZywnyColors.classic.scoreNever, const Color(0xFFDDD9D0));
     expect(ZywnyColors.classic.background, const Color(0xFFEEECE7));
     expect(ZywnyColors.classic.card, const Color(0xFFF4F2ED));

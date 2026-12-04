@@ -1,6 +1,10 @@
 // DS01: o contraste das cores do token clássico, medido pela WCAG 2. Os pares
 // que passam em AA (≥ 4,5) podem levar texto; os que não passam só servem para
 // ornamento — o guia diz "não use para texto".
+//
+// Desde o DS07 as cores de significado (`inkMuted`, `ok`, `lowScore`, `bad`,
+// `good`) também levam texto sobre `surface`, `card`, `background` e
+// `panelSide`.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zywny_ui/zywny_ui.dart';
@@ -17,6 +21,7 @@ void main() {
   _textosSobreFundos(c);
   _destaquesSobreFundos(c);
   _coresFortes(c);
+  _coresDeSignificado(c);
   _paresSemAa(c);
   _tonsDasPastilhas(c);
   _tonsDosSelos(c);
@@ -95,18 +100,49 @@ void _coresFortes(ZywnyColors c) {
       'good': c.good,
     });
   });
+}
 
-  test('good sobre surface, panelSide e card', () {
-    minimo('good', c.good, {
-      'surface': c.surface,
-      'panelSide': c.panelSide,
-      'card': c.card,
-    });
-  });
+// As cores de significado levam texto sobre os quatro fundos principais. Os
+// quatro fundos são os mesmos de `_textosSobreFundos`, menos `chip` (os pares
+// sobre `chip` estão em `_paresSemAa`).
+void _coresDeSignificado(ZywnyColors c) {
+  final fundos = <String, Color>{
+    'surface': c.surface,
+    'card': c.card,
+    'background': c.background,
+    'panelSide': c.panelSide,
+  };
 
-  test('bad sobre surface e panelSide', () {
-    minimo('bad', c.bad, {'surface': c.surface, 'panelSide': c.panelSide});
-  });
+  void sobreOsFundos(String nome, Color cor) {
+    for (final MapEntry(key: fundo, value: valor) in fundos.entries) {
+      expect(
+        contraste(cor, valor),
+        greaterThanOrEqualTo(4.5),
+        reason: '$nome sobre $fundo',
+      );
+    }
+  }
+
+  test(
+    'inkMuted sobre surface, card, background e panelSide',
+    () => sobreOsFundos('inkMuted', c.inkMuted),
+  );
+  test(
+    'ok sobre surface, card, background e panelSide',
+    () => sobreOsFundos('ok', c.ok),
+  );
+  test(
+    'lowScore sobre surface, card, background e panelSide',
+    () => sobreOsFundos('lowScore', c.lowScore),
+  );
+  test(
+    'bad sobre surface, card, background e panelSide',
+    () => sobreOsFundos('bad', c.bad),
+  );
+  test(
+    'good sobre surface, card, background e panelSide',
+    () => sobreOsFundos('good', c.good),
+  );
 }
 
 // O texto de cada tom de `ZPill` sobre o fundo da própria pastilha.
@@ -150,45 +186,47 @@ void _tonsDosSelos(ZywnyColors c) {
 }
 
 // Os pares abaixo NÃO chegam a 4,5: ficam documentados para o guia dizer
-// "não use para texto".
+// "não use para texto". Sobre `chip` (o fundo de pastilha) as cores de
+// significado ficam logo abaixo de AA (≈ 4,42 a 4,46); o guia diz para não pôr
+// texto nessas cores sobre `chip`.
 void _paresSemAa(ZywnyColors c) {
-  test('inkMuted sobre surface fica abaixo de AA', () {
+  test('inkMuted sobre chip fica abaixo de AA', () {
     expect(
-      contraste(c.inkMuted, c.surface),
+      contraste(c.inkMuted, c.chip),
       lessThan(4.5),
-      reason: 'inkMuted sobre surface (≈2,7)',
+      reason: 'inkMuted sobre chip (≈4,42)',
     );
   });
 
-  test('ok sobre surface fica abaixo de AA', () {
+  test('ok sobre chip fica abaixo de AA', () {
     expect(
-      contraste(c.ok, c.surface),
+      contraste(c.ok, c.chip),
       lessThan(4.5),
-      reason: 'ok sobre surface (≈3,5)',
+      reason: 'ok sobre chip (≈4,44)',
     );
   });
 
-  test('lowScore sobre surface fica abaixo de AA', () {
+  test('lowScore sobre chip fica abaixo de AA', () {
     expect(
-      contraste(c.lowScore, c.surface),
+      contraste(c.lowScore, c.chip),
       lessThan(4.5),
-      reason: 'lowScore sobre surface (≈3,3)',
+      reason: 'lowScore sobre chip (≈4,44)',
     );
   });
 
-  test('bad sobre card fica abaixo de AA', () {
+  test('bad sobre chip fica abaixo de AA', () {
     expect(
-      contraste(c.bad, c.card),
+      contraste(c.bad, c.chip),
       lessThan(4.5),
-      reason: 'bad sobre card (≈4,4)',
+      reason: 'bad sobre chip (≈4,43)',
     );
   });
 
-  test('good sobre background fica abaixo de AA', () {
+  test('good sobre chip fica abaixo de AA', () {
     expect(
-      contraste(c.good, c.background),
+      contraste(c.good, c.chip),
       lessThan(4.5),
-      reason: 'good sobre background (≈4,5−)',
+      reason: 'good sobre chip (≈4,46)',
     );
   });
 }

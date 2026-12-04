@@ -6,16 +6,20 @@ import 'dart:ui' show Color;
 abstract final class ZClassicPalette {
   static const ink = Color(0xFF1C1D20); // kInk
   static const inkCaption = Color(0xFF5B5E66); // kInkCaption
-  static const inkMuted = Color(0xFF9A9CA3); // kInkMuted
+  static const inkMuted = Color(0xFF696B73); // kInkMuted (DS07: escurecida até AA)
   static const iconQuiet = Color(0xFF4A4D55); // kIconQuiet
   static const accent = Color(0xFF2F5BD3); // kAccent
   static const accentDark = Color(0xFF1F3F9E); // kAccentDark
   static const accentSoft = Color(0xFFE3E9FA); // kAccentSoftBg
   static const onAccent = Color(0xFFFFFFFF); // Colors.white do tema
-  static const good = Color(0xFF0E7A5F); // kGoodColor
-  static const ok = Color(0xFFC07A00); // kOkColor
-  static const bad = Color(0xFFC8412B); // kBadColor
-  static const lowScore = Color(0xFF8A8D94); // kLowScoreColor
+  static const good = Color(0xFF0E795E); // kGoodColor (DS07: escurecida até AA)
+  static const ok = Color(0xFF965F00); // kOkColor (DS07: escurecida até AA)
+  static const bad = Color(0xFFBF3E29); // kBadColor (DS07: escurecida até AA)
+  // DS07: só fundo suave (avisos, pastilhas); o texto usa good/ok/bad.
+  static const goodTint = Color(0xFF0E7A5F);
+  static const okTint = Color(0xFFC07A00);
+  static const badTint = Color(0xFFC8412B);
+  static const lowScore = Color(0xFF686B72); // kLowScoreColor (DS07: escurecida até AA)
   static const scoreNever = Color(0xFFDDD9D0); // kScoreNeverColor
   static const background = Color(0xFFEEECE7); // kLibraryBg
   static const card = Color(0xFFF4F2ED); // kLibraryCardBg

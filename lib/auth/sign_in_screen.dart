@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zywny_auth/zywny_auth.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
 import '../ui/brand.dart';
 import '../ui/theme.dart';
@@ -213,9 +214,11 @@ class AuthMessage extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     decoration: BoxDecoration(
-      color: kBadColor.withValues(alpha: 0.08),
+      color: context.zt.colors.badTint.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: kBadColor.withValues(alpha: 0.35)),
+      border: Border.all(
+        color: context.zt.colors.badTint.withValues(alpha: 0.35),
+      ),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,

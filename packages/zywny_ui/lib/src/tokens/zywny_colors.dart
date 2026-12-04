@@ -19,6 +19,9 @@ class ZywnyColors {
     required this.good,
     required this.ok,
     required this.bad,
+    required this.goodTint,
+    required this.okTint,
+    required this.badTint,
     required this.lowScore,
     required this.scoreNever,
     required this.background,
@@ -46,6 +49,9 @@ class ZywnyColors {
     good: ZClassicPalette.good,
     ok: ZClassicPalette.ok,
     bad: ZClassicPalette.bad,
+    goodTint: ZClassicPalette.goodTint,
+    okTint: ZClassicPalette.okTint,
+    badTint: ZClassicPalette.badTint,
     lowScore: ZClassicPalette.lowScore,
     scoreNever: ZClassicPalette.scoreNever,
     background: ZClassicPalette.background,
@@ -92,6 +98,15 @@ class ZywnyColors {
 
   /// Ruim (erro).
   final Color bad;
+
+  /// O `good` antigo, só para fundo suave (avisos e pastilhas); não é texto.
+  final Color goodTint;
+
+  /// O `ok` antigo, só para fundo suave (avisos e pastilhas); não é texto.
+  final Color okTint;
+
+  /// O `bad` antigo, só para fundo suave (avisos e pastilhas); não é texto.
+  final Color badTint;
 
   /// Nota baixa.
   final Color lowScore;

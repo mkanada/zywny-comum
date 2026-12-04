@@ -55,23 +55,26 @@ clássicos quando o tema não os tem.
 
 ### Cores
 
-São 23 nomes. Todos vêm de `ZClassicPalette`, e o nome antigo `k…` continua
+São 26 nomes. Todos vêm de `ZClassicPalette`, e o nome antigo `k…` continua
 valendo no `zywny_comum`.
 
 | token | valor | nome antigo | quando usar |
 |---|---|---|---|
 | `ink` | `#FF1C1D20` | `kInk` | texto principal, títulos |
 | `inkCaption` | `#FF5B5E66` | `kInkCaption` | legenda, texto de apoio |
-| `inkMuted` | `#FF9A9CA3` | `kInkMuted` | texto apagado (não é texto de leitura) |
+| `inkMuted` | `#FF696B73` | `kInkMuted` | texto apagado, de menos peso que a legenda |
 | `iconQuiet` | `#FF4A4D55` | `kIconQuiet` | ícone discreto |
 | `accent` | `#FF2F5BD3` | `kAccent` | a cor do app, o botão principal |
 | `accentDark` | `#FF1F3F9E` | `kAccentDark` | destaque sobre fundo claro |
 | `accentSoft` | `#FFE3E9FA` | `kAccentSoftBg` | fundo de destaque, item escolhido |
 | `onAccent` | `#FFFFFFFF` | `Colors.white` | texto e ícone sobre o destaque |
-| `good` | `#FF0E7A5F` | `kGoodColor` | certo, feito, acerto |
-| `ok` | `#FFC07A00` | `kOkColor` | atenção, pendente |
-| `bad` | `#FFC8412B` | `kBadColor` | erro, ação destrutiva |
-| `lowScore` | `#FF8A8D94` | `kLowScoreColor` | nota baixa |
+| `good` | `#FF0E795E` | `kGoodColor` | certo, feito, acerto |
+| `ok` | `#FF965F00` | `kOkColor` | atenção, pendente |
+| `bad` | `#FFBF3E29` | `kBadColor` | erro, ação destrutiva |
+| `goodTint` | `#FF0E7A5F` | — | fundo suave de avisos e pastilhas; não é texto |
+| `okTint` | `#FFC07A00` | — | fundo suave de avisos e pastilhas; não é texto |
+| `badTint` | `#FFC8412B` | — | fundo suave de avisos e pastilhas; não é texto |
+| `lowScore` | `#FF686B72` | `kLowScoreColor` | nota baixa |
 | `scoreNever` | `#FFDDD9D0` | `kScoreNeverColor` | nota que nunca foi dada |
 | `background` | `#FFEEECE7` | `kLibraryBg` | fundo das telas |
 | `card` | `#FFF4F2ED` | `kLibraryCardBg` | fundo de cartões |
@@ -93,8 +96,8 @@ passam em AA (≥ 4,5:1) e podem levar texto:
   `background`, `card`, `surface`, `panelSide` e `chip`;
 - `accentDark` e `inkCaption` sobre `accentSoft`;
 - `onAccent` sobre `accent`, `ink`, `bad` e `good`;
-- `good` sobre `surface`, `panelSide` e `card`;
-- `bad` sobre `surface` e `panelSide`;
+- `inkMuted`, `ok`, `lowScore`, `bad` e `good` sobre `surface`, `card`,
+  `background` e `panelSide` (escurecidas no DS07, com o mesmo matiz);
 - o texto de cada `ZTone` sobre o fundo da própria pastilha;
 - o texto de cada `ZBadgeTone` sobre o fundo do próprio selo.
 
@@ -103,11 +106,11 @@ ou no ícone:
 
 | par | contraste | o que fazer |
 |---|---|---|
-| `inkMuted` sobre `surface` (branco) | ≈ 2,7 | só ornamento; texto apagado não é leitura |
-| `ok` sobre `surface` | ≈ 3,5 | a cor vai no ponto, na borda ou no ícone |
-| `lowScore` sobre `surface` | ≈ 3,3 | a cor vai no fundo ou na borda |
-| `bad` sobre `card` | ≈ 4,4 | use `bad` sobre `surface`, não sobre `card` |
-| `good` sobre `background` | ≈ 4,48 | use `good` sobre `surface`, `panelSide` ou `card` |
+| `inkMuted`, `ok`, `lowScore`, `bad` e `good` sobre `chip` | ≈ 4,42 a 4,46 | na pastilha, o texto é `ink` ou `inkCaption`; a cor vai no ponto, na borda ou no ícone |
+
+Antes do DS07 essas cinco cores eram mais claras (`inkMuted` ≈ 2,7 e `ok` ≈ 3,5
+sobre `surface`) e não serviam para texto. As cores das notas na partitura são
+outras (as que o aluno escolhe em Cores) e não mudaram.
 
 ### Espaço
 
@@ -188,7 +191,8 @@ MaterialApp(
 
 - o esquema de cores escrito à mão a partir dos tokens (nada de `fromSeed`);
 - a barra creme com o título serifado de 22;
-- o diálogo branco com raio 16;
+- o diálogo branco com raio 16 e o título serifado (o `text.title`, 22, como o
+  da barra, com a altura de linha de antes: `height` 1.45);
 - o `SnackBar` flutuante e escuro;
 - os botões (`FilledButton` no `accent`), a chave, o deslizador e a escolha
   segmentada.
@@ -365,7 +369,10 @@ const ZPill(label: 'Conectado', tone: ZTone.good)
 
 ### ZBadge
 
-O selo quadrado de 48 com um texto curto: o passo (`7c`), um número.
+O selo quadrado de 48 com um texto curto: o passo (`7c`), um número. São quatro
+tons: `strong` (o treino que o aluno continua), `soft` (com progresso),
+`neutral` (sem começar, com a borda suave `borderSoft` para não sumir no fundo
+da página) e `outline` (ainda não existe).
 
 **Não use** com mais de três caracteres nem para uma situação com frase (é o
 `ZPill`).

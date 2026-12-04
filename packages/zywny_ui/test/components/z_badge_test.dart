@@ -36,18 +36,24 @@ void _parte1() {
   testWidgets('strong: fundo accent, texto onAccent', (tester) async {
     await pumpZ(tester, const ZBadge(text: '7c', tone: ZBadgeTone.strong));
     expect(_decoracao(tester).color, c.accent);
+    expect(_decoracao(tester).border, isNull);
     expect(_texto(tester).style!.color, c.onAccent);
   });
 
   testWidgets('soft: fundo accentSoft, texto accentDark', (tester) async {
     await pumpZ(tester, const ZBadge(text: '12b'));
     expect(_decoracao(tester).color, c.accentSoft);
+    expect(_decoracao(tester).border, isNull);
     expect(_texto(tester).style!.color, c.accentDark);
   });
 
-  testWidgets('neutral: fundo chip, texto inkCaption', (tester) async {
+  testWidgets('neutral: fundo chip, borda borderSoft, texto inkCaption', (
+    tester,
+  ) async {
     await pumpZ(tester, const ZBadge(text: '—', tone: ZBadgeTone.neutral));
     expect(_decoracao(tester).color, c.chip);
+    expect(_decoracao(tester).border, isNotNull);
+    expect(_decoracao(tester).border!.top.color, c.borderSoft);
     expect(_texto(tester).style!.color, c.inkCaption);
   });
 

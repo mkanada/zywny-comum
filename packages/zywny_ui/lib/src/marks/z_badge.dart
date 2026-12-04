@@ -10,7 +10,7 @@ enum ZBadgeTone {
   /// Com progresso: fundo `accentSoft`, texto `accentDark`.
   soft,
 
-  /// Sem começar: fundo `chip`, texto `inkCaption`.
+  /// Sem começar: fundo `chip`, borda `borderSoft`, texto `inkCaption`.
   neutral,
 
   /// Ainda não existe: sem fundo, borda `border`, texto `inkCaption`.
@@ -38,6 +38,11 @@ class ZBadge extends StatelessWidget {
       ZBadgeTone.neutral => (c.chip, c.inkCaption),
       ZBadgeTone.outline => (null, c.inkCaption),
     };
+    final borda = switch (tone) {
+      ZBadgeTone.outline => Border.all(color: c.border),
+      ZBadgeTone.neutral => Border.all(color: c.borderSoft),
+      ZBadgeTone.strong || ZBadgeTone.soft => null,
+    };
     return Container(
       width: t.layout.minTouchTarget,
       height: t.layout.minTouchTarget,
@@ -45,7 +50,7 @@ class ZBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: fundo,
         borderRadius: BorderRadius.circular(t.radius.m),
-        border: tone == ZBadgeTone.outline ? Border.all(color: c.border) : null,
+        border: borda,
       ),
       child: Text(
         text,

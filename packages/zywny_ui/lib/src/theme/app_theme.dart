@@ -86,13 +86,15 @@ ThemeData buildAppTheme([ZywnyTokens? tokens]) {
   );
 }
 
-/// Os diálogos: superfície branca, sem tinta, canto do token.
+/// Os diálogos: superfície branca, sem tinta, canto do token e o título
+/// serifado (DS07) com a altura da linha igual à do título padrão de antes.
 DialogThemeData _dialogTheme(ZywnyTokens t, ZywnyColors c) => DialogThemeData(
   backgroundColor: c.surface,
   surfaceTintColor: Colors.transparent,
   shape: RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(t.radius.l),
   ),
+  titleTextStyle: t.text.title.copyWith(height: 1.45),
 );
 
 /// UX21 E6: uma barra só nos apps (título serifado em barra creme), a do

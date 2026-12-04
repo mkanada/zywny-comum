@@ -68,6 +68,18 @@ void main() {
     expect(t.progressIndicatorTheme.color, kAccent);
   });
 
+  test('DS07: o título dos diálogos é serifado, como o da barra', () {
+    final t = buildAppTheme();
+    expect(t.dialogTheme.titleTextStyle?.fontSize, 22);
+    expect(t.dialogTheme.titleTextStyle?.fontWeight, FontWeight.w600);
+    expect(t.dialogTheme.titleTextStyle?.color, kInk);
+    expect(t.dialogTheme.titleTextStyle?.height, 1.45);
+    expect(
+      t.dialogTheme.titleTextStyle?.fontFamily,
+      startsWith('SourceSerif4'),
+    );
+  });
+
   test('o esquema dos tokens é o kAppColorScheme', () {
     expect(zColorSchemeOf(ZywnyColors.classic), kAppColorScheme);
   });

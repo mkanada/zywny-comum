@@ -5,7 +5,7 @@ lib/app/splash_screen.dart CO=0 CS=0 FS=4 BR=1 SB=4 K=0
 lib/audio/sound_engine_debug_panel_native.dart CO=0 CS=0 FS=0 BR=0 SB=1 K=0
 lib/auth/account_settings_section.dart CO=0 CS=1 FS=1 BR=0 SB=0 K=1
 lib/auth/auth_gate.dart CO=0 CS=1 FS=4 BR=0 SB=13 K=4
-lib/auth/sign_in_screen.dart CO=1 CS=1 FS=3 BR=2 SB=8 K=14
+lib/auth/sign_in_screen.dart CO=1 CS=1 FS=3 BR=2 SB=8 K=12
 lib/diag/audio_recording_corner.dart CO=3 CS=0 FS=1 BR=1 SB=1 K=0
 lib/diag/audio_recording_help.dart CO=0 CS=0 FS=1 BR=0 SB=0 K=5
 lib/diag/bug_report_page.dart CO=0 CS=0 FS=4 BR=0 SB=14 K=9
@@ -31,7 +31,7 @@ lib/ui/theme.dart CO=0 CS=6 FS=0 BR=0 SB=0 K=42 # exceção: as constantes k… 
 lib/ui/transpose_widgets.dart CO=0 CS=0 FS=3 BR=1 SB=2 K=7
 lib/ui/widgets.dart CO=0 CS=0 FS=1 BR=3 SB=0 K=4
 packages/zywny_library/lib/library_installer.dart CO=0 CS=0 FS=0 BR=0 SB=1 K=0
-packages/zywny_ui/lib/src/tokens/z_palette.dart CO=23 CS=2 FS=0 BR=0 SB=0 K=21 # exceção: os valores dos tokens
+packages/zywny_ui/lib/src/tokens/z_palette.dart CO=26 CS=2 FS=0 BR=0 SB=0 K=21 # exceção: os valores dos tokens; tons de fundo suave do DS07 (só fundo, não texto)
 score_bridge/lib/src/ghost_layer.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0
 score_bridge/lib/src/scene_painter.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0
 score_bridge/lib/src/scene_walk.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0

@@ -31,7 +31,7 @@ void _parte1() {
     expect(_decoracao(tester).color, c.accentSoft);
   });
 
-  testWidgets('warning: ícone warning_amber_rounded e borda ok', (
+  testWidgets('warning: ícone warning_amber_rounded e borda okTint', (
     tester,
   ) async {
     await pumpZ(
@@ -42,16 +42,16 @@ void _parte1() {
       ),
     );
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-    expect(_decoracao(tester).border!.top.color, c.ok);
+    expect(_decoracao(tester).border!.top.color, c.okTint);
   });
 
-  testWidgets('error: ícone error_outline e borda bad', (tester) async {
+  testWidgets('error: ícone error_outline e borda badTint', (tester) async {
     await pumpZ(
       tester,
       const ZBanner(message: 'Não abriu.', tone: ZBannerTone.error),
     );
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
-    expect(_decoracao(tester).border!.top.color, c.bad);
+    expect(_decoracao(tester).border!.top.color, c.badTint);
   });
 
   testWidgets('só actionLabel, sem onAction: nenhum TextButton', (
