@@ -7,6 +7,7 @@ void main() {
   _parte2();
   _parte3();
   _parte4();
+  _parte5();
 }
 
 void _parte1() {
@@ -158,4 +159,19 @@ void _parte4() {
     );
     expect(lido, same(outros));
   });
+}
+
+void _parte5() {
+  test(
+    'displayLarge: 56, fora da escala, com a serifa, o peso e a cor do display',
+    () {
+      final type = ZywnyTokens.classic.text;
+      expect(type.displayLarge.fontSize, 56);
+      expect(kZTypeScale, isNot(contains(56)));
+      expect(kZTypeScale.last, 40);
+      expect(type.displayLarge.fontFamily, type.display.fontFamily);
+      expect(type.displayLarge.fontWeight, type.display.fontWeight);
+      expect(type.displayLarge.color, type.display.color);
+    },
+  );
 }

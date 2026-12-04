@@ -146,11 +146,12 @@ mesmos degraus.
 ### Texto
 
 O grupo se chama `text` (e não `type`) porque `type` é a chave do
-`ThemeExtension`. São 8 estilos:
+`ThemeExtension`. São 9 estilos:
 
 | token | fonte | tamanho | peso | cor | quando usar |
 |---|---|---|---|---|---|
 | `display` | Source Serif 4 | 28 | 600 | `ink` | número grande e título de destaque |
+| `displayLarge` | Source Serif 4 | 56 | 600 | `ink` | a cifra grande, lida de longe (fora da escala) |
 | `title` | Source Serif 4 | 22 | 600 | `ink` | barra e título da tela |
 | `section` | Source Serif 4 | 18 | 600 | `ink` | título de seção |
 | `body` | IBM Plex Sans | 15 | 400 | `ink` | texto corrido |
@@ -162,6 +163,9 @@ O grupo se chama `text` (e não `type`) porque `type` é a chave do
 A escala de tamanhos é `kZTypeScale`: **12, 13, 15, 18, 22, 28, 40**. Todo
 `fontSize` novo cai num destes valores. Na migração, o 14 e o 16 de hoje caem
 no 13 e no 15.
+
+O `displayLarge` (56) fica fora da escala de propósito: é a cifra grande que
+o aluno lê de longe. `kZTypeScale.last` continua 40.
 
 ### A paleta clássica
 

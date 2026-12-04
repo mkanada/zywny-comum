@@ -25,6 +25,10 @@ const double _zDisplay = 28;
 /// O maior degrau da escala.
 const double _zHero = 40;
 
+/// A cifra grande, lida de longe (56). Fica fora de [kZTypeScale] de
+/// propósito: o maior degrau da escala continua o 40.
+const double _zDisplayLarge = 56;
+
 /// A escala de tamanhos de texto (DS00, decisão 3). Todo `fontSize` do app
 /// deve cair num destes valores (a migração começa no DS07).
 const List<double> kZTypeScale = [
@@ -42,6 +46,7 @@ const List<double> kZTypeScale = [
 class ZywnyType {
   const ZywnyType({
     required this.display,
+    required this.displayLarge,
     required this.title,
     required this.section,
     required this.body,
@@ -55,6 +60,11 @@ class ZywnyType {
   factory ZywnyType.classic(ZywnyColors c) => ZywnyType(
     display: GoogleFonts.sourceSerif4(
       fontSize: _zDisplay,
+      fontWeight: FontWeight.w600,
+      color: c.ink,
+    ),
+    displayLarge: GoogleFonts.sourceSerif4(
+      fontSize: _zDisplayLarge,
       fontWeight: FontWeight.w600,
       color: c.ink,
     ),
@@ -97,6 +107,10 @@ class ZywnyType {
 
   /// Número grande e título de destaque.
   final TextStyle display;
+
+  /// A cifra grande, lida de longe: a serifa do [display] em 56, fora da
+  /// escala.
+  final TextStyle displayLarge;
 
   /// A barra e o título da tela.
   final TextStyle title;
