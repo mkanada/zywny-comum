@@ -1813,9 +1813,9 @@ class PracticeCubit extends Cubit<PracticeState> {
         attempt: _attemptAt(index),
       ),
     );
-    if (rewindOnError &&
-        (verdict.kind == PracticeVerdictKind.wrong ||
-            verdict.kind == PracticeVerdictKind.missed)) {
+    // Fora da margem do ritmo (`early`, `late`) também é erro: a rodada não
+    // fica limpa por ela, então o compasso tem de repetir na escada (issue 47).
+    if (rewindOnError && verdict.kind != PracticeVerdictKind.correct) {
       _rewindBook.error(index);
     }
     if (_wait == null) {

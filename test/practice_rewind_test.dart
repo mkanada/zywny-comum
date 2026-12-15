@@ -17,6 +17,7 @@ import 'package:zywny_audio/score_audio_scheduler.dart';
 import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_comum/practice/measure_rewind.dart';
 import 'package:zywny_comum/practice/practice_controller.dart';
+import 'package:zywny_comum/practice/practice_verdict_kind.dart';
 import 'package:zywny_diag/diag_log.dart';
 import 'package:zywny_clock/zywny_clock.dart';
 
@@ -338,6 +339,57 @@ void main() {
       expect(rig.status, isNull);
       expect(rig.practice.stageResult!.rewinds, isEmpty);
       expect(rig.practice.report.wrong + rig.practice.report.missed, 0);
+    });
+
+    test('nota fora da margem do ritmo (late) é erro: abre a escada, mesmo '
+        'sem tecla errada nem nota perdida (issue 47)', () async {
+      rig = _Rig(mode: PracticeMode.realtime, firstMeasure: 1, endMeasure: 3);
+      rig.practice.start();
+      final notes = rig.notesOf(1);
+      for (var i = 0; i < notes.length; i++) {
+        rig.advanceTo(notes[i].onMs + (i == 0 ? 200 : 0));
+        rig.midi.press(notes[i].pitch, atSeconds: rig.engine.now);
+        await pumpEventQueue();
+      }
+      rig.advanceTo(rig.timeline.measures[1].endMs + 400);
+      final kinds = rig.practice.verdictLog.map((v) => v.kind).toSet();
+      expect(kinds, contains(PracticeVerdictKind.late));
+      expect(kinds, isNot(contains(PracticeVerdictKind.wrong)));
+      expect(kinds, isNot(contains(PracticeVerdictKind.missed)));
+      expect(rig.status!.notice, RepeatNotice.missed);
+      expect(rig.rewound, hasLength(1));
+    });
+
+    test('a margem do ritmo acompanha o andamento: a 50%, 200 ms de parede '
+        'de atraso (100 ms musicais) não são erro; 400 ms de parede '
+        '(200 musicais, acima dos 150) são (issue 47)', () async {
+      Future<_Rig> playFirstNoteLate(double wallDelayMs) async {
+        final r = _Rig(
+          mode: PracticeMode.realtime,
+          firstMeasure: 1,
+          endMeasure: 3,
+          speed: 0.5,
+        );
+        r.practice.start();
+        final notes = r.notesOf(1);
+        for (var i = 0; i < notes.length; i++) {
+          // `advanceTo` anda em ms musicais: a 50%, parede = musical × 2.
+          r.advanceTo(notes[i].onMs + (i == 0 ? wallDelayMs * 0.5 : 0));
+          r.midi.press(notes[i].pitch, atSeconds: r.engine.now);
+          await pumpEventQueue();
+        }
+        r.advanceTo(r.timeline.measures[1].endMs + 400);
+        return r;
+      }
+
+      rig = await playFirstNoteLate(200);
+      expect(rig.rewound, isEmpty, reason: '200 ms de parede = 100 musicais');
+      expect(rig.status, isNull);
+      rig.dispose();
+
+      rig = await playFirstNoteLate(400);
+      expect(rig.rewound, hasLength(1), reason: '400 de parede = 200 musicais');
+      expect(rig.status!.notice, RepeatNotice.missed);
     });
 
     test('erro: o aviso segura a música no começo do compasso; depois o '
