@@ -50,7 +50,11 @@ class AboutScreen extends StatelessWidget {
     super.key,
     this.loadVersion = packageVersionText,
     this.openLicenses = showAppLicenses,
+    this.buildTime = kBuildTime,
   });
+
+  /// A hora do build (ISO 8601); os testes trocam por uma fixa.
+  final String buildTime;
 
   /// De onde vem a versão; os testes trocam por um texto fixo.
   final Future<String> Function() loadVersion;
@@ -61,7 +65,8 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => AboutCubit(loadVersion: loadVersion)..load(),
+      create: (_) =>
+          AboutCubit(loadVersion: loadVersion, buildTime: buildTime)..load(),
       child: _AboutView(openLicenses: openLicenses),
     );
   }
@@ -103,27 +108,7 @@ class _AboutView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    BlocSelector<AboutCubit, AboutState, String>(
-                      selector: (state) => state.version,
-                      // DS04: sete toques no cabeçalho (o da versão) abrem o
-                      // catálogo do design system; o cabeçalho inteiro, porque a
-                      // versão some quando o aparelho não a informa. Um
-                      // `Listener`, não um `GestureDetector`: o detector de
-                      // toque entra na arena e atrasa a rolagem que começa no
-                      // cabeçalho até o dedo passar da folga (18 dp).
-                      builder: (context, version) => Listener(
-                        key: kAboutCatalogTapKey,
-                        behavior: HitTestBehavior.opaque,
-                        onPointerDown: (e) =>
-                            context.read<AboutCubit>().pressHeader(e.position),
-                        onPointerUp: (e) => context
-                            .read<AboutCubit>()
-                            .releaseHeader(e.position),
-                        onPointerCancel: (_) =>
-                            context.read<AboutCubit>().cancelHeader(),
-                        child: _Header(version: version),
-                      ),
-                    ),
+                    _header(),
                     const ZGap(ZSpace.xl),
                     ..._nameSection(),
                     const ZGap(ZSpace.l),
@@ -139,6 +124,28 @@ class _AboutView extends StatelessWidget {
       ),
     );
   }
+
+  /// O cabeçalho, com a versão e a hora do build, alvo dos sete toques.
+  Widget _header() =>
+      BlocSelector<AboutCubit, AboutState, ({String version, String built})>(
+        selector: (state) => (version: state.version, built: state.builtAt),
+        // DS04: sete toques no cabeçalho (o da versão) abrem o
+        // catálogo do design system; o cabeçalho inteiro, porque a
+        // versão some quando o aparelho não a informa. Um
+        // `Listener`, não um `GestureDetector`: o detector de
+        // toque entra na arena e atrasa a rolagem que começa no
+        // cabeçalho até o dedo passar da folga (18 dp).
+        builder: (context, head) => Listener(
+          key: kAboutCatalogTapKey,
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (e) =>
+              context.read<AboutCubit>().pressHeader(e.position),
+          onPointerUp: (e) =>
+              context.read<AboutCubit>().releaseHeader(e.position),
+          onPointerCancel: (_) => context.read<AboutCubit>().cancelHeader(),
+          child: _Header(version: head.version, built: head.built),
+        ),
+      );
 
   /// De onde vem o nome: o professor de Chopin e o que o nome quer dizer.
   List<Widget> _nameSection() => const [
@@ -256,9 +263,10 @@ class _AboutView extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.version});
+  const _Header({required this.version, required this.built});
 
   final String version;
+  final String built;
 
   @override
   Widget build(BuildContext context) {
@@ -295,18 +303,19 @@ class _Header extends StatelessWidget {
               color: kBrandSoft,
             ),
           ),
-          if (version.isNotEmpty) ...[
-            const ZGap(ZSpace.m),
-            Text(
-              version,
-              style: t.text.caption.copyWith(
-                fontFamily: kBrandSans,
-                package: kBrandPackage,
-                fontWeight: FontWeight.w500,
-                color: kBrandMuted,
+          for (final (i, line) in [version, built].indexed)
+            if (line.isNotEmpty) ...[
+              ZGap(i == 0 ? ZSpace.m : ZSpace.xs),
+              Text(
+                line,
+                style: t.text.caption.copyWith(
+                  fontFamily: kBrandSans,
+                  package: kBrandPackage,
+                  fontWeight: FontWeight.w500,
+                  color: kBrandMuted,
+                ),
               ),
-            ),
-          ],
+            ],
         ],
       ),
     );

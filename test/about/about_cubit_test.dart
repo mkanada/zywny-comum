@@ -32,6 +32,18 @@ void main() {
     });
   });
 
+  group('builtAtText', () {
+    test('escreve dia, mês, ano e hora locais', () {
+      final local = DateTime(2026, 12, 15, 13, 5).toIso8601String();
+      expect(builtAtText(local), 'Compilado em 15/12/2026 13:05');
+    });
+
+    test('vazio quando o build não informou a hora', () {
+      expect(builtAtText(''), '');
+      expect(builtAtText('não é data'), '');
+    });
+  });
+
   group('AboutCubit', () {
     test('começa sem versão', () {
       final cubit = AboutCubit(loadVersion: () async => 'Versão 1.0.3 (4)');

@@ -15,10 +15,23 @@ const int kAboutCatalogTaps = 7;
 /// (o `kTouchSlop` do Flutter). Mais que isso é arrasto, que rola a tela.
 const double kAboutTapSlop = 18;
 
+/// A hora em que o app foi compilado, posta pelo `just` (vazia sem ela).
+const String kBuildTime = String.fromEnvironment('ZYWNY_BUILD_TIME');
+
+/// "Compilado em 15/12/2026 13:05" (hora local), ou vazio se [iso] não lê.
+String builtAtText(String iso) {
+  final t = DateTime.tryParse(iso.trim())?.toLocal();
+  if (t == null) return '';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return 'Compilado em ${two(t.day)}/${two(t.month)}/${t.year} '
+      '${two(t.hour)}:${two(t.minute)}';
+}
+
 /// O que a tela "Sobre o Zywny" mostra além do texto fixo: a versão do app.
 class AboutState extends Equatable {
   const AboutState({
     this.version = '',
+    this.builtAt = '',
     this.catalogTaps = 0,
     this.catalogOpens = 0,
   });
@@ -26,26 +39,38 @@ class AboutState extends Equatable {
   /// "Versão 1.0.3 (4)", ou vazio enquanto carrega (ou se o aparelho não sabe).
   final String version;
 
+  /// "Compilado em 15/12/2026 13:05", ou vazio se o build não informou a hora.
+  final String builtAt;
+
   /// Os toques seguidos no cabeçalho, até [kAboutCatalogTaps].
   final int catalogTaps;
 
   /// Quantas vezes o catálogo foi pedido; o `BlocListener` abre quando sobe.
   final int catalogOpens;
 
-  AboutState copyWith({String? version, int? catalogTaps, int? catalogOpens}) =>
-      AboutState(
-        version: version ?? this.version,
-        catalogTaps: catalogTaps ?? this.catalogTaps,
-        catalogOpens: catalogOpens ?? this.catalogOpens,
-      );
+  AboutState copyWith({
+    String? version,
+    String? builtAt,
+    int? catalogTaps,
+    int? catalogOpens,
+  }) => AboutState(
+    version: version ?? this.version,
+    builtAt: builtAt ?? this.builtAt,
+    catalogTaps: catalogTaps ?? this.catalogTaps,
+    catalogOpens: catalogOpens ?? this.catalogOpens,
+  );
 
   @override
-  List<Object?> get props => [version, catalogTaps, catalogOpens];
+  List<Object?> get props => [version, builtAt, catalogTaps, catalogOpens];
 }
 
 /// Lê a versão do app uma vez, para o cabeçalho da tela "Sobre".
 class AboutCubit extends Cubit<AboutState> {
-  AboutCubit({required this.loadVersion}) : super(const AboutState());
+  AboutCubit({required this.loadVersion, this.buildTime = kBuildTime})
+    : super(AboutState(builtAt: builtAtText(buildTime)));
+
+  /// A hora do build, em ISO 8601 (`--dart-define=ZYWNY_BUILD_TIME=…`).
+  final String buildTime;
 
   /// De onde vem a versão; os testes trocam por um texto fixo.
   final Future<String> Function() loadVersion;
