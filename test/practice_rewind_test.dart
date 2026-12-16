@@ -448,6 +448,21 @@ void main() {
       expect(result.badMeasures, contains(1));
     });
 
+    test('o degrau "só notas" pinta a nota esperada em azul, como o modo '
+        'espera, e apaga a cor ao subir de degrau', () async {
+      rig = _Rig(mode: PracticeMode.realtime, firstMeasure: 1, endMeasure: 3);
+      rig.practice.start();
+      await rig.playTimed(1, miss: 0);
+      rig.advanceTo(rig.timeline.measures[1].endMs + 400);
+      await rig.settle();
+      expect(rig.status!.rung.isWait, isTrue);
+      expect(rig.practice.debugExpectedIds, isNotEmpty);
+      await rig.playWaitMeasure();
+      await rig.settle();
+      expect(rig.status!.rung.isWait, isFalse);
+      expect(rig.practice.debugExpectedIds, isEmpty);
+    });
+
     test('erro no degrau de 50% volta ao só notas, não ao degrau de baixo; a '
         'música segue no andamento da etapa de 75%', () async {
       rig = _Rig(

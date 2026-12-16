@@ -909,10 +909,10 @@ class PracticeCubit extends Cubit<PracticeState> {
   bool get _timed => _rt != null && _wait == null;
 
   /// As cores do modo espera (nota esperada em azul, certa acesa até soltar a
-  /// tecla) só valem na rodada de modo espera. O degrau "só notas" de uma
-  /// rodada de tempo real (a escada de repetição) pinta como a primeira
-  /// passada: sem a cor de esperada e com a certa que se apaga sozinha.
-  bool get _waitLook => _wait != null && mode == PracticeMode.wait;
+  /// tecla) valem sempre que há uma sessão de espera: a rodada de modo espera
+  /// e o degrau "só notas" da escada de repetição de uma rodada de tempo real,
+  /// que mostra a nota a tocar como o "Notas na pauta".
+  bool get _waitLook => _wait != null;
 
   void _resetTimed(double fromMs, {double? untilMs}) {
     _rt?.resetTo(fromMs, untilMs: untilMs);
@@ -1351,9 +1351,20 @@ class PracticeCubit extends Cubit<PracticeState> {
       scheduler.setGate(null);
       _tally?.rewindTo(measure);
       _wait = wait;
+      // Pinta o passo do degrau do zero (a esperada em azul).
+      _paintedStep = null;
       wait.resetTo(startMs);
+      _paintStep();
     } else {
       _wait = null;
+      // Saiu do "só notas": apaga o que ele deixou pintado.
+      for (final ids in [..._litStep.values, ..._litDone.values]) {
+        _releaseIds(ids, Duration.zero);
+      }
+      _clearExpected();
+      _paintedStep = null;
+      _litStep.clear();
+      _litDone.clear();
       // No último degrau (o andamento da etapa), um compasso limpo segue direto:
       // o portão já fica no fim do compasso seguinte, como no tempo real normal,
       // e o áudio e o metrônomo dele são agendados antes do veredito. Com o
@@ -2172,6 +2183,11 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// Ids com a cor de "esperada" agora: as notas do passo pendente, com as
   /// continuações de ligadura.
   List<String> _expectedIds = const [];
+
+  /// Os ids pintados agora como "esperada" (o passo do modo espera ou do
+  /// degrau "só notas"). Só para teste.
+  @visibleForTesting
+  List<String> get debugExpectedIds => _expectedIds;
 
   /// Índice do passo cujas cores estão na tela.
   int? _paintedStep;
