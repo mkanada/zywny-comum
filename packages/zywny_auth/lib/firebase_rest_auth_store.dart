@@ -99,9 +99,7 @@ class FirebaseRestAuthStore extends AuthStoreBase implements AuthStore {
     } on AuthException catch (e) {
       mudar(AuthState.unauthenticated(errorMessage: e.message));
     } on Object catch (e) {
-      mudar(
-        AuthState.unauthenticated(errorMessage: 'Não consegui entrar: $e'),
-      );
+      mudar(AuthState.unauthenticated(errorMessage: 'Não consegui entrar: $e'));
     }
   }
 

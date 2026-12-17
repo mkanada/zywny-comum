@@ -59,6 +59,7 @@ Future<AuthStore?> createPlatformAuthStore({
   FirebaseConfig? config,
   AuthPlatform? platform,
   Future<void> Function(String uid)? antesDeApagar,
+  void Function(String mensagem)? registrar,
 }) async {
   if (FirebaseConfig.authOff) return null;
   final cfg = config ?? FirebaseConfig.fromEnvironment;
@@ -86,6 +87,7 @@ Future<AuthStore?> createPlatformAuthStore({
       return FirebaseSdkAuthStore(
         googleServerClientId: cfg.googleServerClientId,
         antesDeApagar: antesDeApagar,
+        registrar: registrar,
       );
     case AuthPath.rest:
       return FirebaseRestAuthStore(

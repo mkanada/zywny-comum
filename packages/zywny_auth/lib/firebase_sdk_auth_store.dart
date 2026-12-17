@@ -29,6 +29,7 @@ class FirebaseSdkAuthStore extends AuthStoreBase implements AuthStore {
     this.googleClientId,
     this.googleServerClientId,
     this.antesDeApagar,
+    this.registrar,
   }) : _auth = auth ?? fb.FirebaseAuth.instance,
        _google = googleSignIn ?? GoogleSignIn.instance,
        _storage = SessionStorage(prefs: prefs),
@@ -45,6 +46,9 @@ class FirebaseSdkAuthStore extends AuthStoreBase implements AuthStore {
   /// O que o app limpa, na conta [uid] que vai sair, antes de o Auth apagá-la
   /// (por exemplo, os dados do Firestore). Se ela falhar, a conta fica.
   final Future<void> Function(String uid)? antesDeApagar;
+
+  /// Para onde vão as linhas de diagnóstico da sessão (o log do app).
+  final void Function(String mensagem)? registrar;
 
   final fb.FirebaseAuth _auth;
   final GoogleSignIn _google;
@@ -74,7 +78,74 @@ class FirebaseSdkAuthStore extends AuthStoreBase implements AuthStore {
       );
       return;
     }
+    if (!await _sessaoTemParNoFirebase(user)) return;
     mudar(AuthState.authenticated(user));
+  }
+
+  /// A sessão guardada nas preferências só vale se o Firebase ainda tem o mesmo
+  /// usuário: é ele que assina os pedidos ao Firestore. Sem ele, o app parecia
+  /// conectado, mas toda leitura e gravação voltava `permission-denied`. Se o
+  /// Firebase recusa renovar o token (conta apagada, desativada, token
+  /// revogado), a sessão também sai. Falha de rede não derruba a sessão.
+  /// Devolve `false` quando já pôs o app em "sem conta".
+  Future<bool> _sessaoTemParNoFirebase(AuthUser user) async {
+    try {
+      await _ensureInitialized();
+      fb.User? atual;
+      try {
+        atual = await _auth.authStateChanges().first.timeout(
+          const Duration(seconds: 5),
+        );
+      } on Object {
+        atual = _auth.currentUser;
+      }
+      registrar?.call(
+        'restaurar: guardado uid=${user.uid}; Firebase uid=${atual?.uid}',
+      );
+      if (atual == null || atual.uid != user.uid) {
+        await _storage.clear();
+        mudar(
+          const AuthState.unauthenticated(
+            errorMessage:
+                'Sua sessão não está mais neste aparelho. Entre de novo.',
+          ),
+        );
+        return false;
+      }
+      final vencido = user.idTokenExpiresAt?.isBefore(_clock()) ?? true;
+      if (vencido) {
+        try {
+          await atual.getIdToken(true).timeout(const Duration(seconds: 8));
+          registrar?.call('restaurar: token renovado');
+        } on fb.FirebaseAuthException catch (e) {
+          registrar?.call(
+            'restaurar: renovar o token falhou: ${e.code} ${e.message}',
+          );
+          const fim = {
+            'user-token-expired',
+            'user-disabled',
+            'user-not-found',
+            'invalid-user-token',
+            'requires-recent-login',
+          };
+          if (fim.contains(e.code)) {
+            await _storage.clear();
+            await _auth.signOut();
+            mudar(
+              const AuthState.unauthenticated(
+                errorMessage: 'Sua sessão terminou. Entre de novo.',
+              ),
+            );
+            return false;
+          }
+        } on Object catch (e) {
+          registrar?.call('restaurar: renovar o token falhou (rede?): $e');
+        }
+      }
+    } on Object catch (e) {
+      registrar?.call('restaurar: não consegui conferir o Firebase: $e');
+    }
+    return true;
   }
 
   @override
@@ -94,9 +165,7 @@ class FirebaseSdkAuthStore extends AuthStoreBase implements AuthStore {
     } on fb.FirebaseAuthException catch (e) {
       mudar(AuthState.unauthenticated(errorMessage: e.message));
     } on Object catch (e) {
-      mudar(
-        AuthState.unauthenticated(errorMessage: 'Não consegui entrar: $e'),
-      );
+      mudar(AuthState.unauthenticated(errorMessage: 'Não consegui entrar: $e'));
     }
   }
 
