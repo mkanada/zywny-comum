@@ -77,8 +77,7 @@ export function outputLatency() {
   return ctx ? ctx.outputLatency || 0 : 0;
 }
 
-/** O que se ouve agora, em segundos do contexto. */
-export function now() {
+function heardNow() {
   if (ctx.state === 'running') {
     const ts = ctx.getOutputTimestamp();
     if (ts.performanceTime > 0) {
@@ -86,6 +85,36 @@ export function now() {
     }
   }
   return Math.max(0, ctx.currentTime - latency());
+}
+
+// O `getOutputTimestamp` anda aos saltos no celular (até ~150 ms, às vezes para
+// trás): a haste e o destaque, que seguem `now()`, tremiam e voltavam na
+// virada. O relógio entregue anda com o da parede e corrige o erro aos poucos
+// (constante de SMOOTH_S); nunca volta, a não ser num salto maior que JUMP_S
+// (contexto parado e retomado).
+const SMOOTH_S = 0.3;
+const JUMP_S = 0.3;
+let smooth = null;
+
+/** O que se ouve agora, em segundos do contexto. */
+export function now() {
+  const raw = heardNow();
+  const wall = performance.now() / 1000;
+  if (smooth === null || ctx.state !== 'running') {
+    smooth = { t: raw, wall };
+    return raw;
+  }
+  const dt = wall - smooth.wall;
+  const predicted = smooth.t + dt;
+  const err = raw - predicted;
+  let t;
+  if (Math.abs(err) > JUMP_S) {
+    t = raw;
+  } else {
+    t = Math.max(smooth.t, predicted + err * (1 - Math.exp(-dt / SMOOTH_S)));
+  }
+  smooth = { t, wall };
+  return t;
 }
 
 /** O menor horário que ainda dá para agendar. */

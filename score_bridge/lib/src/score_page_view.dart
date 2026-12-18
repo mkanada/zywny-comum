@@ -20,6 +20,7 @@ library;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 
@@ -77,6 +78,10 @@ class ScorePageView extends StatelessWidget {
 
   /// Controle do usuário sobre a largura do halo (A02d): `1.0` é o tamanho
   /// derivado da nota, `0` desliga. Ver [ScenePainter.paintHalo].
+  ///
+  /// Na Web o halo não é desenhado: no CanvasKit cada halo é uma camada
+  /// borrada a cada quadro, e no navegador do celular isso travava o destaque
+  /// e a virada (dez/2026). A nota continua na cor do destaque.
   final double haloSigmaScale;
 
   /// Ids que viram widgets de verdade (A04b), um `Positioned` por id sobre a
@@ -159,7 +164,7 @@ class ScorePageView extends StatelessWidget {
           cubit,
           controller,
           backgroundColor,
-          haloSigmaScale,
+          kIsWeb ? 0 : haloSigmaScale,
           bands: bands,
           pageIndex: pageIndex,
           geometry: document.geometryOf(sequence),

@@ -1,5 +1,6 @@
 // A virada de página da partitura, igual em todos os apps: os botões de
 // canto (parada à vista) e os números da virada com a haste (tocando).
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
@@ -12,7 +13,9 @@ import 'page_pager.dart';
 /// A página nova entra um pouco fora de foco até a haste sair. No treino com
 /// tempo ([timed]) não há desfoque (o aluno precisa ler o que vem antes de
 /// tocar) e a virada é curta: 300 ms de parede, em qualquer andamento
-/// ([speed]; o teto do `ScoreView` é em ms musicais).
+/// ([speed]; o teto do `ScoreView` é em ms musicais). Na Web também não há
+/// desfoque: no CanvasKit a página inteira é borrada a cada quadro da virada,
+/// e no navegador do celular a animação travava (dez/2026).
 class ScorePageTurn {
   const ScorePageTurn({
     required this.barWidth,
@@ -35,7 +38,7 @@ class ScorePageTurn {
   final bool timed;
   final double speed;
 
-  double get revealBlurSigma => timed ? 0 : barWidth * 2;
+  double get revealBlurSigma => timed || kIsWeb ? 0 : barWidth * 2;
 
   Duration get maxSweepDuration => timed
       ? Duration(milliseconds: (300 * speed).round())

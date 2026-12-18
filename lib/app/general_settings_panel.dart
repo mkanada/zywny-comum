@@ -716,14 +716,16 @@ class GeneralSettingsPanel extends StatelessWidget {
         defaultValue: kDefaultBarColor,
         onChanged: (c) => settings.setBarColor(c),
       ),
-    _SliderRow(
-      label: 'Brilho em volta da nota',
-      value: settings.state.haloWidth,
-      min: 0,
-      max: 3,
-      formatValue: (v) => v <= 0 ? 'desligado' : '${v.toStringAsFixed(1)}×',
-      onChanged: (v) => settings.setHaloWidth(v),
-    ),
+    // A Web não desenha o brilho (`ScorePageView.haloSigmaScale`).
+    if (!kIsWeb)
+      _SliderRow(
+        label: 'Brilho em volta da nota',
+        value: settings.state.haloWidth,
+        min: 0,
+        max: 3,
+        formatValue: (v) => v <= 0 ? 'desligado' : '${v.toStringAsFixed(1)}×',
+        onChanged: (v) => settings.setHaloWidth(v),
+      ),
   ];
 
   /// A ajuda: rever o tutorial, reportar um bug e a história do nome do app.
