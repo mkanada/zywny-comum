@@ -12,7 +12,11 @@
 // quase tudo e neutraliza só o que já estava a caminho.
 import { WorkletSynthesizer } from 'spessasynth_lib';
 
-const LEAD = 0.1;
+// Quanto antes da hora o evento vai ao worklet. Com 0,1 s, uma parada de 100 ms
+// da thread principal (a Web repinta a cena inteira a cada quadro) já atrasava
+// a nota; 0,25 s iguala a janela do agendador do Dart. O preço: um `clear` no
+// meio da música neutraliza até 0,25 s de notas já enviadas.
+const LEAD = 0.25;
 const TICK_MS = 25;
 const NOTE_ON = 0x90;
 const NOTE_OFF = 0x80;

@@ -161,6 +161,10 @@ void main() {
         reason: 'a nota está na página exibida',
       );
 
+      // O destaque avisa a pintura pelo stream do cubit (assíncrono): o quadro
+      // seguinte o desenha. Sem ticker rodando (hold "para sempre"), nada mais
+      // pede esse quadro.
+      await tester.pump();
       final page = doc.pageAt(expectedView);
       final bytes = await captureBytes(
         tester,

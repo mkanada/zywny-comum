@@ -621,7 +621,7 @@ class ScoreCubit extends Cubit<ScoreState> {
 
   void _afterEngineChange() {
     final changed = _syncAnimated();
-    if (_engine.isIdle) {
+    if (_engine.isIdle || _engine.isSteadyAt(_now)) {
       _stopTicker();
     } else if (!tickerActive) {
       (_ticker ??= _OwnTickerProvider().createTicker(_onTick)).start();
@@ -634,7 +634,7 @@ class ScoreCubit extends Cubit<ScoreState> {
   void _onTick(Duration elapsed) {
     _now = _epoch + elapsed;
     final changed = _syncAnimated();
-    if (_engine.isIdle) {
+    if (_engine.isIdle || _engine.isSteadyAt(_now)) {
       _stopTicker();
     }
     if (changed) {

@@ -311,6 +311,43 @@ void main() {
       },
     );
 
+    testWidgets('o Ticker para no hold "para sempre" e volta no release', (
+      tester,
+    ) async {
+      final controller = ScoreCubit();
+      addTearDown(controller.close);
+      await mount(tester, doc, controller);
+      // A marca do player: hold de um ano até o `off`. Nada muda na tela, então
+      // não há por que pedir um quadro a cada vsync.
+      controller.highlight(
+        noteIds[0],
+        hold: const Duration(days: 365),
+        release: const Duration(milliseconds: 300),
+      );
+      expect(controller.tickerActive, isFalse);
+      expect(controller.colorOf(noteIds[0]), kDefaultHighlightColor);
+      // Um destaque com attack ainda anima: o ticker liga e desliga ao fim dele.
+      controller.highlight(
+        noteIds[1],
+        attack: const Duration(milliseconds: 100),
+        hold: const Duration(days: 365),
+      );
+      expect(controller.tickerActive, isTrue);
+      await pumpAvisos(tester);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(controller.tickerActive, isFalse);
+      expect(controller.colorOf(noteIds[1]), kDefaultHighlightColor);
+      // O `release` religa o relógio e, ao acabar, o apaga.
+      controller.releaseAll();
+      expect(controller.tickerActive, isTrue);
+      await pumpAvisos(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(controller.tickerActive, isFalse);
+      expect(controller.isHighlighted(noteIds[0]), isFalse);
+      expect(controller.isHighlighted(noteIds[1]), isFalse);
+    });
+
     testWidgets('o Ticker roda só com animação ativa', (tester) async {
       final controller = ScoreCubit();
       addTearDown(controller.close);

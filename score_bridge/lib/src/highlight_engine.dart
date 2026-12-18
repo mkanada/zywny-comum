@@ -53,6 +53,11 @@ class HighlightSpec {
   final Curve curve;
 }
 
+/// A partir de quanto tempo até o `release` o `hold` conta como "para sempre"
+/// (a marca do player usa 365 dias até o `off`): nada muda na tela até alguém
+/// chamar `stop`, então o relógio pode parar de pedir quadros.
+const _kSteadyHold = Duration(days: 100);
+
 class _Entry {
   _Entry(this.start, HighlightSpec spec)
     : color = spec.color,
@@ -80,6 +85,12 @@ class _Entry {
   /// Cor de partida do `release` — `null` é a cor de destaque (release
   /// natural); num `stop` antecipado é a cor do instante do `stop`.
   ui.Color? releaseFrom;
+
+  /// A cor e o halo já não mudam: o `attack` acabou e o `release` está muito
+  /// longe (só um `stop` o aproxima).
+  bool isSteadyAt(Duration now) =>
+      (now - start).inMicroseconds >= attackUs &&
+      releaseStart - now > _kSteadyHold;
 
   /// Intensidade do halo em [now] (0–1: some fora da janela ativa), na mesma
   /// fase de [colorAt] mas sem se misturar com [base] — o halo é sempre na
@@ -146,6 +157,13 @@ class HighlightEngine {
 
   /// Nenhuma nota ativa: o dono do relógio pode parar o `Ticker`.
   bool get isIdle => _entries.isEmpty;
+
+  /// Há notas acesas, mas nenhuma muda de cor sozinha em [now] (todas no
+  /// `hold` "para sempre"): o dono do relógio pode parar o `Ticker` e religá-lo
+  /// quando um `stop` ou um destaque novo mudar o motor. Parado, o app não
+  /// redesenha a cena a cada quadro à toa (na Web, cada quadro repinta tudo).
+  bool isSteadyAt(Duration now) =>
+      _entries.isNotEmpty && _entries.values.every((e) => e.isSteadyAt(now));
 
   /// Quantas notas estão acesas (em qualquer fase).
   int get activeCount => _entries.length;
