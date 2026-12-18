@@ -4,6 +4,7 @@
 // depender de `Timer.periodic` de verdade.
 
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -190,6 +191,36 @@ void main() {
         }
       });
     }
+
+    test('a folga do lookahead conta a partir de earliestScheduleSeconds, '
+        'não do que se ouve: com latência alta a agenda não encolhe', () {
+      // Um celular na Web tem outputLatency de ~0,18 s. Antes, a agenda ia só
+      // até `now + 0,25 s` e o motor aceitava eventos a partir de `now + 0,18 s`:
+      // sobravam ~70 ms, e uma parada de um quadro atrasava a nota.
+      final engine = FakeSoundEngine(latency: 0.18);
+      final track = _loadTrack('maple-leaf-rag.vsb');
+      final scheduler = ScoreAudioScheduler(
+        clock: SystemClock(),
+        engine: engine,
+        track: track,
+        autoTick: false,
+      );
+      scheduler.play(track.events.first.onMs);
+      var ahead = 0.0;
+      for (var i = 0; i < 80; i++) {
+        engine.now += 0.025;
+        scheduler.pump();
+        // Só os note-on: o note-off sai junto, bem à frente, em qualquer caso.
+        for (final m in engine.scheduled.where(
+          (m) => m.status & 0xF0 == 0x90,
+        )) {
+          ahead = max(ahead, m.at - engine.earliestScheduleSeconds);
+        }
+      }
+      // Antes do ajuste a agenda nunca passava de ~0,07 s à frente do `earliest`;
+      // agora chega perto do lookahead inteiro (0,25 s).
+      expect(ahead, greaterThan(0.2));
+    });
 
     test('com latência de saída, a primeira nota não sai atrasada em relação '
         'às seguintes, e a posição espera o som chegar', () {

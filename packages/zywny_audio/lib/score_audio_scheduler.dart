@@ -535,7 +535,14 @@ class ScoreAudioScheduler extends Cubit<SchedulerState> {
   void pump() {
     if (!state.running) return;
 
-    final horizonDevice = engine.nowSeconds + lookahead.inMicroseconds / 1e6;
+    // `nowSeconds` é o que se ouve agora, `outputLatencySeconds` atrás do relógio em
+    // que o motor recebe os eventos: sem somá-la, a folga de [lookahead] encolhia
+    // pela latência (na Web, num celular, 0,25 s − 0,18 s = 66 ms: uma parada de
+    // um quadro atrasava a nota).
+    final horizonDevice =
+        engine.nowSeconds +
+        lookahead.inMicroseconds / 1e6 +
+        engine.outputLatencySeconds;
     final brake = _brakeMs;
     final gate = _gateMs;
     double horizon() {
