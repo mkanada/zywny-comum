@@ -72,6 +72,10 @@ dependencies:
   media_store_plus: ^0.1.3
   android_intent_plus: ^6.0.0
   record: ^7.1.2
+  # Leitura pela música (lib/leitura): o resumo do arquivo, o MusicXML e o Equatable.
+  crypto: ^3.0.7
+  equatable: ^3.0.0
+  xml: ^7.1.0
 
 dev_dependencies:
   flutter_test:

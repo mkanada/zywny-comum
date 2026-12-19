@@ -1,0 +1,890 @@
+// A rodada da tela do exercício (`exercise_screen.dart`): pedir, montar, tocar,
+// pausar e terminar uma rodada; a partitura e o player; o teclado. Os motores
+// (`ScoreRoundRunner`, `PracticeController`) não mudam: aqui se decide o que a tela
+// mostra e quando eles começam, param ou são soltos.
+//
+// A escuta ("ouvir antes", "ouvir o que toquei") é o `ExerciseListenCubit`, e as
+// opções de estudo (andamento, metrônomo, gaveta) são o `StudyOptionsCubit`; este
+// Cubit lê e move os dois. O que precisa de `BuildContext` (diálogos, SnackBar,
+// `Navigator`, a festa do fim) fica na tela, que o chama por `celebrar` e pelos
+// métodos daqui.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:flutter_midi_command/flutter_midi_command.dart' show MidiDevice;
+import 'package:score_bridge/score_bridge.dart';
+import 'package:zywny_audio/audio_playback_clock.dart';
+import 'package:zywny_clock/zywny_clock.dart';
+import 'package:zywny_audio/score_audio_scheduler.dart';
+import 'package:zywny_audio/sound_engine.dart';
+import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_comum/diag/diag_score_watch.dart';
+import 'package:zywny_comum/practice/input_latency.dart';
+import 'package:zywny_course_format/course_model.dart';
+import 'package:zywny_diag/diag_log.dart';
+import 'package:zywny_midi/midi_device_manager.dart';
+
+import '../../exercise/exercise_round.dart';
+import '../../exercise/exercise_time/exercise_time_sink.dart';
+import '../../exercise/exercise_time/exercise_visit.dart';
+import '../../exercise/score_round_runner.dart';
+import '../../score/lesson_score.dart' show kDefaultPaperWidthPx;
+import '../course_flow.dart';
+import '../exercise_source.dart';
+import 'exercise_listen_cubit.dart';
+import 'exercise_player.dart';
+import 'exercise_round_detail_of.dart';
+import 'exercise_round_state.dart';
+import 'exercise_rounds.dart';
+import 'exercise_texts.dart';
+import 'study_options_cubit.dart';
+
+/// O que a rodada recebe da tela (o que o construtor de `ExerciseScreen` traz).
+typedef ExerciseRoundConfig = ({
+  ExerciseSource source,
+  CourseScreenDeps deps,
+  Random rng,
+  void Function(ScoreRoundRunner runner, Future<RoundResult?> result)? onRound,
+});
+
+/// O pedido de montar uma rodada da partitura: a largura da caixa, o número do
+/// pedido e a checagem de que ele ainda vale ([stale] é verdadeiro depois de outro
+/// pedido).
+typedef _ScoreMount = ({double widthPx, int token, bool Function() stale});
+
+/// A rodada de uma tela de exercício. A tela ouve o estado e chama os métodos; os
+/// objetos da rodada (executor, player, vista) são deste
+/// Cubit, e `close` os solta.
+class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
+  ExerciseRoundCubit(
+    ExerciseRoundConfig config, {
+    required this.listen,
+    required this.options,
+    required this.celebrar,
+  }) : source = config.source,
+       deps = config.deps,
+       _rng = config.rng,
+       _onRound = config.onRound,
+       super(const ExerciseRoundState());
+
+  /// De onde vêm as rodadas, o título e a passagem (ver `ExerciseSource`).
+  final ExerciseSource source;
+
+  /// Configurações, teclado, progresso e motor da tela.
+  final CourseScreenDeps deps;
+
+  /// A escuta da tela (o "ouvir antes" e o "ouvir o que toquei").
+  final ExerciseListenCubit listen;
+
+  /// As opções de estudo (andamento e metrônomo).
+  final StudyOptionsCubit options;
+
+  /// A festa do fim da rodada (o parabéns, a escolha do passo seguinte). Precisa
+  /// de `BuildContext`, então é a tela que a faz.
+  final Future<void> Function() celebrar;
+
+  final Random _rng;
+  final void Function(ScoreRoundRunner runner, Future<RoundResult?> result)?
+  _onRound;
+
+  ScoreRoundRunner? _runner;
+  ScorePlayer? _player;
+  ScoreViewCubit? _viewController;
+  SoundEngine? _engine;
+  ExerciseVisit? _visit;
+  StreamSubscription<MidiDeviceState>? _keyboardSub;
+  MidiDevice? _tecladoVisto;
+  double? _loadWidthPx;
+  double? _loadHeightPx;
+
+  /// Conta os pedidos de rodada: só o último vale (ver [novaRodada]).
+  int _roundToken = 0;
+  AppTimer? _followTimer;
+  VoidCallback? _diagOffState;
+  VoidCallback? _diagOffXml;
+  DiagScoreWatch? _diagScore;
+  bool _fechando = false;
+
+  /// O detalhe do executor de `_runner` já foi entregue. Volta a `false` quando um executor novo entra (TC13).
+  bool _detalheEntregue = true;
+
+  bool get _vivo => !isClosed && !_fechando;
+
+  /// O executor da rodada de partitura (`null` sem ela).
+  ScoreRoundRunner? get runner => _runner;
+
+  /// O player da partitura (`null` sem ela).
+  ScorePlayer? get player => _player;
+
+  /// A vista da partitura (`null` sem ela).
+  ScoreViewCubit? get viewController => _viewController;
+
+  /// Há quem toque a rodada: o teclado conectado.
+  bool get hasKeyboard => deps.deviceManager.state.connected != null;
+
+  /// Sem teclado, a tela pede o teclado no lugar da partitura: só os exercícios
+  /// que não se veem sem ele (D-LIC-SEM-TECLADO).
+  bool get gated =>
+      source.needsMidi && !source.canViewWithoutKeyboard && !hasKeyboard;
+
+  /// Precisa de teclado para tocar, e não há teclado.
+  bool get waitsForKeyboard =>
+      source.listenOnly || (source.needsMidi && !hasKeyboard);
+
+  /// A rodada de partitura é com tempo real (ou o exercício assim pede).
+  bool get isRealtimeScore =>
+      _runner?.round.mode == PlayMode.realtime || source.isRealtime;
+
+  /// Rodada montada e parada, esperando o play (ou a escuta de volta).
+  bool get idle =>
+      _runner != null &&
+      !state.running &&
+      !listen.state.listening &&
+      state.result == null &&
+      state.error == null;
+
+  /// Rodada tocando (não pausada): o botão mostra "Pausar".
+  bool get playing => source.listenOnly
+      ? listen.state.listening
+      : state.running && !(_runner?.paused ?? false);
+
+  /// A largura da caixa da partitura, se já foi medida.
+  double? get loadWidthPx => _loadWidthPx;
+
+  /// A largura da caixa, ou a do papel padrão enquanto ela não foi medida.
+  double get loadWidthOrDefault => _loadWidthPx ?? kDefaultPaperWidthPx;
+
+  /// Ao contrário do "ouvir antes" da escada, quando a rodada volta a ser a mesma.
+  bool get repeatsAfterListen =>
+      (source.listenOnly || source.repeatsAfterListen) && source.canRepeatRound;
+
+  /// Costura: a rodada começa de acordo com o que a tela sabe no início (chamado
+  /// uma vez, depois de criar o Cubit).
+  void iniciar() {
+    _diagOffState = DiagLog.retrato('exercicio', _diagnostico);
+    _tecladoVisto = deps.deviceManager.state.connected;
+    _keyboardSub = deps.deviceManager.stream.listen(_onMidiState);
+    _visit = _beginVisit();
+    if (gated) return;
+    _emitir(state.copyWith(startedRound: true));
+  }
+
+  /// Uma ação do aluno (ou do app, em nome dele) no log, com o estado.
+  void acao(String what) {
+    DiagLog.log('acao', '${source.id}: $what');
+    DiagLog.logState('depois de "$what"');
+  }
+
+  /// Renderiza e começa uma rodada nova na caixa de [widthPx]. Com [repeat], refaz
+  /// a última, igual (ver `ExerciseSource.repeatRound`).
+  Future<void> novaRodada(double widthPx, {bool repeat = false}) async {
+    // Uma rodada pedida por cima de outra que ainda carrega (a caixa mudou de
+    // tamanho ao esconder as barras do sistema, ao girar) deixa a antiga velha:
+    // ela desiste a cada espera e descarta o que já montou.
+    final token = ++_roundToken;
+    bool stale() => !_vivo || token != _roundToken;
+    _diagRequest(widthPx, repeat: repeat, token: token);
+    // A rodada que o aluno deixou no meio entrega o que tocou antes de a nova começar
+    // (TC13): o `roundStarted` zera as teclas dela no sink.
+    _entregarInterrompida();
+    // A execução da rodada (TC08) começa aqui: o que o teclado tocar daqui em diante
+    // é dela.
+    deps.timeSink.roundStarted();
+    _soltarRodada();
+    listen.parar();
+    _emitir(
+      state.copyWith(
+        repeating: repeat,
+        loading: true,
+        error: null,
+        result: null,
+        verdict: null,
+        courseUse: null,
+      ),
+    );
+    try {
+      final round = repeat
+          ? await source.repeatRound()
+          : await source.nextRound(_rng, roundIndex: state.roundNumber);
+      if (stale()) return;
+      _emitir(state.copyWith(courseUse: source.courseUseOf(round)));
+      await _despachar(round, (widthPx: widthPx, token: token, stale: stale));
+    } on UnimplementedError catch (e) {
+      if (stale()) return;
+      _falhar('$e');
+    } on Object catch (e, st) {
+      DiagLog.log('erro', 'exercício: erro ao montar a rodada: $e\n$st');
+      if (stale()) return;
+      _falhar(kRoundFailedText);
+    }
+  }
+
+  /// Monta a rodada sorteada conforme o tipo: a pergunta, a grade ou a partitura.
+  Future<void> _despachar(ExerciseRound round, _ScoreMount mount) async {
+    if (round is! ScoreRound) {
+      _falhar(kUnknownRoundText);
+      return;
+    }
+    await _montarPartitura(_comIdsEstaveis(_atChosenSpeed(round)), mount);
+  }
+
+  /// Para a rodada, com [message] no lugar da partitura.
+  void _falhar(String message) =>
+      _emitir(state.copyWith(loading: false, error: message));
+
+  /// O andamento escolhido vale na rodada com tempo (começa no `pass.speed`). No
+  /// modo espera não vale; no `hold` vale (ND04).
+  ScoreRound _atChosenSpeed(ScoreRound round) {
+    if (!round.mode.hasTempo) return round;
+    options.garantirAndamento(source.startSpeed);
+    return rodadaNoAndamento(round, options.state.chosenSpeed!);
+  }
+
+  Future<void> _montarPartitura(ScoreRound round, _ScoreMount mount) async {
+    _diagRound(round);
+    final engine = await deps.ensureEngine();
+    if (mount.stale()) return;
+    if (engine == null) {
+      DiagLog.log('erro', 'exercício: não deu para abrir o som');
+      _falhar(kNoSoundText);
+      return;
+    }
+    _engine = engine;
+    final runner = await _novoExecutor(engine, round);
+    await _carregarPartitura(runner, round, mount.widthPx);
+    if (mount.stale()) {
+      runner.dispose();
+      return;
+    }
+    final viewController = ScoreViewCubit();
+    // A rodada do executor (`runner.round`): é ela que leva as notas do app que o
+    // curso põe (`student:`, LP19), e a pintura as acende em cinza.
+    final player = novoPlayerDaRodada(
+      runner,
+      runner.round,
+      viewController,
+      deps.settings.state.practicePendingColor,
+    );
+    _diagScore = DiagScoreWatch(
+      viewController,
+      label: 'exercício ${source.id}',
+      pageCount: runner.document.pages.length,
+    );
+    DiagLog.log(
+      'exercicio',
+      'rodada ${state.roundNumber} montada: ${runner.document.pages.length} '
+          'páginas, ${player.measures.length} compassos, '
+          '${player.timeline.durationMs.toStringAsFixed(0)} ms, '
+          'andamento ${round.speed}, pedido nº ${mount.token}',
+    );
+    _runner = runner;
+    // O detalhe deste executor é entregue uma vez (TC13).
+    _detalheEntregue = false;
+    _player = player;
+    _viewController = viewController;
+    // Uma rodada que abre ouvindo (T17) só o faz na primeira vez: ao repetir,
+    // depois da escuta, o aluno já ouviu e toca.
+    await _mostrarPartitura(
+      runner,
+      player,
+      round.listenFirst && !state.repeating,
+    );
+  }
+
+  /// A partitura montada entra na tela. Sem teclado, ela fica parada à vista: o
+  /// play começa a rodada. Abrindo ouvindo (T17), a rodada espera a escuta acabar.
+  Future<void> _mostrarPartitura(
+    ScoreRoundRunner runner,
+    ScorePlayer player,
+    bool listenFirst,
+  ) async {
+    _emitir(
+      state.copyWith(
+        loading: false,
+        running: !waitsForKeyboard && !listenFirst,
+        roundNumber: state.roundNumber + 1,
+      ),
+    );
+    // BG02: parada à vista (esperando o play ou o teclado), a partitura já mostra a
+    // página da primeira nota do aluno, não a da introdução.
+    if (!state.running && !listenFirst) _seekToRoundStart(runner, player);
+    if (listenFirst) {
+      unawaited(toggleListen());
+    } else if (state.running) {
+      await _playRound(runner, player);
+    }
+  }
+
+  /// Carrega [round] na caixa de [widthPx] no [runner]. Se a partitura não carrega,
+  /// o executor é descartado aqui e o erro segue.
+  Future<void> _carregarPartitura(
+    ScoreRoundRunner runner,
+    ScoreRound round,
+    double widthPx,
+  ) async {
+    try {
+      await runner.load(
+        round,
+        widthPx: widthPx,
+        heightPx: _loadHeightPx,
+        layoutOverrides: deps.settings.state.scoreLayout,
+      );
+    } on Object {
+      // O executor não vai para `_runner`, então ninguém mais o descartaria (ele já
+      // escuta o teclado).
+      runner.dispose();
+      rethrow;
+    }
+  }
+
+  /// O treino de [round] no motor [engine], ainda sem a partitura (falta o `load`).
+  Future<ScoreRoundRunner> _novoExecutor(
+    SoundEngine engine,
+    ScoreRound round,
+  ) async {
+    final settings = deps.settings;
+    return ScoreRoundRunner(
+      midiInput: deps.midiInput,
+      engine: engine,
+      renderer: deps.rendererFactory(),
+      clock: deps.clock,
+      inputLatencyMs: await calibratedInputLatency(
+        deps.deviceManager,
+        settings.state.output,
+      ),
+      rhythmToleranceMs: settings.state.rhythmToleranceMs,
+      repeatNoticeDuration: Duration(
+        milliseconds: (settings.state.repeatNoticeSeconds * 1000).round(),
+      ),
+      correctColor: settings.state.highlightColor,
+      wrongColor: settings.state.practiceWrongColor,
+      pendingColor: settings.state.practicePendingColor,
+      studentColor: settings.state.studentPartColor,
+      onWaitTarget: (ms) => _player?.waitTarget = ms,
+      onRewind: _onRewind,
+      // Com tempo real, o metrônomo é o da barra (ligado por padrão); espera, sem.
+      metronomeOn: round.mode == PlayMode.realtime && options.state.metronomeOn,
+      pass: source.pass,
+    );
+  }
+
+  /// A volta na hora (LP24, escada LP25): o compasso [measureIndex] para o aviso e
+  /// repete, a partir de [startMs]. A partitura vai para lá; o aviso e o degrau são
+  /// da `ExerciseRepeatLayer`.
+  void _onRewind(int measureIndex, double startMs) {
+    if (!_vivo) return;
+    final player = _player;
+    if (player != null) rewindPlayerTo(player, startMs);
+  }
+
+  /// Começa a rodada já montada e espera o resultado: logo depois de montar (com
+  /// teclado) ou no play. Um erro aqui vai para a tela, como o de montar.
+  Future<void> _playRound(ScoreRoundRunner runner, ScorePlayer player) async {
+    final token = _roundToken;
+    bool stale() => !_vivo || token != _roundToken;
+    try {
+      final pending = runner.start();
+      _follow(
+        player,
+        runner,
+        exerciseRange(
+          runner.timeline,
+          runner.round.measures,
+          untilNextDownbeat: runner.round.untilNextDownbeat,
+        ).range.startMs,
+      );
+      _onRound?.call(runner, pending);
+      // CT07: o roteiro de capturas toca a rodada por este executor (`deps`, sem padrão).
+      deps.onRoundReady?.call(runner);
+      final result = await pending;
+      if (stale()) return;
+      if (result == null) return; // cancelada (sair no meio): sem registro.
+      await finishRound(result);
+    } on Object catch (e) {
+      if (stale()) return;
+      _emitir(state.copyWith(loading: false, error: '$e'));
+    }
+  }
+
+  /// O player no começo do trecho da rodada (a página da primeira nota do aluno, e
+  /// não a da introdução).
+  void _seekToRoundStart(ScoreRoundRunner runner, ScorePlayer player) {
+    final range = exerciseRange(
+      runner.timeline,
+      runner.round.measures,
+      untilNextDownbeat: runner.round.untilNextDownbeat,
+    ).range;
+    player.seek(Duration(microseconds: (range.startMs * 1000).round()));
+  }
+
+  /// O play da rodada parada: começa a rodada, com a escuta parada antes.
+  void tocarMontada() {
+    final runner = _runner;
+    final player = _player;
+    if (runner == null || player == null) return;
+    listen.parar();
+    _emitir(state.copyWith(running: true));
+    unawaited(_playRound(runner, player));
+  }
+
+  /// O player acompanha a rodada pelo relógio do áudio e vira as páginas (sem ele a
+  /// partitura ficava parada na primeira); ver `followRound`.
+  void _follow(ScorePlayer player, ScoreRoundRunner runner, double startMs) {
+    _followTimer?.cancel();
+    _followTimer = followRound(
+      player,
+      runner,
+      startMs,
+      stillValid: () => _vivo && identical(player, _player),
+    );
+  }
+
+  /// O fim da rodada: o resultado entra no histórico (exceto o parcial), o painel
+  /// aparece e a festa do fim roda.
+  Future<void> finishRound(RoundResult result) async {
+    DiagLog.log(
+      'exercicio',
+      'fim da rodada ${state.roundNumber}: acertos=${result.hits}/${result.total} '
+          'erros=${result.errors} compassosComErro=${result.measureErrors}',
+    );
+    _followTimer?.cancel();
+    _followTimer = null;
+    _player?.pause();
+    _player?.cancelTurn();
+    final verdict = source.verdict([...state.history, result]);
+    final previousBest = source.bestPercent;
+    final runner = _runner;
+    final errors = runner != null && runner.isLoaded
+        ? runner.practice.state.wrongCount
+        : null;
+    final token = _roundToken;
+    _entregarRodada(result);
+    await source.recordRound(result);
+    if (!_vivo) return;
+    // Um passo parcial (EX22: a mão esquerda, a direita) não é rodada: fica fora
+    // do histórico. Depois de gravar, para a fonte já ter avançado.
+    if (!result.partial) {
+      _emitir(state.copyWith(history: [...state.history, result]));
+    }
+    // Outra rodada foi pedida enquanto a gravação corria ("Reiniciar"): o painel
+    // desta não entra por cima da nova.
+    if (token != _roundToken) return;
+    if (source.chainsNextRound) {
+      unawaited(novaRodada(loadWidthOrDefault));
+      return;
+    }
+    _emitir(
+      state.copyWith(
+        result: result,
+        verdict: verdict,
+        errors: errors,
+        previousBest: previousBest,
+        running: false,
+      ),
+    );
+    marcarCompassosDosMedidores(_runner, result);
+    _showErrorsAtEnd();
+    await celebrar();
+  }
+
+  /// A rodada acabou ou saiu: a partitura mostra os compassos com erro, e a
+  /// primeira página com erro abre por baixo do painel.
+  void _showErrorsAtEnd() {
+    final runner = _runner;
+    if (runner == null) return;
+    // Os compassos escondidos voltam: o aluno vê o que tocou (T17).
+    runner.revealHidden();
+    runner.showReview();
+    final pages = {for (final g in runner.ghosts.review) g.page.index}.toList()
+      ..sort();
+    if (pages.isNotEmpty) _viewController?.goToPage(pages.first);
+  }
+
+  /// O painel do resultado mostrou o compasso [index] (a ocorrência) com erro: a
+  /// partitura vai à página dele, com a revisão por cima.
+  void irParaCompasso(int index) {
+    final runner = _runner;
+    if (runner == null || !runner.isLoaded) return;
+    final measures = runner.timeline.measures;
+    if (index < 0 || index >= measures.length) return;
+    _viewController?.goToPage(measures[index].page);
+  }
+
+  /// Sai da rodada: o executor para de tocar (a tela fecha depois).
+  void cancelarRodada() => _runner?.cancel();
+
+  /// Liga ou desliga o metrônomo na hora: a rodada e o "ouvir antes" que estiverem
+  /// soando mudam junto, sem recomeçar.
+  void alternarMetronomo() {
+    options.alternarMetronomo();
+    acao(
+      'botão: metrônomo ${options.state.metronomeOn ? 'ligado' : 'desligado'}',
+    );
+    _runner?.scheduler.metronomeOn = options.state.metronomeOn;
+    listen.scheduler?.metronomeOn = options.state.metronomeOn;
+  }
+
+  /// "Ouvir antes" ou parar de ouvir: abandona a rodada atual sem registrar, toca
+  /// as duas mãos no andamento escolhido e recomeça uma rodada nova ao parar.
+  Future<void> toggleListen() async {
+    if (listen.state.listening) {
+      DiagLog.log(
+        'exercicio',
+        'escuta parada em ${listen.scheduler?.positionMs.toStringAsFixed(0)} ms',
+      );
+      _afterListen();
+      return;
+    }
+    final runner = _runner;
+    if (runner == null) return;
+    runner.cancel();
+    // A rodada pode ser trocada enquanto o som abre: a escuta de um executor já
+    // descartado tocaria por cima da rodada nova.
+    bool stale() => !_vivo || !identical(runner, _runner);
+    final engine = await deps.ensureEngine();
+    if (stale() || engine == null) return;
+    try {
+      await engine.start();
+    } on Object {
+      // Motor falso ou já aberto: segue para o play mesmo assim.
+    }
+    if (stale()) return;
+    _startListen(runner, engine);
+  }
+
+  /// A escuta acabou (parada, ou o tempo dela passou): a partitura volta ao começo,
+  /// numa rodada igual (ou nova, fora da prévia).
+  void _afterListen() {
+    listen.parar();
+    final widthPx = _loadWidthPx;
+    if (widthPx != null && _vivo) {
+      unawaited(novaRodada(widthPx, repeat: repeatsAfterListen));
+    }
+  }
+
+  /// Ouve a rodada de [runner] na saída [engine], do começo do exercício.
+  void _startListen(ScoreRoundRunner runner, SoundEngine engine) {
+    listen.pararGravacao();
+    final escuta = ScoreAudioScheduler(
+      engine: engine,
+      track: runner.track,
+      clock: deps.clock,
+      autoTick: true,
+    );
+    // Igual à rodada: o mesmo andamento (já com o `bpm` do exercício e a
+    // velocidade escolhida) e o mesmo metrônomo — ouvir sem ele tirava a
+    // referência que o aluno vai ter ao tocar.
+    final hasTempo = runner.round.mode.hasTempo;
+    final speed = hasTempo ? runner.scheduler.speed : 1.0;
+    escuta.setSpeed(speed);
+    escuta.beats = runner.scheduler.beats;
+    escuta.metronomeOn = runner.scheduler.metronomeOn;
+    final range = exerciseRange(
+      runner.timeline,
+      runner.round.measures,
+      untilNextDownbeat: runner.round.untilNextDownbeat,
+    ).range;
+    final ms = ((range.endMs - range.startMs) / speed).ceil() + 500;
+    _emitir(state.copyWith(running: false));
+    listen.comecar(escuta, ms: ms, aoAcabar: () => _acabouSozinha(ms));
+    escuta.play(range.startMs);
+    DiagLog.log(
+      'exercicio',
+      'escuta começou: de ${range.startMs.toStringAsFixed(0)} a '
+          '${range.endMs.toStringAsFixed(0)} ms, velocidade $speed, '
+          'metrônomo ${escuta.metronomeOn}, '
+          'relógio do player = áudio da escuta',
+    );
+    _followListen(escuta, range.startMs);
+  }
+
+  void _acabouSozinha(int ms) {
+    if (!_vivo) return;
+    DiagLog.log(
+      'exercicio',
+      'a escuta acabou sozinha (passaram ${ms}ms): a partitura volta ao começo',
+    );
+    _afterListen();
+  }
+
+  /// A partitura acompanha o que se ouve (e vira as páginas), a partir de [startMs].
+  void _followListen(ScoreAudioScheduler escuta, double startMs) {
+    final player = _player;
+    if (player == null) return;
+    _followTimer?.cancel();
+    _followTimer = null;
+    player
+      ..clock = AudioPlaybackClock(escuta)
+      ..skipHighlight = null
+      ..cueFade = null
+      ..seek(Duration(microseconds: (startMs * 1000).round()))
+      ..play();
+  }
+
+  /// "Ouvir o que toquei" (EX08): toca de volta a gravação da rodada que acabou,
+  /// pelo motor do app, no andamento em que foi tocada. De novo, para.
+  void toggleCapturePlayback() {
+    if (listen.state.playingBack) {
+      acao('botão: parar de ouvir o que toquei');
+      listen.pararGravacao();
+      return;
+    }
+    final runner = _runner;
+    final engine = _engine;
+    if (runner == null || !runner.isLoaded || engine == null) return;
+    acao('botão: ouvir o que toquei');
+    listen.parar();
+    listen.tocarGravacao(
+      engine,
+      runner.practice.capture,
+      runner.scheduler.speed,
+    );
+  }
+
+  /// O andamento escolhido: a rodada recomeça com ele na mesma largura.
+  void definirAndamento(double value) {
+    acao('andamento escolhido: ${(value * 100).round()}%');
+    options.definirAndamento(value);
+    final widthPx = _loadWidthPx;
+    if (widthPx != null) unawaited(novaRodada(widthPx));
+  }
+
+  /// Pausa ou retoma a rodada com tempo real; a partitura para ou segue junto.
+  void togglePause() {
+    final runner = _runner;
+    if (runner == null || !state.running) return;
+    if (runner.paused) {
+      runner.resume();
+      _player?.play();
+    } else {
+      runner.pause();
+      _player?.pause();
+    }
+    _emitir(state.copyWith(serial: state.serial + 1));
+  }
+
+  /// A partitura ganhou a caixa [widthPx] x [heightPx]: se mudou e a rodada está
+  /// parada ou começou, ela se redesenha. Com o erro na tela ela não se refaz
+  /// sozinha: a mensagem muda o tamanho da caixa, e pedir de novo por isso virava
+  /// um laço sem fim (issue 43).
+  void onPaper(double widthPx, double heightPx) {
+    if ((_loadWidthPx == widthPx && _loadHeightPx == heightPx) ||
+        state.running ||
+        listen.state.listening ||
+        state.result != null ||
+        state.error != null) {
+      return;
+    }
+    _loadWidthPx = widthPx;
+    _loadHeightPx = heightPx;
+    // Parada à vista, a mesma partitura se redesenha na nova largura.
+    if (state.startedRound) {
+      unawaited(novaRodada(widthPx, repeat: idle && source.canRepeatRound));
+    }
+  }
+
+  /// Com o sink que grava o detalhe (TC13), a rodada sai com ids estáveis (a semente do
+  /// Verovio), para o professor repintar a partitura pelos ids. Sem ele, fica como a fonte
+  /// mandou.
+  ScoreRound _comIdsEstaveis(ScoreRound round) =>
+      deps.timeSink.gravaRodadas ? round.copyWith(stableIds: true) : round;
+
+  /// A entrada de treino desta tela (os minutos).
+  ExerciseVisit? _beginVisit() => deps.timeSink.begin(
+    treino: source.trainingId,
+    exercicio: source.id,
+    notes: deps.midiInput.notes,
+  );
+
+  /// O fim de uma rodada vai ao [ExerciseTimeSink] da tela. O detalhe (TC13,
+  /// `roundRecorded`) sai primeiro, também o da parcial e o da que não conta. O relatório
+  /// (`roundFinished`) só vai para a rodada que conta: como no histórico, a parcial (um
+  /// passo da cadeia) não é rodada. Sai ANTES de `source.recordRound`: a fonte pode andar para o passo seguinte
+  /// ao gravar a rodada, e a rodada que fecha um passo tem de levar o passo dela
+  /// (TC07: a rotina conta pelo passo do item).
+  void _entregarRodada(RoundResult result) {
+    deps.timeSink.roundRecorded(
+      detalheDaRodada(
+        runner: _runner,
+        treino: source.trainingId,
+        exercicio: source.id,
+        resultado: result,
+      ),
+    );
+    _detalheEntregue = true;
+    if (result.partial) return;
+    deps.timeSink.roundFinished(
+      ExerciseRoundReport(
+        treino: source.trainingId,
+        exercicio: source.id,
+        resultado: result,
+        errosPorCompasso: _errosPorCompasso(result),
+      ),
+    );
+  }
+
+  /// A rodada que o aluno deixou no meio (sair, "Reiniciar",
+  /// "Ouvir antes") entrega o que tocou, como interrompida e sem resultado (TC13).
+  /// Só uma vez por executor, e só se ele já deu algum veredito.
+  void _entregarInterrompida() {
+    final executor = _runner;
+    if (_detalheEntregue || executor == null || !executor.isLoaded) return;
+    if (!executor.practice.hasVerdicts) return;
+    _detalheEntregue = true;
+    deps.timeSink.roundRecorded(
+      detalheDaRodada(
+        runner: executor,
+        treino: source.trainingId,
+        exercicio: source.id,
+      ),
+    );
+  }
+
+  /// Os erros de cada compasso da rodada, pelo número que a partitura mostra
+  /// (`measureLabelOf`); sem o número, a posição do compasso na rodada (a partir de 1).
+  Map<String, int> _errosPorCompasso(RoundResult result) {
+    final runner = _runner;
+    final porRotulo = <String, int>{};
+    for (final entrada in result.measureErrors.entries) {
+      // Uma casa repete o número do compasso: as duas ocorrências somam no mesmo rótulo.
+      final rotulo =
+          runner?.measureLabelOf(entrada.key) ?? '${entrada.key + 1}';
+      porRotulo[rotulo] = (porRotulo[rotulo] ?? 0) + entrada.value;
+    }
+    return porRotulo;
+  }
+
+  /// Um estado novo do gerenciador de teclados: só a troca do teclado conectado
+  /// chama [_onKeyboardChanged].
+  void _onMidiState(MidiDeviceState estado) {
+    if (estado.connected == _tecladoVisto) return;
+    _tecladoVisto = estado.connected;
+    _onKeyboardChanged();
+  }
+
+  void _onKeyboardChanged() {
+    if (!_vivo || state.startedRound) return;
+    if (gated) return;
+    _emitir(state.copyWith(startedRound: true));
+    // A largura pode já ser conhecida (porta de teclado aberta depois da primeira
+    // medição): aí a rodada começa sem esperar outro layout.
+    final widthPx = _loadWidthPx;
+    if (widthPx != null) unawaited(novaRodada(widthPx));
+  }
+
+  /// Solta a rodada: o executor, o player, a vista, a grade e o motorista. Não emite
+  /// (quem chama emite o estado novo logo depois).
+  void _soltarRodada() {
+    listen.pararGravacao();
+    _followTimer?.cancel();
+    _followTimer = null;
+    _runner?.dispose();
+    _runner = null;
+    _player?.close();
+    _player = null;
+    _diagScore?.dispose();
+    _diagScore = null;
+    _viewController?.close();
+    _viewController = null;
+  }
+
+  /// Registra no log o pedido de uma rodada (a caixa, se é a mesma e o número do
+  /// pedido).
+  void _diagRequest(
+    double widthPx, {
+    required bool repeat,
+    required int token,
+  }) {
+    DiagLog.log(
+      'exercicio',
+      'rodada pedida: caixa ${widthPx.toStringAsFixed(0)}x'
+          '${_loadHeightPx?.toStringAsFixed(0)} px, '
+          '${repeat ? 'a mesma' : 'nova'}, pedido nº $token',
+    );
+  }
+
+  /// Põe a rodada sorteada no log e o MusicXML dela no relatório.
+  void _diagRound(ScoreRound r) {
+    DiagLog.log(
+      'exercicio',
+      'rodada ${state.roundNumber + 1} de ${source.id}: '
+          'modo=${r.mode.name} mão=${r.hand.name} velocidade=${r.speed} '
+          'arquivo=${r.fileName} notas=${r.pitches.length} '
+          'alturas=${r.pitches}',
+    );
+    final ext = r.fileName.contains('.') ? r.fileName.split('.').last : 'xml';
+    _diagOffXml?.call();
+    _diagOffXml = DiagLog.setAttachment(
+      'exercicio.$ext',
+      () => utf8.decode(r.bytes, allowMalformed: true),
+    );
+  }
+
+  /// O que a tela sabe agora, para o relatório de bug.
+  Map<String, Object?> _diagnostico() {
+    final round = state;
+    final scheduler = listen.scheduler;
+    final player = _player;
+    return {
+      'passo': source.id,
+      'titulo': source.title,
+      'objetivo': source.goal,
+      'rodada': round.roundNumber,
+      'carregando': round.loading,
+      'tocando': round.running,
+      'ouvindoExemplo': listen.state.listening,
+      'erroNaTela': round.error,
+      'andamentoEscolhido': options.state.chosenSpeed,
+      'metronomo': options.state.metronomeOn,
+      'resultado': round.result == null
+          ? null
+          : {'acertos': round.result!.hits, 'total': round.result!.total},
+      'erros': round.errors,
+      'veredito': round.verdict?.toString(),
+      'historico': [for (final r in round.history) '${r.hits}/${r.total}'],
+      'caixaDaPartituraPx': [_loadWidthPx, _loadHeightPx],
+      'escuta': scheduler == null
+          ? null
+          : {
+              'tocando': scheduler.isRunning,
+              'posicaoMs': double.parse(
+                scheduler.positionMs.toStringAsFixed(1),
+              ),
+            },
+      'player': player == null
+          ? null
+          : {
+              'tocando': player.isPlaying,
+              'posicaoMs': player.position.inMicroseconds / 1000.0,
+              'compasso':
+                  '${player.state.measureIndex + 1}'
+                  '/${player.measures.length}',
+              'paginaDaVista': _viewController?.isAttached ?? false
+                  ? 'corrente ${_viewController!.currentPage + 1}, '
+                        'exibida ${_viewController!.displayedPage.index + 1}'
+                  : 'vista desligada',
+            },
+    };
+  }
+
+  void _emitir(ExerciseRoundState novo) {
+    if (!_vivo) return;
+    emit(novo);
+  }
+
+  @override
+  Future<void> close() {
+    _fechando = true;
+    unawaited(_keyboardSub?.cancel());
+    _keyboardSub = null;
+    _diagOffState?.call();
+    _diagOffXml?.call();
+    _entregarInterrompida();
+    _visit?.end();
+    _soltarRodada();
+    return super.close();
+  }
+}

@@ -1,5 +1,9 @@
 lib/auth/sign_in_screen.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: o azul da marca Google no botão "Entrar com Google" (a marca não muda com tema)
 lib/diag/audio_recording_corner.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: o vermelho de "gravando" (iOS), não o de erro do app
+lib/leitura/course/ui/score_mark_cubit.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a cor inicial do destaque das notas da partitura, trocada no primeiro desenho
+lib/leitura/course/ui/score_mark_view.dart CO=0 CS=1 FS=0 BR=0 SB=0 K=0 # exceção: o fundo da partitura é sempre branco
+lib/leitura/course/ui/student_part_colors.dart CO=1 CS=1 FS=0 BR=0 SB=0 K=0 # exceção: as cores das notas do app na partitura e o destaque suavizado (a partitura não segue o tema)
+lib/leitura/music_track/music_celebration.dart CO=8 CS=2 FS=0 BR=0 SB=0 K=0 # exceção: a comemoração sobre o azul: o dourado do troféu e do marco, as cores do confete e o branco 70% (sem token)
 lib/midi/piano_keyboard.dart CO=2 CS=5 FS=0 BR=0 SB=0 K=0 # exceção: o teclado de piano
 lib/practice/count_in_overlay.dart CO=1 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: a contagem sobre a partitura
 lib/practice/practice_colors.dart CO=10 CS=0 FS=0 BR=0 SB=0 K=0 # exceção: as cores semânticas da avaliação na partitura (certa, pendente, errada, tempo, fantasma), configuráveis em Cores; a partitura não segue o tema

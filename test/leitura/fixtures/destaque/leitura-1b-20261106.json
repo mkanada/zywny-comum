@@ -1,0 +1,209 @@
+{
+ "origem": "relatório zywny-bug-aprendizado-20261106-075949 (s00099.log): Leitura 1b, tempo real, ♩=60, teclado MIDI. ms = instante musical (0 = 1.º tempo), do app_t do [nota] menos a origem do relógio da rodada.",
+ "toques": [
+  {
+   "ms": -9.4,
+   "pitch": 60,
+   "on": true,
+   "velocity": 75
+  },
+  {
+   "ms": 819.2,
+   "pitch": 60,
+   "on": false,
+   "velocity": 101
+  },
+  {
+   "ms": 1025.5,
+   "pitch": 67,
+   "on": true,
+   "velocity": 85
+  },
+  {
+   "ms": 1534.4,
+   "pitch": 67,
+   "on": false,
+   "velocity": 105
+  },
+  {
+   "ms": 1612.3,
+   "pitch": 64,
+   "on": true,
+   "velocity": 92
+  },
+  {
+   "ms": 2135.4,
+   "pitch": 64,
+   "on": false,
+   "velocity": 100
+  },
+  {
+   "ms": 2226.7,
+   "pitch": 67,
+   "on": true,
+   "velocity": 86
+  },
+  {
+   "ms": 2808.5,
+   "pitch": 67,
+   "on": false,
+   "velocity": 104
+  },
+  {
+   "ms": 3078.8,
+   "pitch": 60,
+   "on": true,
+   "velocity": 85
+  },
+  {
+   "ms": 3904.7,
+   "pitch": 60,
+   "on": false,
+   "velocity": 97
+  },
+  {
+   "ms": 4069.5,
+   "pitch": 52,
+   "on": true,
+   "velocity": 80
+  },
+  {
+   "ms": 4958.4,
+   "pitch": 52,
+   "on": false,
+   "velocity": 93
+  },
+  {
+   "ms": 5016.4,
+   "pitch": 55,
+   "on": true,
+   "velocity": 84
+  },
+  {
+   "ms": 6035.5,
+   "pitch": 55,
+   "on": false,
+   "velocity": 100
+  },
+  {
+   "ms": 6050.6,
+   "pitch": 48,
+   "on": true,
+   "velocity": 83
+  },
+  {
+   "ms": 7130.2,
+   "pitch": 48,
+   "on": false,
+   "velocity": 103
+  },
+  {
+   "ms": 7132.8,
+   "pitch": 52,
+   "on": true,
+   "velocity": 79
+  },
+  {
+   "ms": 8139.7,
+   "pitch": 67,
+   "on": true,
+   "velocity": 83
+  },
+  {
+   "ms": 8288.2,
+   "pitch": 52,
+   "on": false,
+   "velocity": 103
+  },
+  {
+   "ms": 8931.9,
+   "pitch": 67,
+   "on": false,
+   "velocity": 101
+  },
+  {
+   "ms": 9068.9,
+   "pitch": 60,
+   "on": true,
+   "velocity": 82
+  },
+  {
+   "ms": 9987.0,
+   "pitch": 64,
+   "on": true,
+   "velocity": 79
+  },
+  {
+   "ms": 10045.1,
+   "pitch": 60,
+   "on": false,
+   "velocity": 101
+  },
+  {
+   "ms": 10973.4,
+   "pitch": 67,
+   "on": true,
+   "velocity": 84
+  },
+  {
+   "ms": 11015.3,
+   "pitch": 64,
+   "on": false,
+   "velocity": 106
+  },
+  {
+   "ms": 11945.8,
+   "pitch": 67,
+   "on": false,
+   "velocity": 108
+  },
+  {
+   "ms": 12004.1,
+   "pitch": 48,
+   "on": true,
+   "velocity": 83
+  },
+  {
+   "ms": 12966.4,
+   "pitch": 52,
+   "on": true,
+   "velocity": 81
+  },
+  {
+   "ms": 12982.3,
+   "pitch": 48,
+   "on": false,
+   "velocity": 103
+  },
+  {
+   "ms": 14031.8,
+   "pitch": 55,
+   "on": true,
+   "velocity": 86
+  },
+  {
+   "ms": 14040.5,
+   "pitch": 52,
+   "on": false,
+   "velocity": 103
+  },
+  {
+   "ms": 15051.7,
+   "pitch": 48,
+   "on": true,
+   "velocity": 75
+  },
+  {
+   "ms": 15095.9,
+   "pitch": 55,
+   "on": false,
+   "velocity": 105
+  },
+  {
+   "ms": 15875.9,
+   "pitch": 48,
+   "on": false,
+   "velocity": 104
+  }
+ ]
+}

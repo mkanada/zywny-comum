@@ -11,6 +11,7 @@ os pacotes que ele usa:
 | Pasta | O que é |
 |---|---|
 | `lib/` | partitura (`render/`), prática e MIDI (`practice/`, `midi/`), som (`audio/`), configurações (`settings/`), interface (`ui/`), trilha (`trail/`), sobre (`about/`), pacotes recebidos do sistema (`incoming/`) e três telas comuns em `app/` |
+| `lib/leitura/` | o exercício "Leitura pela música" (camadas, trechos, etapas e a volta na hora), ver abaixo |
 | `packages/` | `zywny_music`, `zywny_course_format`, `zywny_audio`, `zywny_midi`, `zywny_library`, `zywny_auth`, `zywny_diag` (workspace Dart) |
 | `score_bridge/` | parser do `.vsb` e `ScenePainter` |
 | `native/zywny_audio/` | motor de áudio em Rust (`libzywny_audio`) |
@@ -30,6 +31,20 @@ O `pubspec.yaml` de cada app declara `zywny_comum` e os pacotes que importa
 direto (Dart não resolve dependência transitiva em imports). Os scripts de
 build leem `ZYWNY_COMUM` (padrão `../zywny-comum`) e escrevem a saída na pasta
 do app que os chamou.
+
+## Leitura pela música (`lib/leitura/`)
+
+Cópia do exercício do `zywny-aprendizado` (T18), usada pelo `zywny-musicas`. As pastas
+têm os mesmos nomes de lá (`music_track/`, `music_reading/`, `course/`), para comparar os
+dois lados com um `diff`. **São duas cópias**: uma correção num lado não chega ao outro.
+
+Ficaram no aprendizado: a coleção "Minhas músicas" (escolher pasta, importar arquivos,
+guardar as medidas ao lado deles), o aluno virtual, as rodadas de pergunta e de grade de
+acordes, e a lição do curso como origem da rodada.
+
+Para abrir a trilha de uma música: um `MusicCatalog` com ela, `refresh()`, um
+`DepsDeExercicio` (som e entrada MIDI) e a `MusicSongScreen`. O exemplo é
+`zywny-musicas/lib/app/leitura/`. Os testes ficam em `test/leitura/`.
 
 ## Testes
 
