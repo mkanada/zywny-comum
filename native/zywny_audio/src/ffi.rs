@@ -286,3 +286,15 @@ pub unsafe extern "system" fn Java_br_com_kanada_zywny_aprendizado_MainActivity_
 ) {
     android_native_init(env, context);
 }
+
+/// O app Partituras Livres (`io.github.mkanada.partituraslivres`, D6): mesma
+/// inicialização, com o nome do pacote dele.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub unsafe extern "system" fn Java_io_github_mkanada_partituraslivres_MainActivity_nativeInit(
+    env: *mut *const *const std::ffi::c_void,
+    _this: *mut std::ffi::c_void,
+    context: *mut std::ffi::c_void,
+) {
+    android_native_init(env, context);
+}
