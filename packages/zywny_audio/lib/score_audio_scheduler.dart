@@ -31,6 +31,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:score_bridge/score_bridge.dart' show PedalDir;
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
 import 'package:zywny_diag/diag_log.dart';
@@ -43,6 +44,9 @@ import 'sound_engine.dart';
 /// seguida (a próxima nota do evento seguinte) não pode ser cortada pelo
 /// note-off da anterior.
 const _kNoteOffLeadSeconds = 0.001;
+
+/// O controlador MIDI do pedal de sustain (CC64): 127 aperta, 0 solta.
+const _kSustainController = 64;
 
 /// O que o agendador deixa observar (BL27): se toca, a velocidade e o
 /// metrônomo. A decisão de tocar lê estes campos de forma síncrona, e o som
@@ -395,7 +399,13 @@ class ScoreAudioScheduler extends Cubit<SchedulerState> {
     if (!isClosed) emit(novo);
   }
 
+  /// O pedal de sustain que o motor já recebeu, por canal (`true` = apertado).
+  /// O `allNotesOff` do motor solta o pedal nos 16 canais, e toda parada, `seek`
+  /// e troca de velocidade passa por [_reanchor]: o registro recomeça vazio.
+  final Map<int, bool> _pedalSent = {};
+
   void _reanchor(double musicalMs, {double? speed}) {
+    _pedalSent.clear();
     _musicalT0 = musicalMs;
     _deviceT0 = engine.nowSeconds;
     if (speed != null) _emitir(state.copyWith(speed: speed));
@@ -690,7 +700,9 @@ class ScoreAudioScheduler extends Cubit<SchedulerState> {
     final noteLo = floor != null && lo < floor ? floor : lo;
     final noteHi = stopAt != null && hi > stopAt ? stopAt : hi;
     if (noteHi > noteLo) {
-      _noteEvents(midi, (lo: noteLo, hi: noteHi, earliest: earliest), cutMs);
+      final notes = (lo: noteLo, hi: noteHi, earliest: earliest);
+      _noteEvents(midi, notes, cutMs);
+      _pedalEvents(midi, notes, cutMs);
     }
     for (final b in _countIn) {
       if (b.ms >= lo && b.ms < hi && (stopAt == null || b.ms < stopAt)) {
@@ -751,6 +763,56 @@ class ScoreAudioScheduler extends Cubit<SchedulerState> {
   }
 
   double _clamp(double at, double earliest) => at < earliest ? earliest : at;
+
+  /// O pedal de sustain (CC64) em [window]: o estado em `lo` (para o começo,
+  /// um `seek`, a volta do loop e um salto, que não são contínuos com o que já
+  /// foi agendado), os eventos da janela e, se há [cutMs], o pedal solto nele
+  /// (como as notas, que são cortadas ali). O motor nunca recebe um evento que
+  /// não muda o que ele já tem ([_pedalSent]).
+  void _pedalEvents(
+    List<ScheduledMidi> midi,
+    ({double lo, double hi, double earliest}) window,
+    double? cutMs,
+  ) {
+    final pedal = track.pedal;
+    if (pedal.isEmpty) return;
+    final earliest = window.earliest;
+    final staves = _staves;
+    bool vale(PedalEvent p) => staves == null || staves.contains(p.staff);
+    void mandar(int channel, bool down, double ms) {
+      if ((_pedalSent[channel] ?? false) == down) return;
+      _pedalSent[channel] = down;
+      midi.add(
+        ScheduledMidi(
+          _clamp(_deviceAt(ms), earliest),
+          0xB0 | channel,
+          _kSustainController,
+          down ? 127 : 0,
+        ),
+      );
+    }
+
+    // O estado em `lo`: o último evento de cada canal antes dele.
+    final emLo = <int, bool>{};
+    for (final p in pedal) {
+      if (p.timeMs >= window.lo) break;
+      if (vale(p)) emLo[p.channel] = p.dir == PedalDir.down;
+    }
+    for (final channel in {..._pedalSent.keys, ...emLo.keys}) {
+      mandar(channel, emLo[channel] ?? false, window.lo);
+    }
+    for (final p in pedal) {
+      if (p.timeMs < window.lo) continue;
+      if (p.timeMs >= window.hi) break;
+      if (cutMs != null && p.timeMs >= cutMs) break;
+      if (vale(p)) mandar(p.channel, p.dir == PedalDir.down, p.timeMs);
+    }
+    if (cutMs != null) {
+      for (final channel in _pedalSent.keys.toList()) {
+        mandar(channel, false, cutMs);
+      }
+    }
+  }
 }
 
 class _Segment {

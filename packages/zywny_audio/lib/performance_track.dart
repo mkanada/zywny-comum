@@ -213,7 +213,10 @@ class PerformanceTrack {
 
   /// Track a partir de eventos já prontos (testes com partitura sintética).
   @visibleForTesting
-  factory PerformanceTrack.fromEvents(List<SoundEvent> events) {
+  factory PerformanceTrack.fromEvents(
+    List<SoundEvent> events, {
+    List<PedalEvent> pedal = const [],
+  }) {
     final sorted = List<SoundEvent>.of(events)
       ..sort((a, b) {
         final byOnMs = a.onMs.compareTo(b.onMs);
@@ -221,7 +224,7 @@ class PerformanceTrack {
       });
     return PerformanceTrack._(
       events: sorted,
-      pedal: const [],
+      pedal: List<PedalEvent>.of(pedal)..sort(_byPedalTime),
       durationMs: sorted.fold(0.0, (m, e) => e.offMs > m ? e.offMs : m),
       staves: sorted.map((e) => e.staff).toSet(),
     );
@@ -383,7 +386,17 @@ class PerformanceTrack {
             ),
           )
           .toList()
-        ..sort((a, b) => a.timeMs.compareTo(b.timeMs));
+        ..sort(_byPedalTime);
+
+  /// A ordem dos pedais: pelo tempo e, na troca de pedal (soltar e apertar no
+  /// mesmo instante), o soltar antes: o pedal termina apertado.
+  static int _byPedalTime(PedalEvent a, PedalEvent b) {
+    final byTime = a.timeMs.compareTo(b.timeMs);
+    if (byTime != 0) return byTime;
+    return (a.dir == PedalDir.up ? 0 : 1).compareTo(
+      b.dir == PedalDir.up ? 0 : 1,
+    );
+  }
 
   /// Uma cópia de [e] com os campos de [change] trocados (o que não vem fica).
   static SoundEvent _copy(SoundEvent e, [_Change change = const _Change()]) =>

@@ -560,6 +560,170 @@ void main() {
     });
   });
 
+  group('pedal de sustain (CC64)', () {
+    SoundEvent nota(int pitch, double on, double off, {int channel = 0}) =>
+        SoundEvent(
+          id: 'n$pitch-$on',
+          pitch: pitch,
+          onMs: on,
+          offMs: off,
+          staff: 1,
+          channel: channel,
+          program: 0,
+          velocity: 80,
+          ornament: false,
+        );
+
+    PedalEvent pedal(double ms, PedalDir dir, {int channel = 0}) => PedalEvent(
+      id: 'p$ms',
+      timeMs: ms,
+      dir: dir,
+      staff: 1,
+      channel: channel,
+    );
+
+    List<ScheduledMidi> cc64(FakeSoundEngine engine) => engine.scheduled
+        .where((m) => m.status & 0xF0 == 0xB0 && m.d1 == 64)
+        .toList();
+
+    ScoreAudioScheduler criar(FakeSoundEngine engine, PerformanceTrack track) =>
+        ScoreAudioScheduler(
+          clock: SystemClock(),
+          engine: engine,
+          track: track,
+          autoTick: false,
+        );
+
+    PerformanceTrack trilha() => PerformanceTrack.fromEvents(
+      [nota(60, 0, 500), nota(64, 2000, 2500), nota(67, 4000, 4500)],
+      pedal: [
+        pedal(100, PedalDir.down),
+        pedal(1500, PedalDir.up),
+        pedal(1800, PedalDir.down),
+        pedal(3500, PedalDir.up),
+      ],
+    );
+
+    test('aperta e solta o pedal nos instantes escritos, no canal certo', () {
+      final engine = FakeSoundEngine(latency: 0);
+      final scheduler = criar(engine, trilha());
+
+      scheduler.play(0);
+      _advanceUntil(engine, scheduler, 5000);
+
+      final eventos = cc64(engine);
+      expect(eventos.map((m) => m.d2), [127, 0, 127, 0]);
+      expect(eventos.every((m) => m.status == 0xB0), isTrue);
+      expect(eventos.map((m) => m.at), [
+        closeTo(0.1, 0.0015),
+        closeTo(1.5, 0.0015),
+        closeTo(1.8, 0.0015),
+        closeTo(3.5, 0.0015),
+      ]);
+    });
+
+    test('a velocidade muda o instante, não a ordem', () {
+      final engine = FakeSoundEngine(latency: 0);
+      final scheduler = criar(engine, trilha());
+
+      scheduler.play(0, speed: 0.5);
+      _advanceUntil(engine, scheduler, 5000);
+
+      final eventos = cc64(engine);
+      expect(eventos.map((m) => m.d2), [127, 0, 127, 0]);
+      expect(eventos.first.at, closeTo(0.2, 0.0015));
+      expect(eventos.last.at, closeTo(7.0, 0.0015));
+    });
+
+    test('começar no meio de um pedal apertado aperta o pedal logo', () {
+      final engine = FakeSoundEngine(latency: 0);
+      final scheduler = criar(engine, trilha());
+
+      scheduler.play(2000);
+      engine.now += 0.025;
+      scheduler.pump();
+
+      final eventos = cc64(engine);
+      expect(eventos, isNotEmpty);
+      expect(eventos.first.d2, 127, reason: 'o pedal já estava apertado');
+      expect(eventos.first.at, lessThan(0.1));
+    });
+
+    test('começar fora do pedal não manda nada até ele aparecer', () {
+      final engine = FakeSoundEngine(latency: 0);
+      final scheduler = criar(engine, trilha());
+
+      // 1510 ms: entre soltar (1500) e apertar (1800), e o lookahead (250 ms)
+      // ainda não alcança o próximo aperto.
+      scheduler.play(1510);
+      engine.now += 0.025;
+      scheduler.pump();
+
+      expect(cc64(engine), isEmpty);
+    });
+
+    test(
+      'um seek refaz o estado do pedal (o allNotesOff do motor o soltou)',
+      () {
+        final engine = FakeSoundEngine(latency: 0);
+        final scheduler = criar(engine, trilha());
+
+        scheduler.play(0);
+        _advanceUntil(engine, scheduler, 300);
+        final antes = cc64(engine).length;
+        scheduler.seek(2000);
+        engine.now += 0.025;
+        scheduler.pump();
+
+        final novos = cc64(engine).skip(antes).toList();
+        expect(novos, isNotEmpty);
+        expect(novos.first.d2, 127);
+      },
+    );
+
+    test('a volta do loop solta o pedal no fim e o refaz no começo', () {
+      final engine = FakeSoundEngine(latency: 0);
+      final scheduler = criar(engine, trilha());
+
+      scheduler.setLoop(1000, 3000);
+      scheduler.play(1000);
+      // O loop prende a posição entre 1000 e 3000: anda 5 s do motor (2 voltas).
+      for (var i = 0; i < 200; i++) {
+        engine.now += 0.025;
+        scheduler.pump();
+      }
+
+      final eventos = cc64(engine).map((m) => m.d2).toList();
+      // 1000 (apertado, vindo de 100) → 1500 solta → 1800 aperta → 3000 corta.
+      expect(eventos.take(5), [127, 0, 127, 0, 127]);
+      expect(eventos.length, greaterThanOrEqualTo(8));
+    });
+
+    test('sem pedal na trilha nada de CC64 é agendado', () {
+      final engine = FakeSoundEngine(latency: 0);
+      final scheduler = criar(
+        engine,
+        PerformanceTrack.fromEvents([nota(60, 0, 500)]),
+      );
+
+      scheduler.play(0);
+      _advanceUntil(engine, scheduler, 600);
+
+      expect(cc64(engine), isEmpty);
+    });
+
+    test(
+      'a ordem de dois eventos no mesmo instante: soltar, depois apertar',
+      () {
+        final track = PerformanceTrack.fromEvents(
+          [nota(60, 0, 500)],
+          pedal: [pedal(100, PedalDir.down), pedal(100, PedalDir.up)],
+        );
+        expect(track.pedal.map((p) => p.dir), [PedalDir.up, PedalDir.down]);
+      },
+    );
+  });
+
   group('T04 loop A-B', () {
     test('2 compassos, 3 voltas: nenhuma nota presa e a posição volta a '
         'startMs a cada volta', () {
