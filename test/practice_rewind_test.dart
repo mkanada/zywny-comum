@@ -1,5 +1,5 @@
-// LP24.2 / LP25 — A volta na hora no `PracticeCubit`: o compasso que acaba
-// com erro não segue; ele repete numa escada de degraus (só notas, depois os
+// LP24.2 / LP25 — A volta na hora no `PracticeCubit`: o compasso com erro para
+// no instante do erro e repete numa escada de degraus (só notas, depois os
 // andamentos até o da etapa), com aviso de "Errou" e de "Acertou" e contagem de
 // um compasso antes de cada degrau que sobe. Mesmo arranjo de
 // test/practice_controller_test.dart: agendador de verdade sobre um motor falso,
@@ -875,7 +875,7 @@ void main() {
       expect(rig.practice.stageResult!.percent, 100);
     });
 
-    test('tecla errada: o compasso acaba, aviso, e repete só notas; erro na '
+    test('tecla errada: aviso, e o compasso repete só notas; erro na '
         'repetição repete de novo; certo, segue', () async {
       rig = _Rig(mode: PracticeMode.wait, firstMeasure: 1, endMeasure: 3);
       final start1 = rig.timeline.measures[1].startMs.toDouble();
@@ -922,6 +922,128 @@ void main() {
       await rig.playWaitMeasure(wrongAt: 0);
       expect(rig.rewound, isNotEmpty);
       expect(rig.appSoundedAfter(1), isEmpty);
+    });
+  });
+
+  group('o erro para a música na hora, no meio do compasso', () {
+    late _Rig rig;
+    tearDown(() => rig.dispose());
+
+    test('tempo real: a tecla errada para já, sem andar o relógio', () async {
+      rig = _Rig(mode: PracticeMode.realtime, firstMeasure: 1, endMeasure: 3);
+      rig.practice.start();
+      rig.advanceTo(rig.notesOf(1).first.onMs);
+      final at = rig.engine.now;
+      expect(rig.rewound, isEmpty);
+      rig.midi.press(20, atSeconds: at);
+      await pumpEventQueue();
+      expect(rig.rewound.map((r) => r.$1), [1]);
+      expect(rig.rewoundAt, [at]);
+      expect(rig.scheduler.isRunning, isFalse);
+      expect(rig.status!.notice, RepeatNotice.missed);
+      // A tecla errada solta no aviso apaga no teclado.
+      expect(rig.practice.state.wrongPitches, {20});
+      rig.midi.release(20, atSeconds: rig.engine.now);
+      await pumpEventQueue();
+      expect(rig.practice.state.wrongPitches, isEmpty);
+    });
+
+    test('tempo real: a nota perdida para quando a janela dela fecha, antes '
+        'do fim do compasso', () async {
+      rig = _Rig(mode: PracticeMode.realtime, firstMeasure: 1, endMeasure: 3);
+      rig.practice.start();
+      final first = rig.notesOf(1).first;
+      final end = rig.timeline.measures[1].endMs;
+      var last = 0.0;
+      while (rig.rewound.isEmpty && last < end) {
+        last = rig.scheduler.positionMs;
+        rig.advanceTo(last + 10);
+        await pumpEventQueue();
+      }
+      expect(rig.rewound.map((r) => r.$1), [1]);
+      expect(last, greaterThan(first.onMs));
+      expect(last, lessThan(first.onMs + 450));
+      expect(last, lessThan(end - 100));
+    });
+
+    test('degrau de andamento: a tecla errada para já', () async {
+      rig = _Rig(
+        mode: PracticeMode.realtime,
+        firstMeasure: 1,
+        endMeasure: 3,
+        repeatWithoutWait: true,
+      );
+      rig.practice.start();
+      rig.advanceTo(rig.notesOf(1).first.onMs);
+      rig.midi.press(20, atSeconds: rig.engine.now);
+      await pumpEventQueue();
+      await rig.settle();
+      rig.runCountIn();
+      rig.advanceTo(rig.notesOf(1).first.onMs);
+      expect(rig.rewound, hasLength(1));
+      rig.midi.press(21, atSeconds: rig.engine.now);
+      await pumpEventQueue();
+      expect(rig.rewound, hasLength(2));
+      expect(rig.scheduler.isRunning, isFalse);
+      expect(rig.status!.notice, RepeatNotice.missed);
+    });
+
+    test('modo espera: a tecla errada para já; soltar as teclas no aviso não '
+        'fecha o passo, e o passo abandonado conta como erro', () async {
+      rig = _Rig(mode: PracticeMode.wait, firstMeasure: 5, endMeasure: 7);
+      rig.practice.start();
+      final first = rig.practice.currentStep.state!;
+      await rig.playStep();
+      final second = rig.practice.currentStep.state!;
+      expect(rig.measureOfStep(), 5, reason: 'o erro é no meio do compasso');
+      rig.advanceTo(second.onMs);
+      // A errada e as certas juntas: ao soltar a errada, o passo fecharia.
+      rig.midi.press(20, atSeconds: rig.engine.now);
+      for (final e in second.notes) {
+        rig.midi.press(e.pitch, atSeconds: rig.engine.now);
+      }
+      await pumpEventQueue();
+      expect(rig.rewound.map((r) => r.$1), [5]);
+      expect(rig.status!.notice, RepeatNotice.missed);
+      final right = rig.practice.report.correct;
+      rig.midi.release(20, atSeconds: rig.engine.now);
+      for (final e in second.notes) {
+        rig.midi.release(e.pitch, atSeconds: rig.engine.now);
+      }
+      await pumpEventQueue();
+      expect(rig.practice.report.correct, right);
+      expect(rig.practice.state.wrongPitches, isEmpty);
+      expect(rig.scheduler.isRunning, isFalse);
+      await rig.settle();
+      expect(rig.practice.currentStep.state!.index, first.index);
+      await rig.playWaitMeasure();
+      await rig.playWaitMeasure();
+      expect(rig.dones, 1);
+      final result = rig.practice.stageResult!;
+      expect(result.rewinds, {5: 1});
+      expect(result.badMeasures, {5});
+      expect(result.total - result.hits, 1);
+    });
+
+    test('degrau "só notas" de tempo real: a tecla errada no primeiro passo '
+        'para já e o compasso repete', () async {
+      rig = _Rig(mode: PracticeMode.realtime, firstMeasure: 1, endMeasure: 3);
+      rig.practice.start();
+      await rig.playTimed(1, miss: 0);
+      rig.advanceTo(rig.timeline.measures[1].endMs + 400);
+      await rig.settle();
+      final step = rig.practice.currentStep.state!;
+      rig.advanceTo(step.onMs);
+      rig.midi.press(20, atSeconds: rig.engine.now);
+      await pumpEventQueue();
+      expect(rig.rewound, hasLength(2));
+      expect(rig.scheduler.isRunning, isFalse);
+      rig.midi.release(20, atSeconds: rig.engine.now);
+      await rig.settle();
+      expect(rig.practice.currentStep.state!.index, step.index);
+      // O freio está armado de novo: a música espera no primeiro passo.
+      await rig.playWaitMeasure();
+      expect(rig.status!.notice, RepeatNotice.passed);
     });
   });
 

@@ -981,6 +981,29 @@ void main() {
       session.dispose();
     });
 
+    test(
+      'resetTo com keepEarly: o acorde do compasso seguinte, tocado um pouco '
+      'antes do fim do trecho, vale para ele quando a escada acaba',
+      () {
+        const chords = [_Chord(1000, _cMajor)];
+        for (final keep in [true, false]) {
+          final session = RealtimeSession(const [], speed: 1, chords: chords);
+          final verdicts = listenRt(session);
+          session.resetTo(0, untilMs: 1000);
+          for (final pitch in [48, 52, 55]) {
+            session.noteOn(pitch, 975);
+          }
+          expect(verdicts, isEmpty);
+          session
+            ..resetTo(1000 + kRangeBoundaryToleranceMs, keepEarly: keep)
+            ..tick(2000);
+          expect(verdicts.map((v) => v.kind), [
+            keep ? PracticeVerdictKind.correct : PracticeVerdictKind.missed,
+          ]);
+        }
+      },
+    );
+
     test('resetTo reabre o acorde do trecho, e a tecla do acorde do trecho '
         'seguinte, tocada perto do fim, não é wrong deste', () {
       final session = rt(const [_Chord(1000, _cMajor), _Chord(1300, _cMajor)]);

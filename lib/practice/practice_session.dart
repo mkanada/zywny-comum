@@ -760,8 +760,8 @@ class RealtimeSession {
   /// As notas depois do fim do trecho ([resetTo] com `untilMs`).
   List<SoundEvent> _beyond = const [];
 
-  /// As teclas que casaram com uma nota de [_beyond] (a primeira do compasso
-  /// seguinte, tocada um pouco antes do fim do trecho). Se a escada acaba e a
+  /// As teclas que casaram com uma nota de [_beyond] ou com um acorde de
+  /// [_beyondChords] (o primeiro ataque do compasso seguinte, tocado um pouco antes do fim do trecho). Se a escada acaba e a
   /// música segue ([resetTo] com `keepEarly`), elas valem para essa nota; sem
   /// isso, a tecla tocada 20 ms antes da barra sumia e a nota virava `missed`
   /// (issue 35).
@@ -992,7 +992,9 @@ class RealtimeSession {
       }
     }
     // O mesmo para o acorde do compasso seguinte.
-    return _beyondChordKey(pitch, musicalMs);
+    if (!_beyondChordKey(pitch, musicalMs)) return false;
+    _early.add((pitch: pitch, musicalMs: musicalMs, velocity: velocity));
+    return true;
   }
 
   /// [t] cai na janela de [a] (a de [_inWindow] para as notas, com a do ataque).
@@ -1254,7 +1256,11 @@ class RealtimeSession {
           a.fresh(),
     ];
     for (final k in early) {
-      if (_candidates(k.pitch, k.musicalMs).best == null) continue;
+      final forNote = _candidates(k.pitch, k.musicalMs).best != null;
+      final forChord = _chords.any(
+        (a) => _inChordWindow(a, k.musicalMs) && a.demand.allows(k.pitch),
+      );
+      if (!forNote && !forChord) continue;
       noteOn(k.pitch, k.musicalMs, velocity: k.velocity);
     }
   }

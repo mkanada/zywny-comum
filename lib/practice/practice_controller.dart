@@ -430,8 +430,9 @@ class PracticeCubit extends Cubit<PracticeState> {
   final void Function(double? onMs)? onWaitTarget;
 
   /// A volta na hora (LP24.2, escada LP25): na passagem única ([range]), o
-  /// compasso que acaba com erro (nota errada ou perdida no tempo real; tecla
-  /// errada no modo espera) não segue: ele repete numa escada (só notas, depois
+  /// compasso com erro (nota errada, perdida ou fora do tempo no tempo real;
+  /// tecla errada no modo espera) para **no instante do erro**, sem esperar o
+  /// fim dele, e repete numa escada (só notas, depois
   /// os andamentos de [repeatSpeeds] até o da rodada), com aviso e contagem entre
   /// os degraus que sobem ([repeat]). Pede [measureSpanOf] e [measureIndexAt].
   /// Desligada, nada muda.
@@ -561,6 +562,11 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// Tempo real com a volta na hora: já há uma conferência agendada no fim
   /// da tarefa atual ([_queueJudge]).
   bool _judgeQueued = false;
+
+  /// A sessão de espera volta ao começo do compasso porque o aluno errou
+  /// ([_abandonStep]): a mudança de passo não pinta nem conta nada (o degrau
+  /// refaz isso em [_beginRung]).
+  bool _abandoning = false;
 
   bool _disposed = false;
 
@@ -987,8 +993,11 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// - Um compasso já limpo (o portão passou dele) que ganha erro, porque o
   ///   aluno errou no fim dele: volta já, pois o que vem depois pode ter
   ///   sido agendado.
-  /// - O compasso do portão com erro volta quando acaba e as notas dele já
-  ///   foram decididas (tocadas ou perdidas); até lá, o app toca o resto dele.
+  /// - O compasso do portão com erro volta **na hora**, no meio dele: a música
+  ///   não espera o compasso acabar.
+  /// - Um erro já no compasso seguinte, com nota deste ainda por decidir (a
+  ///   atrasada, dentro da janela), espera essa nota: se ela se perder, quem
+  ///   volta é este.
   /// - O compasso que está limpo (nenhuma nota por tocar, nenhum erro) abre o
   ///   portão para o seguinte.
   ///
@@ -1007,17 +1016,12 @@ class PracticeCubit extends Cubit<PracticeState> {
       _startRepeat(back);
       return true;
     }
-    // Com erro e depois do fim, volta quando as notas do compasso já foram
-    // decididas: a que ainda pode chegar (atrasada, dentro da janela) é da
-    // tentativa que acaba, não da seguinte.
-    if (cursor != null &&
-        _rewindBook.hasError(cursor) &&
-        pos >= _measureEndMs(cursor) &&
-        !rt.hasPendingIn(_measureStartMs(cursor), _measureEndMs(cursor))) {
-      _startRepeat(cursor);
+    final next = _firstUnclear(cursor, rt);
+    // Tudo antes de `next` está certo: com erro nele, a música para já.
+    if (next != null && _rewindBook.hasError(next)) {
+      _startRepeat(next);
       return true;
     }
-    final next = _firstUnclear(cursor, rt);
     if (next != cursor) {
       DiagLog.log(
         'portao',
@@ -1070,8 +1074,44 @@ class PracticeCubit extends Cubit<PracticeState> {
     scheduleMicrotask(() {
       _judgeQueued = false;
       if (_disposed || _rangeDone || _paused || !scheduler.isRunning) return;
-      _judgeRewind(scheduler.positionMs);
+      if (_wait != null) {
+        _judgeWait();
+      } else if (_ladder == null) {
+        _judgeRewind(scheduler.positionMs);
+      } else {
+        // O degrau certo se decide no tique (`_judgeRung`); o erro, já.
+        final span = _rungSpan();
+        if (_hasErrorIn(span.first, span.last)) _decideRung();
+      }
     });
+  }
+
+  /// Modo espera (a rodada ou o degrau "só notas"): a tecla errada para a música
+  /// na hora, sem esperar o resto do compasso.
+  void _judgeWait() {
+    final measure = _pendingMeasure;
+    if (measure == null || !_rewindBook.hasError(measure)) return;
+    if (_ladder != null && measure != _repeatMeasure) return;
+    _abandonStep(measure);
+    if (_ladder == null) {
+      _startRepeat(measure);
+    } else {
+      _decideRung();
+    }
+  }
+
+  /// O passo em que o aluno errou não vai fechar: conta como feito com erro, e a
+  /// sessão já volta ao começo do [measure]. Assim a soltura das teclas, durante
+  /// o aviso, não fecha o passo nem mexe no freio.
+  void _abandonStep(int measure) {
+    if (_tallyStep != null) {
+      _tally?.stepDone();
+      _tallyStep = null;
+      _liveFromTally();
+    }
+    _abandoning = true;
+    _wait?.resetTo(_measureStartMs(measure));
+    _abandoning = false;
   }
 
   /// O começo do compasso [measure], preso ao começo do intervalo.
@@ -1103,8 +1143,9 @@ class PracticeCubit extends Cubit<PracticeState> {
     return next > measure ? next : null;
   }
 
-  /// A escada de repetição (LP25), no tempo real: o compasso do degrau acaba
-  /// quando o fim dele já passou e as notas dele estão decididas. `true` se a
+  /// A escada de repetição (LP25), no tempo real: o degrau acaba no primeiro
+  /// erro, ou, certo, quando o fim do compasso já passou e as notas dele estão
+  /// decididas. `true` se a
   /// escada segurou a música (aviso); `false` se ainda toca ou se acabou.
   bool _judgeRung(double pos) {
     final rt = _rt;
@@ -1112,7 +1153,10 @@ class PracticeCubit extends Cubit<PracticeState> {
     final span = _rungSpan();
     final start = _measureStartMs(span.first);
     final end = _measureEndMs(span.last);
-    if (pos < end || rt.hasPendingIn(start, end)) return false;
+    if (!_hasErrorIn(span.first, span.last) &&
+        (pos < end || rt.hasPendingIn(start, end))) {
+      return false;
+    }
     return _decideRung();
   }
 
@@ -1661,7 +1705,10 @@ class PracticeCubit extends Cubit<PracticeState> {
     // acerto. A soltura chega à sessão de espera, para não deixar a nota presa.
     if (_paused || _repeatHold) {
       if (!_acceptsEarly(note, pitch)) {
-        if (!note.on) _wait?.noteOff(pitch);
+        if (!note.on) {
+          _wait?.noteOff(pitch);
+          _apagaTecla(pitch);
+        }
         return;
       }
     }
@@ -1690,10 +1737,21 @@ class PracticeCubit extends Cubit<PracticeState> {
     } else {
       _capture.noteOff(pitch, musicalMs);
       wait?.noteOff(pitch);
-      _releaseDone(pitch);
-      ghosts?.release(pitch);
-      _soltaErrada(pitch);
+      _apagaTecla(pitch);
     }
+  }
+
+  /// A tecla [pitch] foi solta: apaga o que ela acendeu (a nota certa, a
+  /// fantasma, a tecla errada). Vale também no aviso da escada, que abre com a
+  /// tecla errada ainda apertada.
+  void _apagaTecla(int pitch) {
+    _releaseDone(pitch);
+    if (_repeatHold) {
+      final lit = _litStep.remove(pitch);
+      if (lit != null) _releaseIds(lit, Duration.zero);
+    }
+    ghosts?.release(pitch);
+    _soltaErrada(pitch);
   }
 
   /// A tecla errada [pitch] foi solta: sai de [PracticeState.wrongPitches] (o
@@ -1831,10 +1889,10 @@ class PracticeCubit extends Cubit<PracticeState> {
     }
     if (_wait == null) {
       _liveAdd(hit: verdict.kind == PracticeVerdictKind.correct);
-      // Um veredito pode decidir o compasso (abrir o portão, ou voltar):
-      // confere logo, sem esperar o próximo tick.
-      if (rewindOnError && range != null) _queueJudge();
     }
+    // Um veredito pode decidir o compasso (abrir o portão, ou voltar): confere
+    // logo, sem esperar o próximo tick.
+    if (rewindOnError && range != null) _queueJudge();
   }
 
   /// Guarda o par da nota certa ou fora do tempo: a escrita e a tocada (EX07).
@@ -2099,7 +2157,7 @@ class PracticeCubit extends Cubit<PracticeState> {
 
   void _onStepChanged() {
     final wait = _wait;
-    if (wait == null) return;
+    if (wait == null || _abandoning) return;
     final shown = wait.state;
     DiagLog.log(
       'passo',

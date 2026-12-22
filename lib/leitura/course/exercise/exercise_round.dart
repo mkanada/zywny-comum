@@ -190,7 +190,7 @@ class ScoreRound extends ExerciseRound {
   /// (em cinza, se estão em [appNotes]); saem da trilha (`PerformanceTrack.without`).
   final Set<String> silentNotes;
 
-  /// A volta na hora (LP24): o compasso que acaba com erro volta ao começo dele,
+  /// A volta na hora (LP24): no instante do erro, a música volta ao começo do compasso,
   /// sem contagem, até sair certo (`PracticeCubit.rewindOnError`). Só a
   /// rodada por item da leitura pela música (`musicRound`) a liga.
   final bool rewindOnError;
