@@ -33,6 +33,7 @@ class PianoKeyboardPainter extends CustomPainter {
     this.markedColor = const Color(0xFF2F5BD3),
     this.names = false,
     this.naming = NoteNaming.latin,
+    this.labels = const {},
   });
 
   final Set<int> held;
@@ -61,6 +62,10 @@ class PianoKeyboardPainter extends CustomPainter {
   /// Grafia dos nomes (Dó–Ré–Mi ou C–D–E).
   final NoteNaming naming;
 
+  /// Textos curtos escritos nas teclas (a contagem da trilha "Montar
+  /// acordes"), brancas ou pretas; a tecla com texto não leva o nome.
+  final Map<int, String> labels;
+
   /// Classes de altura (`nota % 12`) das teclas pretas: C#, D#, F#, G#, A#.
   static const Set<int> _blackPitchClasses = {1, 3, 6, 8, 10};
 
@@ -88,6 +93,37 @@ class PianoKeyboardPainter extends CustomPainter {
     _paintWhites(canvas, size, layout);
     _paintBlacks(canvas, size, layout);
     if (names) _paintNames(canvas, size, layout);
+    if (labels.isNotEmpty) _paintLabels(canvas, size, layout);
+  }
+
+  /// Os textos de [labels], no pé de cada tecla.
+  void _paintLabels(Canvas canvas, Size size, _KeyLayout layout) {
+    for (final entry in labels.entries) {
+      final n = entry.key;
+      if (n < layout.lo || n > layout.hi) continue;
+      final black = _isBlack(n);
+      final index = layout.whiteIndexOf[black ? n - 1 : n];
+      if (index == null) continue;
+      final center = (index + (black ? 1 : 0.5)) * layout.whiteWidth;
+      final bottom = black ? size.height * 0.62 : size.height;
+      // A tecla numerada está marcada ou apertada.
+      final fill = held.contains(n) ? heldColor : markedColor;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: entry.value,
+          style: TextStyle(
+            color: _onMark(fill),
+            fontSize: (layout.whiteWidth * 0.4).clamp(8.0, 16.0),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(
+        canvas,
+        Offset(center - painter.width / 2, bottom - painter.height - 4),
+      );
+    }
   }
 
   /// As teclas brancas: cor de apertada, de errada, de marcada ou branca.
@@ -150,7 +186,7 @@ class PianoKeyboardPainter extends CustomPainter {
   /// O nome (na nota da sua escrita) das teclas brancas marcadas, embaixo.
   void _paintNames(Canvas canvas, Size size, _KeyLayout layout) {
     for (final n in layout.whites) {
-      if (!marked.contains(n)) continue;
+      if (!marked.contains(n) || labels.containsKey(n)) continue;
       final label = noteLabel(pitchFromMidi(n), naming);
       final span = TextSpan(
         text: label,
@@ -195,5 +231,6 @@ class PianoKeyboardPainter extends CustomPainter {
       oldDelegate.marked != marked ||
       oldDelegate.markedColor != markedColor ||
       oldDelegate.names != names ||
-      oldDelegate.naming != naming;
+      oldDelegate.naming != naming ||
+      oldDelegate.labels != labels;
 }
