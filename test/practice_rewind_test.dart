@@ -45,6 +45,7 @@ class _Rig {
     this.onMissReplay,
     this.repeatWithoutWait = false,
     this.repeatSpanOf,
+    this.repeatSpanOnWait = false,
   }) {
     final doc = _loadDoc();
     final plain = PerformanceTrack.fromDocument(doc);
@@ -100,6 +101,7 @@ class _Rig {
       repeatSpeeds: repeatSpeeds,
       repeatWithoutWait: repeatWithoutWait,
       repeatSpanOf: repeatSpanOf,
+      repeatSpanOnWait: repeatSpanOnWait,
       repeatNoticeDuration: noticeDuration,
       onMissReplay: onMissReplay,
     );
@@ -129,6 +131,7 @@ class _Rig {
   final Future<void> Function(RepeatMiss miss)? onMissReplay;
   final bool repeatWithoutWait;
   final ({int first, int last})? Function(int measure)? repeatSpanOf;
+  final bool repeatSpanOnWait;
   final FakeSoundEngine engine = FakeSoundEngine();
   final FakeMidiInput midi = FakeMidiInput();
   late final PerformanceTrack track;
@@ -1228,6 +1231,34 @@ void main() {
       rig.runCountIn();
       expect(rig.status!.rung.speed, 0.5);
       expect(rig.practice.rewinds, {3: 2});
+    });
+
+    test('com repeatSpanOnWait, o degrau só notas também volta ao começo do '
+        'trecho e só acaba depois do último compasso dele', () async {
+      rig = _Rig(
+        mode: PracticeMode.realtime,
+        firstMeasure: 1,
+        endMeasure: 4,
+        repeatSpeeds: const [0.5],
+        repeatSpanOf: trecho23,
+        repeatSpanOnWait: true,
+      );
+      final start2 = rig.timeline.measures[2].startMs.toDouble();
+      final end3 = rig.timeline.measures[3].endMs.toDouble() + 400;
+      rig.practice.start();
+      await rig.playTimed(1);
+      await rig.playTimed(2);
+      await rig.playTimed(3, miss: 0);
+      rig.advanceTo(end3);
+      expect(rig.rewound, [(2, start2)]);
+      expect(rig.status!.rung.isWait, isTrue);
+      await rig.settle();
+      await rig.playWaitMeasure();
+      expect(rig.status!.rung.isWait, isTrue, reason: 'falta o compasso 3');
+      expect(rig.status!.notice, isNot(RepeatNotice.passed));
+      await rig.playWaitMeasure();
+      expect(rig.status!.notice, RepeatNotice.passed);
+      expect(rig.rewound, [(2, start2), (2, start2)]);
     });
 
     test(

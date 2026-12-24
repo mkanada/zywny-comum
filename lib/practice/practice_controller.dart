@@ -180,6 +180,7 @@ class PracticeCubit extends Cubit<PracticeState> {
     this.repeatSpeeds = const [],
     this.repeatWithoutWait = false,
     this.repeatSpanOf,
+    this.repeatSpanOnWait = false,
     this.repeatNoticeDuration = kRepeatNoticeDuration,
     this.onMissReplay,
     this.restColors = const {},
@@ -465,6 +466,11 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// `null` (ou sem o parâmetro) é o próprio compasso, como antes. Só vale com
   /// [rewindOnError].
   final ({int first, int last})? Function(int measure)? repeatSpanOf;
+
+  /// Se o trecho de [repeatSpanOf] vale também no degrau "só notas" (o Hanon que
+  /// volta mais de um compasso, issue 51 do aprendizado). `false` (o Eco): o
+  /// "só notas" segue só o compasso que errou.
+  final bool repeatSpanOnWait;
 
   /// Quanto tempo o aviso ("Errou" ou "Acertou") fica antes de o compasso repetir.
   final Duration repeatNoticeDuration;
@@ -1091,7 +1097,10 @@ class PracticeCubit extends Cubit<PracticeState> {
   void _judgeWait() {
     final measure = _pendingMeasure;
     if (measure == null || !_rewindBook.hasError(measure)) return;
-    if (_ladder != null && measure != _repeatMeasure) return;
+    if (_ladder != null) {
+      final span = _rungSpan();
+      if (measure < span.first || measure > span.last) return;
+    }
     _abandonStep(measure);
     if (_ladder == null) {
       _startRepeat(measure);
@@ -1161,10 +1170,11 @@ class PracticeCubit extends Cubit<PracticeState> {
   }
 
   /// O trecho que o degrau atual repete. No degrau "só notas" é o compasso que
-  /// errou (a volta a um trecho não vale para ele, EC02); nos de andamento, o
-  /// trecho de [_repeatFirst] a [_repeatLast]. Com a escada no ar.
+  /// errou (a volta a um trecho não vale para ele, EC02), a não ser com
+  /// [repeatSpanOnWait]; nos de andamento, o trecho de [_repeatFirst] a
+  /// [_repeatLast]. Com a escada no ar.
   ({int first, int last}) _rungSpan() {
-    if (_ladder!.current.isWait) {
+    if (_ladder!.current.isWait && !repeatSpanOnWait) {
       return (first: _repeatMeasure, last: _repeatMeasure);
     }
     return (first: _repeatFirst, last: _repeatLast);
@@ -1177,14 +1187,18 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// A escada de repetição, no modo espera: o compasso que repete acabou (o
   /// passo pendente já é de outro compasso). `true` se a escada segurou a
   /// música; `false` se o compasso seguiu (sem erro, ou a escada acabou).
-  bool _measureEnded(int measure) {
+  bool _measureEnded(int measure, int? next) {
     if (_ladder == null) {
       // Fora da escada, o primeiro erro do compasso que acaba a abre.
       if (!rewindOnError || !_rewindBook.hasError(measure)) return false;
       _startRepeat(measure);
       return true;
     }
-    if (measure != _repeatMeasure) return false;
+    // O degrau acaba quando o pendente passa do fim do trecho que ele repete.
+    final span = _rungSpan();
+    if (measure < span.first || (next != null && next <= span.last)) {
+      return false;
+    }
     return _decideRung();
   }
 
@@ -1387,13 +1401,13 @@ class PracticeCubit extends Cubit<PracticeState> {
     // (pausa, nota ligada), o primeiro passo pendente já é de outro compasso e
     // o degrau acaba na hora (`_onRangeStep`). Com `null`, a escada nunca
     // decidia esse degrau e ficava pendurada (a música seguia sem voltar).
-    _pendingMeasure = rung.isWait ? measure : null;
+    _pendingMeasure = rung.isWait ? span.first : null;
     if (rung.isWait) {
       final wait = _waitSession();
       // Um degrau de espera fica com o freio (a música para no passo pendente);
       // o portão do tempo real não vale aqui.
       scheduler.setGate(null);
-      _tally?.rewindTo(measure);
+      _tally?.rewindTo(span.first);
       _wait = wait;
       // Pinta o passo do degrau do zero (a esperada em azul).
       _paintedStep = null;
@@ -2206,7 +2220,7 @@ class PracticeCubit extends Cubit<PracticeState> {
     final measure = step == null ? null : _measureAt(step.onMs);
     final was = _pendingMeasure;
     _pendingMeasure = measure;
-    if (was != null && was != measure && _measureEnded(was)) return;
+    if (was != null && was != measure && _measureEnded(was, measure)) return;
     if (ended) {
       _finishRange();
       return;
