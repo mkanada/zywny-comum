@@ -688,9 +688,9 @@ bool _figuresFit(
   Fields f,
   FileIssues issues,
 ) {
-  final length = measureEighths(time);
+  final length = measureUnits(time);
   for (final figure in figures) {
-    if (figure.eighths > length) {
+    if (figure.units > length) {
       issues.error(
         f.lineOf('figures'),
         'a figura `${figure.wire}` não cabe em um compasso $time.',
@@ -706,6 +706,16 @@ bool _figuresFit(
           : 'estas `figures` não preenchem um compasso $time sem sobra '
                 '(colcheias saem em pares) e com ao menos uma nota: junte '
                 'uma figura que complete o compasso.',
+    );
+    return false;
+  }
+  // Nos compassos de sempre, uma figura sem lugar já se aceitava (e nunca saía).
+  for (final figure in unusableFigures(figures, time)) {
+    if (!figure.isSubdivision && kTimeSignatures.contains(time)) continue;
+    issues.error(
+      f.lineOf('figures'),
+      'a figura `${figure.wire}` não tem lugar em um compasso $time com estas '
+      '`figures`: o sorteio nunca a usaria.',
     );
     return false;
   }
@@ -750,6 +760,7 @@ ExerciseSpec? _buildExercise(
     ExerciseType.targetNotes => _targetNotes(f, head, issues),
     ExerciseType.followForm => _followForm(f, head, issues),
     ExerciseType.theoryQuiz => _theoryQuiz(f, head, issues),
+    ExerciseType.quiz => _quiz(f, head, issues),
   };
 }
 
@@ -846,6 +857,27 @@ ExerciseSpec? _countBeatsSpec(Fields f, _Head head, FileIssues issues) {
   );
 }
 
+/// `ornaments` e `trill-start` (EX23): o modo `hold` mede a duração escrita da
+/// nota, que o enfeite reparte.
+bool _ornamentRules(Fields f, PlayMode mode, FileIssues issues) {
+  if (f.has('trill-start') && !f.has('ornaments')) {
+    issues.error(
+      f.lineOf('trill-start'),
+      '`trill-start` só vale com `ornaments`.',
+    );
+    return false;
+  }
+  if (f.has('ornaments') && mode == PlayMode.hold) {
+    issues.error(
+      f.lineOf('ornaments'),
+      '`ornaments` não vale com `mode: hold`: o enfeite reparte a nota que o '
+      'aluno teria de segurar.',
+    );
+    return false;
+  }
+  return true;
+}
+
 ExerciseSpec? _playScoreSpec(Fields f, _Head head, FileIssues issues) {
   final id = head.id;
   final title = head.title;
@@ -864,6 +896,14 @@ ExerciseSpec? _playScoreSpec(Fields f, _Head head, FileIssues issues) {
       f.lineOf('curtain'),
       '`curtain: true` só vale com `mode: realtime` (no modo espera a '
       'partitura não anda sozinha).',
+    );
+    return null;
+  }
+  if (!_ornamentRules(f, mode, issues)) return null;
+  if (f.has('sustain') && mode != PlayMode.wait) {
+    issues.error(
+      f.lineOf('sustain'),
+      '`sustain` só vale no modo espera (`mode: wait`).',
     );
     return null;
   }
@@ -892,6 +932,11 @@ ExerciseSpec? _playScoreSpec(Fields f, _Head head, FileIssues issues) {
             if (id.isNotEmpty) id,
         ],
     ],
+    ornaments: _enumOf(OrnamentChoice.values, f.get<String>('ornaments')),
+    trillStart:
+        _enumOf(TrillStart.values, f.get<String>('trill-start')) ??
+        TrillStart.upper,
+    sustain: _enumOf(SustainSpan.values, f.get<String>('sustain')),
   );
 }
 
@@ -3346,7 +3391,11 @@ EchoSpec? _echo(Fields f, _Head head, FileIssues issues) {
   if (src == null) return null;
   final chart = _echoChartOf(f, issues, chordTones: src.chordTones);
   final backing = _echoBacking(f, issues);
-  final ok = src.ok && chart.ok && !(f.has('backing') && backing == null);
+  final figures =
+      f.get<List<Object>>('figures')?.cast<Figure>() ?? [Figure.quarter];
+  final figuresOk = _echoFigures(f, figures, issues);
+  final ok =
+      src.ok && chart.ok && figuresOk && !(f.has('backing') && backing == null);
   final range = src.range;
   if (!ok || range == null) return null;
   return EchoSpec(
@@ -3357,7 +3406,7 @@ EchoSpec? _echo(Fields f, _Head head, FileIssues issues) {
     source: src.source,
     range: range,
     notes: f.get<int>('notes') ?? 4,
-    figures: f.get<List<Object>>('figures')?.cast<Figure>() ?? [Figure.quarter],
+    figures: figures,
     measures: f.get<int>('measures') ?? 1,
     leaps: f.get<int>('leaps') ?? 3,
     start: _choice(f, 'start', EchoStart.values, EchoStart.tonic),
@@ -3380,6 +3429,17 @@ EchoSpec? _echo(Fields f, _Head head, FileIssues issues) {
     progressionBars: chart.progressionBars,
     chartKey: chart.chartKey,
   );
+}
+
+/// O `echo` não sorteia a semicolcheia nem a tercina.
+bool _echoFigures(Fields f, List<Figure> figures, FileIssues issues) {
+  final wrong = figures.where((x) => x.isSubdivision).firstOrNull;
+  if (wrong == null) return true;
+  issues.error(
+    f.lineOf('figures'),
+    'a figura `${wrong.wire}` só vale no `rhythm` e no `count-beats`.',
+  );
+  return false;
 }
 
 /// O `source:` do `echo`: a fonte (escala, acordes ou frases), a faixa e o que
@@ -3685,3 +3745,166 @@ bool _answersNote(TheoryTopic topic) => switch (topic) {
 /// Os tópicos que pedem uma qualidade de acorde (`qualities:`).
 bool _chordTopics(TheoryTopic topic) =>
     topic == TheoryTopic.chordTones || topic == TheoryTopic.chordFromStaff;
+
+/// `quiz` (EX23): as perguntas do autor. Os erros de combinação saem aqui: a
+/// pergunta sem resposta ou com duas, a sem alternativas erradas de onde tirar, e
+/// o `count` maior que a lista.
+QuizSpec? _quiz(Fields f, _Head head, FileIssues issues) {
+  final items = f.get<List<Object>>('questions')!.cast<Fields>();
+  final questions = <QuizQuestion>[];
+  for (final item in items) {
+    final question = _quizQuestion(item, issues);
+    if (question != null) questions.add(question);
+  }
+  if (questions.length < items.length) return null;
+  if (!_quizHasWrong(questions, issues)) return null;
+  final count = f.get<int>('count') ?? questions.length;
+  if (count > questions.length) {
+    issues.error(
+      f.lineOf('count'),
+      '`count: $count` passa das ${questions.length} perguntas da lista: a '
+      'rodada não repete pergunta.',
+    );
+    return null;
+  }
+  return QuizSpec(
+    id: head.id,
+    title: head.title,
+    pass: _pass(head.pass),
+    line: head.line,
+    questions: questions,
+    count: count,
+    choices: f.get<int>('choices') ?? 4,
+  );
+}
+
+const _quizAnswers = ['answer', 'order', 'key'];
+
+/// As chaves que só valem com `answer`.
+const _quizChoiceOnly = ['wrong', 'group'];
+
+QuizQuestion? _quizQuestion(Fields f, FileIssues issues) {
+  final given = _quizAnswers.where(f.has).toList();
+  if (given.length != 1) {
+    issues.error(
+      f.blockLine,
+      given.isEmpty
+          ? 'a pergunta precisa de uma resposta: `answer`, `order` ou `key`.'
+          : 'use só uma resposta por pergunta: '
+                '${given.map((k) => '`$k`').join(' ou ')}.',
+    );
+    return null;
+  }
+  if (f.has('abc') && f.has('file')) {
+    issues.error(f.lineOf('file'), 'use só um: `abc` ou `file`.');
+    return null;
+  }
+  if (!f.has('answer')) {
+    for (final key in _quizChoiceOnly.where(f.has)) {
+      issues.error(f.lineOf(key), '`$key` só vale com `answer`.');
+      return null;
+    }
+  }
+  return switch (given.single) {
+    'answer' => _quizChoice(f, issues),
+    'order' => _quizOrder(f, issues),
+    _ => _quizKey(f, issues),
+  };
+}
+
+ScoreSource? _quizScore(Fields f) =>
+    switch ((f.get<String>('abc'), f.get<String>('file'))) {
+      (final abc?, _) => AbcSource(abc),
+      (_, final file?) => FileSource(file),
+      _ => null,
+    };
+
+QuizChoice? _quizChoice(Fields f, FileIssues issues) {
+  final ask = f.get<String>('ask');
+  if (ask == null) {
+    issues.error(f.blockLine, 'a pergunta com `answer` precisa de `ask`.');
+    return null;
+  }
+  final answer = f.get<String>('answer')!;
+  final wrong =
+      f.get<List<Object>>('wrong')?.cast<String>() ?? const <String>[];
+  if (wrong.contains(answer) || wrong.toSet().length != wrong.length) {
+    issues.error(
+      f.lineOf('wrong'),
+      wrong.contains(answer)
+          ? '`wrong` traz a resposta certa (`$answer`).'
+          : '`wrong` repete uma alternativa.',
+    );
+    return null;
+  }
+  return QuizChoice(
+    line: f.blockLine,
+    ask: ask,
+    answer: answer,
+    wrong: wrong,
+    group: f.get<String>('group'),
+    why: f.get<String>('why'),
+    image: f.get<String>('image'),
+    score: _quizScore(f),
+  );
+}
+
+QuizOrder? _quizOrder(Fields f, FileIssues issues) {
+  final order = f.get<List<Object>>('order')!.cast<String>();
+  if (order.toSet().length != order.length) {
+    issues.error(f.lineOf('order'), '`order` repete um item.');
+    return null;
+  }
+  if (order.length > 8) {
+    issues.error(f.lineOf('order'), '`order` aceita até 8 itens.');
+    return null;
+  }
+  return QuizOrder(
+    line: f.blockLine,
+    order: order,
+    ask: f.get<String>('ask'),
+    why: f.get<String>('why'),
+    image: f.get<String>('image'),
+    score: _quizScore(f),
+  );
+}
+
+QuizKey? _quizKey(Fields f, FileIssues issues) {
+  final score = _quizScore(f);
+  if (score == null || f.has('image')) {
+    issues.error(
+      f.has('image') ? f.lineOf('image') : f.blockLine,
+      'a pergunta com `key` mostra uma partitura: use `abc` ou `file`, sem '
+      '`image`.',
+    );
+    return null;
+  }
+  return QuizKey(
+    line: f.blockLine,
+    key: f.get<String>('key')!,
+    score: score,
+    ask: f.get<String>('ask'),
+    why: f.get<String>('why'),
+  );
+}
+
+/// Toda pergunta de alternativas tem ao menos uma errada: a do autor, ou a
+/// resposta de outra pergunta (do mesmo grupo).
+bool _quizHasWrong(List<QuizQuestion> questions, FileIssues issues) {
+  var ok = true;
+  final choices = questions.whereType<QuizChoice>();
+  for (final q in choices) {
+    if (q.wrong.isNotEmpty) continue;
+    if (choices.any((o) => o.group == q.group && o.answer != q.answer)) {
+      continue;
+    }
+    issues.error(
+      q.line,
+      'a pergunta não tem alternativa errada: escreva `wrong`, ou outra '
+      'pergunta${q.group == null ? '' : ' com `group: ${q.group}`'} de resposta '
+      'diferente.',
+    );
+    ok = false;
+  }
+  return ok;
+}

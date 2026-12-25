@@ -446,3 +446,107 @@ class TheoryQuizSpec extends ExerciseSpec {
   /// As qualidades dos tópicos de acorde (`M`, `m`, `7`…); o padrão é `[M, m]`.
   final List<String> qualities;
 }
+
+/// Uma pergunta do `quiz` (EX23), escrita pelo autor: o enunciado, a figura dela
+/// e a resposta, que é uma alternativa ([QuizChoice]), uma ordem ([QuizOrder]) ou
+/// o tom da partitura ([QuizKey]).
+@immutable
+sealed class QuizQuestion {
+  const QuizQuestion({
+    required this.line,
+    this.ask,
+    this.why,
+    this.image,
+    this.score,
+  });
+
+  final int line;
+
+  /// `ask:`, em markdown; `null` usa o enunciado de fábrica da forma.
+  final String? ask;
+
+  /// `why:`, o que aparece depois de um erro.
+  final String? why;
+
+  /// `image:`, o caminho na pasta do curso.
+  final String? image;
+
+  /// `abc:` ou `file:`, a partitura da pergunta.
+  final ScoreSource? score;
+}
+
+/// Uma alternativa certa entre várias.
+class QuizChoice extends QuizQuestion {
+  const QuizChoice({
+    required super.line,
+    required String super.ask,
+    required this.answer,
+    this.wrong = const [],
+    this.group,
+    super.why,
+    super.image,
+    super.score,
+  });
+
+  final String answer;
+
+  /// `wrong:`, as erradas do autor. Vazio: saem das respostas das outras
+  /// perguntas (as do mesmo [group], se há).
+  final List<String> wrong;
+
+  /// `group:`, o assunto da pergunta: as erradas saem só dele.
+  final String? group;
+}
+
+/// Pôr em ordem: os itens de [order], na ordem certa.
+class QuizOrder extends QuizQuestion {
+  const QuizOrder({
+    required super.line,
+    required this.order,
+    super.ask,
+    super.why,
+    super.image,
+    super.score,
+  });
+
+  final List<String> order;
+}
+
+/// Achar o tom da partitura: [key] no formato (`G`, `Em`). As erradas são os tons
+/// que se confundem com ele.
+class QuizKey extends QuizQuestion {
+  const QuizKey({
+    required super.line,
+    required this.key,
+    required ScoreSource super.score,
+    super.ask,
+    super.why,
+  });
+
+  final String key;
+}
+
+/// `quiz` (EX23): um questionário do autor. Cada rodada sorteia [count] perguntas,
+/// sem repetir, e a ordem dos botões.
+class QuizSpec extends ExerciseSpec {
+  const QuizSpec({
+    required super.id,
+    required super.title,
+    required super.pass,
+    required super.line,
+    required this.questions,
+    required this.count,
+    required this.choices,
+  });
+
+  @override
+  ExerciseType get type => ExerciseType.quiz;
+
+  final List<QuizQuestion> questions;
+
+  /// Quantas perguntas por rodada (até [questions]).
+  final int count;
+
+  /// Quantos botões uma pergunta de alternativas mostra, no máximo.
+  final int choices;
+}

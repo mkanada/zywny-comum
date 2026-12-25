@@ -21,6 +21,13 @@ abstract interface class WireEnum {
 enum Clef implements WireEnum {
   treble,
   bass,
+
+  /// As claves de dó (EX23): na 4ª linha, na 3ª e na 1ª.
+  tenor,
+  alto,
+  soprano,
+
+  /// As duas pautas do piano.
   grand;
 
   @override
@@ -209,26 +216,33 @@ class TempoLadder {
   final int back;
 }
 
-/// Figuras de ritmo. [eighths] é a duração em colcheias; pausas têm a mesma
-/// duração da figura de mesmo nome.
+/// Figuras de ritmo. [units] é a duração em 1/12 de semínima (a mesma unidade
+/// dos moldes do ritmo, `kRhythmUnitsPerQuarter`): cabe a semicolcheia (3) e a
+/// colcheia de tercina (4). As pausas têm a duração da figura de mesmo nome.
 enum Figure implements WireEnum {
-  whole('whole', 8),
-  half('half', 4),
-  quarter('quarter', 2),
-  eighth('eighth', 1),
-  dottedHalf('dotted-half', 6),
-  dottedQuarter('dotted-quarter', 3),
-  wholeRest('whole-rest', 8, rest: true),
-  halfRest('half-rest', 4, rest: true),
-  quarterRest('quarter-rest', 2, rest: true),
-  eighthRest('eighth-rest', 1, rest: true);
+  whole('whole', 48),
+  half('half', 24),
+  quarter('quarter', 12),
+  eighth('eighth', 6),
+  dottedHalf('dotted-half', 36),
+  dottedQuarter('dotted-quarter', 18),
+  sixteenth('sixteenth', 3),
+  tripletEighth('triplet-eighth', 4),
+  wholeRest('whole-rest', 48, rest: true),
+  halfRest('half-rest', 24, rest: true),
+  quarterRest('quarter-rest', 12, rest: true),
+  eighthRest('eighth-rest', 6, rest: true);
 
-  const Figure(this.wire, this.eighths, {this.rest = false});
+  const Figure(this.wire, this.units, {this.rest = false});
 
   @override
   final String wire;
-  final int eighths;
+  final int units;
   final bool rest;
+
+  /// A semicolcheia e a tercina: só o `rhythm` e o `count-beats` as sorteiam, em
+  /// grupos que preenchem o tempo.
+  bool get isSubdivision => this == sixteenth || this == tripletEighth;
 }
 
 /// `play-chord`: a inversão pedida. `any` não confere; `random` sorteia uma
@@ -342,7 +356,8 @@ enum ExerciseType implements WireEnum {
   playLeadSheet('play-lead-sheet'),
   targetNotes('target-notes'),
   followForm('follow-form'),
-  theoryQuiz('theory-quiz');
+  theoryQuiz('theory-quiz'),
+  quiz('quiz');
 
   const ExerciseType(this.wire);
 

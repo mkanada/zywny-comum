@@ -91,6 +91,9 @@ enum ValueType {
   /// pattern}`.
   enterSpec,
 
+  /// `questions:` do `quiz` (EX23): uma lista de mapas ([kQuizQuestionKeys]).
+  quizQuestions,
+
   /// `tempo-ladder:` do `pass` (EX22): o mapa `{from, to, step, back}`.
   tempoLadder,
 }
@@ -147,12 +150,38 @@ const kKeyNames = [
 
 const kTimeSignatures = ['4/4', '3/4', '2/4', '6/8', 'C'];
 
-/// Duração de um compasso, em colcheias.
-int measureEighths(String time) => switch (time) {
-  '3/4' || '6/8' => 6,
-  '2/4' => 4,
-  _ => 8,
-};
+/// Os compassos do `rhythm` sorteado, do `count-beats` e da marca `zywny-score`:
+/// os de [kTimeSignatures] e mais o alla breve (`C|` é o 2/2 com o sinal), os
+/// ternários e os compostos.
+const kRhythmTimeSignatures = [
+  ...kTimeSignatures,
+  '2/2', '3/2', 'C|', '3/8', '9/8', '12/8', '6/4', //
+];
+
+/// Os números da fórmula [time]: quantas unidades e qual (`C` é 4/4, `C|` é
+/// 2/2).
+({int beats, int beatType}) timeParts(String time) {
+  if (time == 'C') return (beats: 4, beatType: 4);
+  if (time == 'C|') return (beats: 2, beatType: 2);
+  final parts = time.split('/');
+  return (beats: int.parse(parts[0]), beatType: int.parse(parts[1]));
+}
+
+/// Duração de um compasso, em 1/12 de semínima (ver [Figure.units]).
+int measureUnits(String time) {
+  final parts = timeParts(time);
+  return parts.beats * 48 ~/ parts.beatType;
+}
+
+/// Quanto dura o **tempo** que o `bpm` conta, em 1/12 de semínima: a unidade da
+/// fórmula (a mínima em 2/2 e 3/2, a colcheia em 3/8), e nos compostos (6/8, 9/8,
+/// 12/8, 6/4) três dela.
+int tempoBeatUnits(String time) {
+  final parts = timeParts(time);
+  final unit = 48 ~/ parts.beatType;
+  final compound = parts.beats > 3 && parts.beats % 3 == 0;
+  return compound ? unit * 3 : unit;
+}
 
 const kImageExtensions = ['.png', '.jpg', '.webp'];
 const kAudioExtensions = ['.ogg', '.mp3'];
@@ -166,17 +195,22 @@ const kPlayScoreExtensions = [...kScoreExtensions, '.mxl', '.mei'];
 KeyDef _clef() =>
     KeyDef(ValueType.option, values: _wires(Clef.values), fallback: 'treble');
 
-/// `grand` não existe na marca `zywny-score`: o ABC não desenha duas pautas e
-/// com `file:` a pauta vem do `.musicxml`.
+/// Na marca `zywny-score` não existem `grand` (o ABC não desenha duas pautas, e com
+/// `file:` a pauta vem do `.musicxml`) nem `soprano` (o leitor de ABC do Verovio
+/// não a conhece).
 const _scoreClef = KeyDef(
   ValueType.option,
-  values: ['treble', 'bass'],
+  values: ['treble', 'bass', 'tenor', 'alto'],
   fallback: 'treble',
 );
 
 const _caption = KeyDef(ValueType.text);
 const _key = KeyDef(ValueType.keyName);
 const _time = KeyDef(ValueType.timeSignature);
+const _figureTime = KeyDef(
+  ValueType.timeSignature,
+  values: kRhythmTimeSignatures,
+);
 const _abc = KeyDef(ValueType.abc);
 
 /// Chaves do front matter de `course.md`.
@@ -208,7 +242,7 @@ final kContentMarkKeys = <String, Map<String, KeyDef>>{
     'file': const KeyDef(ValueType.path, extensions: kScoreExtensions),
     'clef': _scoreClef,
     'key': _key,
-    'time': _time,
+    'time': _figureTime,
     'highlight': const KeyDef(ValueType.noteList),
     'caption': _caption,
   },
@@ -251,6 +285,21 @@ const kExerciseMark = 'exercise';
 final kMarkNames = [...kContentMarkKeys.keys, kExerciseMark];
 
 /// Chaves do mapa `random:` de `notes`.
+/// Chaves de uma pergunta do `quiz` (EX23). A resposta é uma só: `answer`,
+/// `order` ou `key`.
+const kQuizQuestionKeys = <String, KeyDef>{
+  'ask': KeyDef(ValueType.text),
+  'answer': KeyDef(ValueType.scalarText),
+  'wrong': KeyDef(ValueType.stringList, minItems: 1),
+  'group': KeyDef(ValueType.scalarText),
+  'order': KeyDef(ValueType.stringList, minItems: 3),
+  'key': _key,
+  'why': KeyDef(ValueType.text),
+  'image': KeyDef(ValueType.path, extensions: kImageExtensions),
+  'abc': _abc,
+  'file': KeyDef(ValueType.path, extensions: kScoreExtensions),
+};
+
 const kRandomNotesKeys = <String, KeyDef>{
   'random': KeyDef(ValueType.text, required: true),
   'count': KeyDef(ValueType.integer, min: 1, max: 60, fallback: '12'),
@@ -558,6 +607,7 @@ final kPassKeys = <String, PassKey>{
     ExerciseType.listenGroove,
     ExerciseType.listenProgression,
     ExerciseType.theoryQuiz,
+    ExerciseType.quiz,
   }, note: 'só vale nos exercícios de pergunta'),
   // Medidores (EX08, meters.dart): medem a execução que o teclado mandou.
   // Dinâmica, equilíbrio e acentos leem só a força da tecla, e valem no modo
@@ -668,7 +718,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     ),
   },
   ExerciseType.rhythm: {
-    'time': _time,
+    'time': _figureTime,
     'figures': const KeyDef(ValueType.figureList, minItems: 1),
     'measures': const KeyDef(ValueType.integer, min: 1, max: 8, fallback: '4'),
     'abc': _abc,
@@ -684,7 +734,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'split': const KeyDef(ValueType.note, fallback: 'C4'),
   },
   ExerciseType.countBeats: {
-    'time': _time,
+    'time': _figureTime,
     'figures': const KeyDef(ValueType.figureList, required: true, minItems: 1),
     'count': const KeyDef(ValueType.integer, min: 1, max: 40, fallback: '8'),
   },
@@ -720,6 +770,18 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     // `student` pede `file` (os ids vêm do arquivo).
     'transpose': const KeyDef(ValueType.integer, min: -12, max: 12),
     'student': const KeyDef(ValueType.stringList, minItems: 1),
+    // EX23: o trinado, o mordente e o grupeto da partitura.
+    'ornaments': KeyDef(
+      ValueType.option,
+      values: _wires(OrnamentChoice.values),
+    ),
+    'trill-start': KeyDef(
+      ValueType.option,
+      values: _wires(TrillStart.values),
+      fallback: 'upper',
+    ),
+    // EX23: as notas do arpejo que seguem presas.
+    'sustain': KeyDef(ValueType.option, values: _wires(SustainSpan.values)),
   },
   ExerciseType.choice: {
     'question': const KeyDef(ValueType.text, required: true),
@@ -1088,6 +1150,16 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     ),
     // Texto, como em `listen-chord`: o `7` sem aspas é número, e vale como 7.
     'qualities': const KeyDef(ValueType.stringList, fallback: '[M, m]'),
+  },
+  // EX23: o questionário do autor. Cada pergunta é um mapa ([kQuizQuestionKeys]).
+  ExerciseType.quiz: {
+    'questions': const KeyDef(
+      ValueType.quizQuestions,
+      required: true,
+      minItems: 1,
+    ),
+    'count': const KeyDef(ValueType.integer, min: 1, max: 40),
+    'choices': const KeyDef(ValueType.integer, min: 2, max: 6, fallback: '4'),
   },
   ExerciseType.followForm: {
     'mode': KeyDef(

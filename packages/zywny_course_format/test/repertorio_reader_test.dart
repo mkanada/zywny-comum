@@ -49,6 +49,7 @@ $extra
 ''';
 
 void main() {
+  _parteEnfeites();
   _parte8();
 }
 
@@ -276,5 +277,54 @@ void _parte8() {
   group('practice: cumulative e curtain', () {
     _parte6();
     _parte7();
+  });
+}
+
+void _parteEnfeites() {
+  test(
+    'ornaments e trill-start (EX23): ausentes, free, played e main',
+    () async {
+      PlayScoreSpec only(CourseReadResult result) =>
+          result.course!.lessons.single.exercises.single as PlayScoreSpec;
+      final plain = only(await _read(_playScore('')));
+      expect(plain.ornaments, isNull);
+      expect(plain.trillStart, TrillStart.upper);
+
+      final free = await _read(_playScore('ornaments: free'));
+      expect(_messages(free), isEmpty);
+      expect(only(free).ornaments, OrnamentChoice.free);
+      expect(only(free).trillStart, TrillStart.upper);
+
+      final played = await _read(
+        _playScore('ornaments: played\ntrill-start: main'),
+      );
+      expect(_messages(played), isEmpty);
+      expect(only(played).ornaments, OrnamentChoice.played);
+      expect(only(played).trillStart, TrillStart.main);
+    },
+  );
+  test('sustain (EX23): beat e measure, só no modo espera', () async {
+    for (final span in SustainSpan.values) {
+      final result = await _read(
+        _playScore('sustain: ${span.wire}', mode: 'wait'),
+      );
+      expect(_messages(result), isEmpty);
+      final spec = result.course!.lessons.single.exercises.single;
+      expect((spec as PlayScoreSpec).sustain, span);
+    }
+    final hold = await _read(_playScore('sustain: beat', mode: 'hold'));
+    expect(_messages(hold).join('\n'), contains('só vale no modo espera'));
+  });
+  test('trill-start sozinho e ornaments com hold são erros', () async {
+    final alone = await _read(_playScore('trill-start: main'));
+    expect(
+      _messages(alone).join('\n'),
+      contains('`trill-start` só vale com `ornaments`'),
+    );
+    final hold = await _read(_playScore('ornaments: free', mode: 'hold'));
+    expect(
+      _messages(hold).join('\n'),
+      contains('`ornaments` não vale com `mode: hold`'),
+    );
   });
 }

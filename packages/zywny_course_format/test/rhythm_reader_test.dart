@@ -51,7 +51,87 @@ RhythmSpec _spec(CourseReadResult result) =>
     result.course!.lessons.single.exercises.single as RhythmSpec;
 
 void main() {
+  _compassosEFiguras();
   _parte17();
+}
+
+/// Um `rhythm` sorteado em [time] com as [figures].
+String _sorteado(String time, String figures, {String type = 'rhythm'}) =>
+    '''
+```zywny-exercise
+id: r
+type: $type
+title: R
+time: "$time"
+figures: [$figures]
+```
+''';
+
+/// EX23: os compassos além dos cinco de sempre, a semicolcheia e a tercina.
+void _compassosEFiguras() {
+  for (final (time, figures) in [
+    ('2/2', 'half, quarter, eighth'),
+    ('C|', 'whole, half'),
+    ('3/2', 'half, dotted-half, quarter'),
+    ('3/8', 'quarter, eighth, sixteenth'),
+    ('9/8', 'dotted-quarter, quarter, eighth, eighth-rest'),
+    ('12/8', 'dotted-half, dotted-quarter, eighth'),
+    ('6/4', 'dotted-half, half, quarter'),
+    ('4/4', 'quarter, triplet-eighth, sixteenth'),
+  ]) {
+    test('o sorteio em $time com $figures', () async {
+      for (final type in ['rhythm', 'count-beats']) {
+        final result = await _read(_sorteado(time, figures, type: type));
+        expect(_messages(result), isEmpty, reason: type);
+      }
+    });
+  }
+
+  for (final (time, figures, message) in [
+    ('5/4', 'quarter', '`time` aceita 4/4, 3/4, 2/4, 6/8, C, 2/2'),
+    ('3/8', 'eighth, half', '`half` não cabe em um compasso 3/8'),
+    ('9/8', 'eighth, half', '`half` não tem lugar em um compasso 9/8'),
+    ('6/8', 'eighth, triplet-eighth', '`triplet-eighth` não tem lugar'),
+    ('3/8', 'quarter', 'não preenchem um compasso 3/8'),
+  ]) {
+    test('$time com $figures é erro', () async {
+      final result = await _read(_sorteado(time, figures));
+      expect(_messages(result), contains(message));
+    });
+  }
+
+  test('os compassos novos não valem no molde nem na grade', () async {
+    final molde = await _read('''
+```zywny-exercise
+id: r
+type: rhythm
+title: R
+time: 3/8
+right: "X X X"
+```
+''');
+    expect(_messages(molde), contains('não é do ritmo (use 4/4'));
+    final grade = await _read('''
+```zywny-chart
+time: 3/8
+chart: "| C | G |"
+```
+''');
+    expect(_messages(grade), contains('`time` aceita 4/4, 3/4, 2/4, 6/8, C ('));
+  });
+
+  test('o `echo` não aceita a tercina nem a semicolcheia', () async {
+    final result = await _read('''
+```zywny-exercise
+id: e
+type: echo
+title: E
+source: {scale: major, key: C, range: C4-C5}
+figures: [quarter, sixteenth]
+```
+''');
+    expect(_messages(result), contains('só vale no `rhythm`'));
+  });
 }
 
 void _parte1() {

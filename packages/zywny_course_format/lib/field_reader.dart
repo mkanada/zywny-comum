@@ -271,6 +271,7 @@ class FieldReader {
     ValueType.echoSource: _readEchoSource,
     ValueType.melodySpec: _readMelodySpec,
     ValueType.enterSpec: _readEnterSpec,
+    ValueType.quizQuestions: _readQuizQuestions,
     ValueType.tempoLadder: _readTempoLadder,
     ValueType.passMap: _readPassMap,
   };
@@ -384,10 +385,11 @@ class FieldReader {
 
   Object? _readTimeSignature(_ValueRead v) {
     final value = v.value;
-    if (value is String && kTimeSignatures.contains(value)) return value;
+    final accepted = v.def.values.isEmpty ? kTimeSignatures : v.def.values;
+    if (value is String && accepted.contains(value)) return value;
     return _bad(
       v,
-      '`${v.key}` aceita ${kTimeSignatures.join(', ')}'
+      '`${v.key}` aceita ${accepted.join(', ')}'
       '${value != null ? ' (recebi `$value`)' : ''}.',
     );
   }
@@ -566,6 +568,24 @@ class FieldReader {
       '`{section: B, pattern: block}`.',
     );
   }
+
+  // EX23: a lista de perguntas do `quiz`, cada uma um mapa.
+  Object? _readQuizQuestions(_ValueRead v) => _list(v, (item, line) {
+    if (item is YamlMap) {
+      return _readSub(
+        _ValueRead(v.key, v.def, item, v.fields),
+        item,
+        kQuizQuestionKeys,
+        'na pergunta',
+      );
+    }
+    issues.error(
+      line,
+      'cada item de `${v.key}` precisa ser um mapa, como '
+      '`{ask: O que quer dizer Largo?, answer: Muito lento}`.',
+    );
+    return null;
+  });
 
   Object? _readTempoLadder(_ValueRead v) {
     // EX22: o mapa `{from, to, step, back}`, com as quatro chaves.

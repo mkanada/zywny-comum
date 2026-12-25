@@ -69,6 +69,7 @@ class VsbManifestFiles {
   final String? alternates;
   final String? midi;
   final String? pitchpos;
+  final String? music;
 
   const VsbManifestFiles({
     required this.scene,
@@ -78,6 +79,7 @@ class VsbManifestFiles {
     this.alternates,
     this.midi,
     this.pitchpos,
+    this.music,
   });
 }
 
@@ -286,6 +288,54 @@ class VsbPitchPos {
   const VsbPitchPos(this.events);
 }
 
+/// Um trinado, mordente ou grupeto escrito (`music.json`, `ornaments`, §2.9).
+class ScoreOrnament {
+  const ScoreOrnament({
+    required this.kind,
+    required this.startId,
+    this.upper,
+    this.delayed = false,
+    this.accidUpper,
+    this.accidLower,
+  });
+
+  /// `trill`, `mordent` ou `turn`.
+  final String kind;
+
+  /// O id da nota (ou do acorde) que leva o sinal.
+  final String startId;
+
+  /// O lado do mordente e do grupeto: `true` para cima (o mordente que vai à
+  /// nota de cima, o grupeto que começa nela), `false` para baixo. `null` quando
+  /// a partitura não diz (o trinado nunca diz).
+  final bool? upper;
+
+  /// O grupeto que se toca depois da nota, e não no lugar dela.
+  final bool delayed;
+
+  /// A alteração escrita no sinal para a nota de cima e a de baixo.
+  final int? accidUpper;
+  final int? accidLower;
+}
+
+/// O que o app usa do `music.json` (§2.9): os enfeites, as apojaturas e o acorde
+/// de cada nota.
+class VsbMusic {
+  const VsbMusic({
+    this.ornaments = const [],
+    this.graceNotes = const {},
+    this.chordOf = const {},
+  });
+
+  final List<ScoreOrnament> ornaments;
+
+  /// Os ids das apojaturas, longas e breves.
+  final Set<String> graceNotes;
+
+  /// O id do acorde de cada nota que está num.
+  final Map<String, String> chordOf;
+}
+
 /// Geometria de uma pauta (nó `staff`, §5.1) para a nota fantasma.
 class StaffGeometry {
   /// y da linha de cima.
@@ -419,6 +469,12 @@ class VsbDocument {
   late final List<AlternateSequence> alternates = _alternatesLoader();
   final List<AlternateSequence> Function() _alternatesLoader;
 
+  /// Os enfeites e as apojaturas de `music.json` (§2.9); vazio num pacote sem
+  /// o arquivo. Parse preguiçoso, como [alternates]: só a rodada que cobra ou
+  /// aceita o enfeite o lê.
+  late final VsbMusic music = _musicLoader();
+  final VsbMusic Function() _musicLoader;
+
   VsbDocument({
     required this.manifest,
     required this.glyphs,
@@ -429,11 +485,13 @@ class VsbDocument {
     this.pitchPos,
     List<AlternateSequence>? alternates,
     List<AlternateSequence> Function()? alternatesLoader,
+    VsbMusic Function()? musicLoader,
   }) : assert(
          alternates == null || alternatesLoader == null,
          'passe alternates ou alternatesLoader, não os dois',
        ),
-       _alternatesLoader = alternatesLoader ?? (() => alternates ?? const []);
+       _alternatesLoader = alternatesLoader ?? (() => alternates ?? const []),
+       _musicLoader = musicLoader ?? (() => const VsbMusic());
 
   /// Cache de contornos de glifo (R03a): uma instância por documento,
   /// compartilhada por todas as páginas e painters.

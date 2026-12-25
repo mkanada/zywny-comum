@@ -5,6 +5,7 @@
 // docs/plano/T01-casador-de-notas.md.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -74,6 +75,7 @@ class PracticeStep {
     this.holdEndMs,
     this.holdParkMs,
     this.chord,
+    this.dropped = const [],
   });
 
   final int index;
@@ -99,6 +101,10 @@ class PracticeStep {
   /// música parada ali até o tique perdia 0 a 30 ms a cada nota (a deriva se
   /// somava, ~13 ms por nota). `null` junto com o [holdEndMs].
   final double? holdParkMs;
+
+  /// As notas de passos anteriores que tinham de seguir presas e foram soltas
+  /// ([WaitModeSession.sustainGroupOf], EX23): o passo só fecha com elas de volta.
+  final List<SoundEvent> dropped;
 }
 
 /// Soltura cedo no modo "notas com duração": o aluno soltou uma nota certa do
@@ -167,6 +173,7 @@ class WaitModeSession extends Cubit<PracticeStep?> {
     List<PracticeStep> steps, {
     this._chordWindowMs = kWaitChordWindowMs,
     this.holdFraction,
+    this.sustainGroupOf,
   }) : _steps = steps,
        super(null) {
     _startStep(0);
@@ -195,6 +202,7 @@ class WaitModeSession extends Cubit<PracticeStep?> {
     required Set<int> staves,
     double chordWindowMs = kWaitChordWindowMs,
     double? holdFraction,
+    int Function(double onMs)? sustainGroupOf,
     List<ChordDemand> chords = const [],
   }) {
     final byOnMs = <double, List<SoundEvent>>{};
@@ -223,6 +231,7 @@ class WaitModeSession extends Cubit<PracticeStep?> {
       steps,
       chordWindowMs: chordWindowMs,
       holdFraction: holdFraction,
+      sustainGroupOf: sustainGroupOf,
     );
   }
 
@@ -268,6 +277,36 @@ class WaitModeSession extends Cubit<PracticeStep?> {
   /// [kHoldFraction]), o passo só fecha quando o relógio passa do fim da
   /// cápsula, com as notas ainda presas (ver [tick]).
   final double? holdFraction;
+
+  /// EX23, segurar as notas de um arpejo: o grupo (o tempo, o compasso) do passo
+  /// que começa num instante. Dentro de um grupo, cada nota tocada segue presa até
+  /// o grupo acabar, ou até a mesma tecla voltar. Soltar cedo não é erro: a nota
+  /// volta a faltar ([PracticeStep.dropped]). `null`: nada precisa seguir preso.
+  final int Function(double onMs)? sustainGroupOf;
+
+  /// O primeiro passo desta passagem: depois de uma volta ([resetTo]) no meio do
+  /// grupo, as notas de antes dela não se cobram.
+  int _from = 0;
+
+  /// As notas que têm de seguir presas no passo atual, pela tecla.
+  Map<int, SoundEvent> _sustained = const {};
+
+  Map<int, SoundEvent> _sustainedAt(int index) {
+    final groupOf = sustainGroupOf;
+    if (groupOf == null) return const {};
+    final group = groupOf(_steps[index].onMs);
+    final notes = <int, SoundEvent>{};
+    for (var i = index - 1; i >= _from; i--) {
+      if (groupOf(_steps[i].onMs) != group) break;
+      for (final note in _steps[i].notes) {
+        notes.putIfAbsent(note.pitch, () => note);
+      }
+    }
+    for (final note in _steps[index].notes) {
+      notes.remove(note.pitch);
+    }
+    return notes;
+  }
 
   int _index = 0;
   final Set<int> _held = {};
@@ -373,6 +412,11 @@ class WaitModeSession extends Cubit<PracticeStep?> {
         if (step.chord != null) _completeOrPublish();
         return;
       }
+      // A nota que devia seguir presa voltou (EX23).
+      if (_sustained.containsKey(pitch)) {
+        _completeOrPublish();
+        return;
+      }
       // Tecla do acorde da cifra (AC05): conta para ele, e não é erro.
       if (step.chord?.allows(pitch) ?? false) {
         _chordHeld[pitch] = atMs;
@@ -403,10 +447,11 @@ class WaitModeSession extends Cubit<PracticeStep?> {
   }
 
   /// O passo pode fechar: as notas da melodia estão todas tocadas, nenhuma
-  /// tecla errada está segura, e o acorde da cifra (se há) cumpre o que a camada
-  /// pede.
+  /// tecla errada está segura, as que têm de seguir presas estão, e o acorde da
+  /// cifra (se há) cumpre o que a camada pede.
   bool _stepReady() {
     if (_remaining.isNotEmpty || _wrongHeld.isNotEmpty) return false;
+    if (!_held.containsAll(_sustained.keys)) return false;
     final step = _steps[_index];
     final chord = step.chord;
     return chord == null || chord.satisfied(_chordKeysOf(step));
@@ -528,6 +573,10 @@ class WaitModeSession extends Cubit<PracticeStep?> {
       return;
     }
     final step = _steps[_index];
+    if (_sustained.containsKey(pitch)) {
+      _publish(step);
+      return;
+    }
     if (!_remaining.contains(pitch) &&
         step.notes.any((e) => e.pitch == pitch)) {
       // Soltar uma nota certa com a cápsula armada é soltura cedo: a nota volta
@@ -566,12 +615,14 @@ class WaitModeSession extends Cubit<PracticeStep?> {
     );
     // A posição voltou: o relógio que vale é o do próximo tique.
     _lastTickMs = double.negativeInfinity;
-    _startStep(index == -1 ? _steps.length : index);
+    _from = index == -1 ? _steps.length : index;
+    _startStep(_from);
   }
 
   void _startStep(int index) {
     _index = index;
     _holdEndMs = null;
+    _sustained = done ? const {} : _sustainedAt(index);
     if (done) {
       _remaining = {};
       _blocked = {};
@@ -624,6 +675,10 @@ class WaitModeSession extends Cubit<PracticeStep?> {
         holdEndMs: holdEnd,
         holdParkMs: holdEnd == null ? null : _noteEndOf(_index),
         chord: step.chord,
+        dropped: [
+          for (final note in _sustained.values)
+            if (!_held.contains(note.pitch)) note,
+        ],
       ),
     );
   }
@@ -897,6 +952,13 @@ class RealtimeSession {
     return delta < 0 ? -delta <= w.early : delta <= w.late;
   }
 
+  /// O desvio (tocada − esperada) da tecla em [ms] para [e]: zero dentro da
+  /// folga de antes do ataque ([SoundEvent.leewayMs]).
+  double _deltaOf(SoundEvent e, double ms) {
+    final delta = ms - e.onMs;
+    return delta < 0 ? min(0, delta + e.leewayMs) : delta;
+  }
+
   /// O fim da janela de [e], em ms musicais.
   double _windowEnd(SoundEvent e) =>
       _inner[e]?.endMs ?? e.onMs + (_windowOf[e]?.late ?? _maxMs);
@@ -1102,7 +1164,7 @@ class RealtimeSession {
 
     for (final e in _pending) {
       if (e.pitch != pitch) continue;
-      final delta = musicalMs - e.onMs;
+      final delta = _deltaOf(e, musicalMs);
       final inner = _inner[e];
       if (inner != null) {
         // A nota de dentro de um grupo: a janela é a do grupo todo, e vale a

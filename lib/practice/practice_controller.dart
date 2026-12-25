@@ -185,6 +185,7 @@ class PracticeCubit extends Cubit<PracticeState> {
     this.onMissReplay,
     this.restColors = const {},
     this.holdNotes = false,
+    this.sustainGroupOf,
     this.chordDemands = const [],
   }) : _midiInput = midiInput, // ignore: prefer_initializing_formals
        _track = track,
@@ -250,6 +251,7 @@ class PracticeCubit extends Cubit<PracticeState> {
         sessionTrack,
         staves: hand.studentStaves,
         holdFraction: holdNotes ? kHoldFraction : null,
+        sustainGroupOf: sustainGroupOf,
         chords: _sessionChords,
       );
       _wait = wait;
@@ -308,6 +310,10 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// enquanto o aluno segura, e a soltura cedo volta ao começo da nota, sem
   /// erro. Desligada, o modo espera é o de sempre.
   final bool holdNotes;
+
+  /// EX23: no modo espera, as notas do mesmo grupo (o tempo, o compasso) seguem
+  /// presas até ele acabar. Ver [WaitModeSession.sustainGroupOf].
+  final int Function(double onMs)? sustainGroupOf;
 
   /// As exigências de acorde da rodada (AC05, tocar pela cifra): um passo a
   /// mais no modo espera, e uma janela por ataque no tempo real (AC05b), em cada
@@ -2283,6 +2289,7 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// quando o passo muda e acende/apaga as certas conforme `remaining`.
   void _paintStep() {
     final step = _waitLook ? _wait?.state : null;
+    _paintDropped(step);
     if (step?.index != _paintedStep) {
       // Passo novo: o que estava aceso do anterior sem ele fechar (loop,
       // salto) apaga; o que fechou já passou para [_litDone].
@@ -2310,6 +2317,32 @@ class PracticeCubit extends Cubit<PracticeState> {
         _releaseIds(lit, Duration.zero);
         _litStep.remove(pitch);
       }
+    }
+  }
+
+  /// As notas que deviam seguir presas e foram soltas (EX23), por tecla: na cor de
+  /// "esperada" até a tecla voltar.
+  final Map<int, List<String>> _dropped = {};
+
+  void _paintDropped(PracticeStep? step) {
+    final now = {
+      for (final e in step?.dropped ?? const <SoundEvent>[]) e.pitch: e,
+    };
+    for (final pitch
+        in _dropped.keys.where((p) => !now.containsKey(p)).toList()) {
+      final ids = _dropped.remove(pitch)!;
+      _restoreColors(ids);
+      if (step?.index != _paintedStep) continue;
+      // A tecla voltou no mesmo passo: acesa até soltar, como antes.
+      controller.highlightAll(ids, color: correctColor, hold: _kForever);
+      _litDone[pitch] = ids;
+    }
+    for (final MapEntry(key: pitch, value: note) in now.entries) {
+      if (_dropped.containsKey(pitch)) continue;
+      final ids = _dropped[pitch] = _chainOf(note.id).toList();
+      // Volta a "esperada" na hora, como a nota solta do próprio passo.
+      _releaseIds(_litDone.remove(pitch) ?? const [], Duration.zero);
+      controller.setColors({for (final id in ids) id: pendingColor});
     }
   }
 
@@ -2347,8 +2380,13 @@ class PracticeCubit extends Cubit<PracticeState> {
   final Map<String, Color> restColors;
 
   void _clearExpected() {
+    _restoreColors(_expectedIds);
+    _expectedIds = const [];
+  }
+
+  void _restoreColors(List<String> ids) {
     final back = <String, Color>{};
-    for (final id in _expectedIds) {
+    for (final id in ids) {
       final rest = restColors[id];
       if (rest == null) {
         controller.clearColor(id);
@@ -2357,7 +2395,6 @@ class PracticeCubit extends Cubit<PracticeState> {
       }
     }
     if (back.isNotEmpty) controller.setColors(back);
-    _expectedIds = const [];
   }
 
   /// Todas as notas do passo (não só as que faltam): a colisão da fantasma

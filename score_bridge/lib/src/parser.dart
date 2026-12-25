@@ -131,6 +131,18 @@ VsbDocument _fromZipBytes(Uint8List bytes) {
     );
   }
 
+  final musicFileName = manifest.files.music;
+  VsbMusic loadMusic() {
+    final entry = musicFileName == null
+        ? null
+        : archive.findFile(musicFileName);
+    if (entry == null) return const VsbMusic();
+    return parseMusicDocument(
+      json.decode(utf8.decode(entry.readBytes()!)),
+      path: 'music',
+    );
+  }
+
   return VsbDocument(
     manifest: manifest,
     glyphs: glyphs,
@@ -140,6 +152,7 @@ VsbDocument _fromZipBytes(Uint8List bytes) {
     midi: midi,
     pitchPos: pitchPos,
     alternatesLoader: loadAlternates,
+    musicLoader: loadMusic,
   );
 }
 
@@ -178,6 +191,7 @@ VsbDocument _fromDocumentJson(Map<String, dynamic> root) {
   // em memória aqui (era um `Map` só); o que adiamos é a montagem da árvore de
   // página (ver a mesma nota em _fromZipBytes).
   final alternatesJson = root['alternates'];
+  final musicJson = root['music'];
   List<AlternateSequence> loadAlternates() {
     if (alternatesJson == null) return const [];
     return parseAlternatesDocument(
@@ -196,6 +210,9 @@ VsbDocument _fromDocumentJson(Map<String, dynamic> root) {
     midi: midi,
     pitchPos: pitchPos,
     alternatesLoader: loadAlternates,
+    musicLoader: () => musicJson == null
+        ? const VsbMusic()
+        : parseMusicDocument(musicJson, path: 'music'),
   );
 }
 
@@ -248,6 +265,9 @@ VsbManifest parseManifestDocument(
     pitchpos: filesJson['pitchpos'] == null
         ? null
         : _asString(filesJson['pitchpos'], '$path.files.pitchpos'),
+    music: filesJson['music'] == null
+        ? null
+        : _asString(filesJson['music'], '$path.files.music'),
   );
   return VsbManifest(
     format: format,
@@ -453,6 +473,64 @@ StaffGeometry? _parseStaffGeometry(Map<String, dynamic> json, String path) {
     ledgerCueExtension: cue?[1],
     glyphScaleX: gs[0],
     glyphScaleY: gs[1],
+  );
+}
+
+// ---------------------------------------------------------------------------
+// music.json (§2.9)
+// ---------------------------------------------------------------------------
+
+/// Os enfeites e as apojaturas de `music.json`; o resto do arquivo não é lido.
+/// `form`, `delayed` e os acidentes faltam num Verovio antigo: valem como não
+/// escritos. O enfeite sem `startid` (só `tstamp`, MEI) não diz a nota e fica
+/// de fora.
+VsbMusic parseMusicDocument(dynamic json, {required String path}) {
+  final map = _asMap(json, path);
+  final ornaments = <ScoreOrnament>[];
+  for (final (i, item) in _requireList(
+    map,
+    'ornaments',
+    path,
+    fieldPath: '$path.ornaments',
+  ).indexed) {
+    final at = '$path.ornaments[$i]';
+    final ornament = _asMap(item, at);
+    if (ornament['startid'] == null) continue;
+    int? alteration(String field) =>
+        ornament[field] == null ? null : _asInt(ornament[field], '$at.$field');
+    ornaments.add(
+      ScoreOrnament(
+        kind: _asString(_requireField(ornament, 'kind', at), '$at.kind'),
+        startId: _asString(ornament['startid'], '$at.startid'),
+        upper: ornament['form'] == null ? null : ornament['form'] == 'upper',
+        delayed: ornament['delayed'] == true,
+        accidUpper: alteration('accidUpper'),
+        accidLower: alteration('accidLower'),
+      ),
+    );
+  }
+  final graceNotes = <String>{};
+  final chordOf = <String, String>{};
+  // Os eventos moram em measures → staves → layers → events.
+  void collect(Object? node) {
+    if (node is List) {
+      node.forEach(collect);
+    } else if (node is Map) {
+      final id = node['id'];
+      final chord = node['chord'];
+      if (node['grace'] is String && id is String) graceNotes.add(id);
+      if (chord is String && id is String) chordOf[id] = chord;
+      for (final field in const ['staves', 'layers', 'events']) {
+        collect(node[field]);
+      }
+    }
+  }
+
+  collect(map['measures']);
+  return VsbMusic(
+    ornaments: ornaments,
+    graceNotes: graceNotes,
+    chordOf: chordOf,
   );
 }
 

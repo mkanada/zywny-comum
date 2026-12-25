@@ -47,6 +47,42 @@ enum KeyStart implements WireEnum {
   String get wire => name;
 }
 
+/// `ornaments:` do `play-score` (EX23): o que se cobra do trinado, do mordente e
+/// do grupeto escritos na partitura.
+enum OrnamentChoice implements WireEnum {
+  /// Cobra a nota principal e aceita o enfeite e a apojatura.
+  free,
+
+  /// Cobra também as notas do enfeite, em ordem.
+  played;
+
+  @override
+  String get wire => name;
+}
+
+/// `trill-start:` (EX23): a nota em que o trinado começa: a de cima (o costume
+/// clássico) ou a escrita.
+enum TrillStart implements WireEnum {
+  upper,
+  main;
+
+  @override
+  String get wire => name;
+}
+
+/// `sustain:` do `play-score` (EX23): até onde cada nota segue presa no modo
+/// espera, como num acorde arpejado.
+enum SustainSpan implements WireEnum {
+  /// Até o fim do tempo.
+  beat,
+
+  /// Até o fim do compasso.
+  measure;
+
+  @override
+  String get wire => name;
+}
+
 class PlayScoreSpec extends ExerciseSpec {
   const PlayScoreSpec({
     required super.id,
@@ -65,6 +101,9 @@ class PlayScoreSpec extends ExerciseSpec {
     this.curtain = false,
     this.transpose = 0,
     this.student = const [],
+    this.ornaments,
+    this.trillStart = TrillStart.upper,
+    this.sustain,
   });
 
   @override
@@ -100,6 +139,16 @@ class PlayScoreSpec extends ExerciseSpec {
   /// notas em ordem; o app toca o resto e não o cobra. Vazio: o aluno toca
   /// tudo (o de sempre). Os ids são os do Verovio com `xmlIdSeed: 1`.
   final List<List<String>> student;
+
+  /// `ornaments:` (EX23), ou `null`: o enfeite não soa, e a apojatura se cobra
+  /// como as outras notas.
+  final OrnamentChoice? ornaments;
+
+  /// `trill-start:` (EX23): só vale com [ornaments].
+  final TrillStart trillStart;
+
+  /// `sustain:` (EX23), ou `null`: só em `mode: wait`.
+  final SustainSpan? sustain;
 }
 
 class ChoiceSpec extends ExerciseSpec {

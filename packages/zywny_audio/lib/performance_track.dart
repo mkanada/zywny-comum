@@ -41,6 +41,11 @@ class SoundEvent {
   /// do eco, issue 22). Sai sempre como ornamento: soa e não se cobra.
   final bool byApp;
 
+  /// Quanto antes de [onMs] a nota também está na hora (EX23): a principal do
+  /// trinado que começa na nota de cima soa um passo depois do tempo, e quem
+  /// toca só a nota escrita a toca no tempo.
+  final double leewayMs;
+
   const SoundEvent({
     required this.id,
     required this.pitch,
@@ -54,6 +59,7 @@ class SoundEvent {
     this.tied = const [],
     this.groupId,
     this.byApp = false,
+    this.leewayMs = 0,
   });
 }
 
@@ -109,6 +115,8 @@ class OrnamentPlan {
     this.tremoloHeads = false,
     this.groups = const {},
     this.app = const {},
+    this.charged = const {},
+    this.onBeat = false,
   });
 
   /// Notas que cada evento (pelo id) vira, em ornamento.
@@ -122,6 +130,15 @@ class OrnamentPlan {
 
   /// Grupos irregulares: o id do evento e o grupo dele.
   final Map<String, int> groups;
+
+  /// Quantas das primeiras notas de [expand] se cobram, por evento (EX23): o
+  /// enfeite que o aluno tem de tocar. Sem o id aqui, só a principal.
+  final Map<String, int> charged;
+
+  /// Quem não faz o enfeite nem a apojatura toca a nota no tempo, e ela vale
+  /// ([SoundEvent.leewayMs], EX23): a principal de [expand], desde o começo da
+  /// nota escrita, e a nota depois das apojaturas de [free], desde a primeira.
+  final bool onBeat;
 
   /// Eventos (pelo id) que a própria pessoa toca (o app os marca).
   final Set<String> app;
@@ -145,6 +162,7 @@ class _Change {
     this.tied,
     this.groupId,
     this.byApp,
+    this.leewayMs,
   });
 
   final int? pitch;
@@ -154,6 +172,7 @@ class _Change {
   final List<String>? tied;
   final int? groupId;
   final bool? byApp;
+  final double? leewayMs;
 }
 
 /// Estrutura Dart pura, construída uma vez por `.vsb`, que responde a tudo
@@ -286,7 +305,13 @@ class PerformanceTrack {
     for (final e in events) {
       final notes = expand[e.id];
       if (notes != null && notes.isNotEmpty && !e.ornament) {
-        _expandNotes(e, notes, emit);
+        _expandNotes(
+          e,
+          notes,
+          emit,
+          charged: plan.charged[e.id],
+          onBeat: plan.onBeat,
+        );
       } else if (free.contains(e.id)) {
         emit(_copy(e, const _Change(ornament: true)));
       } else if (tremoloHeads &&
@@ -298,6 +323,7 @@ class PerformanceTrack {
       }
     }
     _assignGroups(out, groups);
+    if (plan.onBeat) _easeAfterGraces(out, free);
     _sortByOnset(out);
     return PerformanceTrack._(
       events: out,
@@ -309,12 +335,15 @@ class PerformanceTrack {
 
   /// As notas que [e] vira (um ornamento escrito por extenso): a principal, a
   /// de altura igual à de [e] (ou a primeira), leva a ligadura; as outras, são
-  /// ornamento. Cada uma cai no trecho dela da duração de [e].
+  /// ornamento. Com [charged], as primeiras [charged] notas é que se cobram.
+  /// Cada uma cai no trecho dela da duração de [e].
   static void _expandNotes(
     SoundEvent e,
     List<OrnamentNote> notes,
-    void Function(SoundEvent) emit,
-  ) {
+    void Function(SoundEvent) emit, {
+    int? charged,
+    bool onBeat = false,
+  }) {
     final length = e.offMs - e.onMs;
     var principal = notes.indexWhere((n) => n.pitch == e.pitch);
     if (principal < 0) principal = 0;
@@ -327,12 +356,49 @@ class PerformanceTrack {
             pitch: n.pitch,
             onMs: e.onMs + n.start * length,
             offMs: e.onMs + n.end * length,
-            ornament: i != principal,
+            ornament: charged == null ? i != principal : i >= charged,
             tied: i == principal ? e.tied : const [],
+            leewayMs: onBeat && i == principal ? n.start * length : null,
           ),
         ),
       );
     }
+  }
+
+  /// A folga da nota que as apojaturas de [free] atrasam: o tempo que elas tomam
+  /// antes dela.
+  static void _easeAfterGraces(List<SoundEvent> out, Set<String> free) {
+    // Cada apojatura, com o começo da fila a que pertence.
+    final graces = <({int staff, double startMs, double endMs})>[];
+    for (final e in out.where((e) => free.contains(e.id))) {
+      final before = _graceBefore(graces, e);
+      graces.add((staff: e.staff, startMs: before ?? e.onMs, endMs: e.offMs));
+    }
+    final delayed = <String, double>{};
+    for (final e in out) {
+      if (free.contains(e.id)) continue;
+      final startMs = _graceBefore(graces, e);
+      if (startMs != null) delayed[e.id] = e.onMs - startMs;
+    }
+    for (var i = 0; i < out.length; i++) {
+      final extra = delayed[out[i].id];
+      if (extra == null || out[i].ornament) continue;
+      out[i] = _copy(out[i], _Change(leewayMs: out[i].leewayMs + extra));
+    }
+  }
+
+  /// O começo da fila de apojaturas que acaba onde [e] começa, ou `null`.
+  static double? _graceBefore(
+    List<({int staff, double startMs, double endMs})> graces,
+    SoundEvent e,
+  ) {
+    for (final g in graces.reversed) {
+      if (g.staff == e.staff &&
+          (g.endMs - e.onMs).abs() <= kRangeBoundaryToleranceMs) {
+        return g.startMs;
+      }
+    }
+    return null;
   }
 
   /// Põe o grupo de cada evento cujo id está em [groups] (grupos irregulares).
@@ -413,6 +479,7 @@ class PerformanceTrack {
         tied: change.tied ?? e.tied,
         groupId: change.groupId ?? e.groupId,
         byApp: change.byApp ?? e.byApp,
+        leewayMs: change.leewayMs ?? e.leewayMs,
       );
 
   /// Recorte para as sessões de um intervalo com saltos (J08): só eventos
