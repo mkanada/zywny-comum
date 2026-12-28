@@ -80,6 +80,8 @@ class PassCheck {
     'accents': 'acentos',
     'choruses': 'voltas',
     'source': 'notas da fonte',
+    'evenness': 'igualdade',
+    'together': 'notas juntas',
   };
 
   /// O nome do medidor [id] em português, para o resumo.
@@ -97,6 +99,8 @@ class PassCheck {
     if (pass.accents case final v?) 'accents': v.toDouble(),
     if (pass.choruses case final v?) 'choruses': v.toDouble(),
     if (pass.source case final v?) 'source': v.toDouble(),
+    if (pass.evenness case final v?) 'evenness': v.toDouble(),
+    if (pass.together case final v?) 'together': v.toDouble(),
   };
 
   /// Os ids dos medidores que o `pass` pede, na ordem da tabela (EX08).
@@ -111,14 +115,27 @@ class PassCheck {
     if (pass.legato case final v?) 'legato ≥$v%',
     if (pass.staccato case final v?) 'staccato ≥$v%',
     if (pass.dynamics) 'dinâmica ≥${kDynamicsTarget.round()}%',
-    if (pass.balance case final v?) 'equilíbrio ≥$v',
+    if (pass.balance case final v?)
+      'equilíbrio ≥$v${_voiceGoal(pass.balanceVoice)}',
     if (pass.pedal case final v?) 'pedal ≥$v%',
     if (pass.steadiness case final v?) 'regularidade ≤$v ms',
     if (pass.swing case (final from, final to)?) 'swing $from-$to%',
     if (pass.accents case final v?) 'acentos ≥$v',
     if (pass.choruses case final v?) 'voltas seguidas ≥$v',
     if (pass.source case final v?) 'notas da fonte ≥$v%',
+    if (pass.evenness case final v?) 'igualdade ≤$v',
+    if (pass.together case final v?) 'notas juntas ≤$v ms',
   ];
+
+  /// A voz do `balance-voice`, na meta ("equilíbrio ≥10, nota do meio").
+  static String _voiceGoal(String? voice) => switch (voice) {
+    'top' => ', nota de cima',
+    'middle' => ', nota do meio',
+    'bottom' => ', nota de baixo',
+    'right' => ', mão direita',
+    'left' => ', mão esquerda',
+    _ => '',
+  };
 
   /// O primeiro medidor pedido que reprovou; `null` se nenhum.
   static MeterResult? _failedMeter(RoundResult round) {
@@ -148,6 +165,8 @@ class PassCheck {
       'dynamics' ||
       'pedal' ||
       'source' => '$name: $value% de $target%',
+      // Com `balance-voice`, a frase do medidor já diz a voz.
+      'balance' when pass.balanceVoice != null => '$name: ${meter.sentence}',
       'balance' when value >= 0 =>
         '$name: a melodia está só $value mais forte (alvo $target)',
       'balance' => '$name: o acompanhamento está mais forte que a melodia',
@@ -155,6 +174,8 @@ class PassCheck {
         '$name: só $value de força a mais que o resto (alvo $target)',
       'accents' => '$name: os acentos saem mais fracos que o resto',
       'steadiness' => '$name: desvio de $value ms (alvo $target)',
+      'evenness' => '$name: a força varia $value (alvo $target)',
+      'together' => '$name: $value ms entre as notas (alvo $target)',
       'swing' =>
         '$name: $value% fora da faixa ${pass.swing!.$1}-${pass.swing!.$2}',
       'choruses' => '$name: $value seguidas sem erro (alvo $target)',

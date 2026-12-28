@@ -56,6 +56,7 @@ class _Scene {
     PracticeReport? report,
     List<int> chorusStarts = const [],
     bool roundDone = false,
+    BalanceVoice? voice,
   }) => MeterInput(
     track: PerformanceTrack.fromEvents(_written),
     staves: {1, 2},
@@ -74,6 +75,7 @@ class _Scene {
     report: report,
     chorusStarts: chorusStarts,
     roundDone: roundDone,
+    balanceVoice: voice,
   );
 }
 
@@ -82,7 +84,171 @@ List<SoundEvent> _quarters(_Scene s) => [
   for (var i = 0; i < 4; i++) s.note('n$i', 60 + i, i * 500.0, i * 500.0 + 500),
 ];
 
+/// Uma fileira de [forces] em semínimas, uma nota por ataque.
+_Scene _row(List<int> forces, {Set<int> skip = const {}}) {
+  final s = _Scene();
+  for (var i = 0; i < forces.length; i++) {
+    final n = s.note('n$i', 60 + i % 8, i * 500.0, i * 500.0 + 500);
+    if (!skip.contains(i)) s.play(n, velocity: forces[i]);
+  }
+  return s;
+}
+
+/// Dois acordes de três notas na pauta 1, cada nota com o seu atraso.
+_Scene _chords(List<double> delays) {
+  final s = _Scene();
+  for (var c = 0; c < 2; c++) {
+    for (var i = 0; i < delays.length; i++) {
+      final on = c * 1000.0;
+      final n = s.note('c$c-$i', 60 + i * 4, on, on + 1000);
+      s.play(n, on: on + delays[i], velocity: 70 + i);
+    }
+  }
+  return s;
+}
+
 void main() {
+  group('evenness', () {
+    test('a mesma força em todas dá zero', () {
+      // Uma tecla de força diferente, para o teclado não parecer mudo.
+      final s = _row(List.filled(12, 70))..capture.noteOn(30, 71, 0);
+      final r = meterEvenness(s.input(), target: 5);
+      expect(r.value, 0);
+      expect(r.passed, isTrue);
+    });
+
+    test('um dedo 15 mais fraco reprova e a frase diz o dedo', () {
+      // Dedilhado 1 2 3 4 5 repetido; o dedo 4 sai fraco.
+      final s = _row([for (var i = 0; i < 20; i++) i % 5 == 3 ? 55 : 70]);
+      final marks = ExpressionMarks(
+        fingers: {for (var i = 0; i < 20; i++) 'n$i': '${i % 5 + 1}'},
+      );
+      final r = meterEvenness(s.input(marks: marks), target: 5);
+      expect(r.passed, isFalse);
+      expect(r.sentence, contains('as do dedo 4 saem 15 mais fracas'));
+      expect(r.measures, isNotEmpty);
+    });
+
+    test('um crescendo liso passa', () {
+      final s = _row([for (var i = 0; i < 16; i++) 40 + i * 4]);
+      expect(meterEvenness(s.input(), target: 5).passed, isTrue);
+    });
+
+    test('o acento escrito não conta', () {
+      final s = _row([for (var i = 0; i < 16; i++) i % 4 == 0 ? 100 : 70]);
+      expect(meterEvenness(s.input(), target: 5).passed, isFalse);
+      final marks = ExpressionMarks(
+        accents: {for (var i = 0; i < 16; i += 4) 'n$i'},
+      );
+      expect(meterEvenness(s.input(marks: marks), target: 5).value, 0);
+    });
+
+    test('a troca de dinâmica escrita começa outro trecho', () {
+      final s = _row([for (var i = 0; i < 16; i++) i < 8 ? 50 : 90]);
+      const marks = ExpressionMarks(
+        dynamics: [
+          DynamicMark(atMs: 0, level: DynamicLevel.p),
+          DynamicMark(atMs: 4000, level: DynamicLevel.f),
+        ],
+      );
+      expect(meterEvenness(s.input(marks: marks), target: 5).value, 0);
+    });
+
+    test('menos de oito notas não se mede; teclado sem força, também não', () {
+      final few = _row([60, 90, 60, 90, 60, 90, 70]);
+      expect(meterEvenness(few.input(), target: 5).passed, isNull);
+      final flat = _row(List.filled(12, 90));
+      final r = meterEvenness(flat.input(), target: 5);
+      expect(r.passed, isNull);
+      expect(r.sentence, 'seu teclado não manda a força da tecla');
+    });
+  });
+
+  group('together', () {
+    test('o acorde tocado junto dá zero', () {
+      final r = meterTogether(_chords([0, 0, 0]).input(), target: 40);
+      expect(r.value, 0);
+      expect(r.passed, isTrue);
+    });
+
+    test('80 ms de espalhamento reprova um alvo de 40', () {
+      final r = meterTogether(_chords([0, 40, 80]).input(), target: 40);
+      expect(r.value, 80);
+      expect(r.passed, isFalse);
+      expect(r.measures, [0, 1]);
+    });
+
+    test('a metade do andamento mede os mesmos ms de relógio', () {
+      // Os atrasos são musicais: 40 ms a meio andamento são 80 de parede.
+      final r = meterTogether(_chords([0, 20, 40]).input(speed: 0.5));
+      expect(r.value, 80);
+    });
+
+    test('o acorde arpejado fica de fora', () {
+      const marks = ExpressionMarks(arpeggios: {'c0-0', 'c1-0'});
+      final r = meterTogether(
+        _chords([0, 40, 80]).input(marks: marks),
+        target: 40,
+      );
+      expect(r.value, isNaN);
+      expect(r.passed, isNull);
+    });
+
+    test('as duas mãos não se comparam entre si', () {
+      final s = _Scene();
+      final a = s.note('a', 60, 0, 500);
+      final b = s.note('b', 40, 0, 500, staff: 2);
+      s
+        ..play(a)
+        ..play(b, on: 200);
+      expect(meterTogether(s.input(), target: 40).value, isNaN);
+    });
+  });
+
+  group('balance-voice', () {
+    /// Dó-Mi-Sol na direita e um Dó na esquerda, com a força de cada um.
+    _Scene chord(List<int> forces) {
+      final s = _Scene();
+      for (var c = 0; c < 3; c++) {
+        for (final (i, pitch) in const [60, 64, 67, 36].indexed) {
+          final n = s.note(
+            '$c-$pitch',
+            pitch,
+            c * 500.0,
+            c * 500.0 + 500,
+            staff: i == 3 ? 2 : 1,
+          );
+          s.play(n, velocity: forces[i]);
+        }
+      }
+      return s;
+    }
+
+    test('cada voz mede a sua nota contra as outras', () {
+      final s = chord([60, 90, 60, 50]);
+      double of(BalanceVoice? voice) =>
+          meterBalance(s.input(voice: voice)).value;
+      // As outras são 60, 60 e 50: mediana 60.
+      // Do meio são o Dó e o Mi (75), contra o Sol e o baixo (55).
+      expect(of(BalanceVoice.middle), 20);
+      expect(of(BalanceVoice.top), 0);
+      expect(of(BalanceVoice.bottom), -10);
+      expect(of(BalanceVoice.right), 10);
+      expect(of(BalanceVoice.left), -10);
+    });
+
+    test('a frase diz a voz', () {
+      final s = chord([67, 67, 60, 60]);
+      final r = meterBalance(s.input(voice: BalanceVoice.middle), target: 10);
+      expect(r.passed, isFalse);
+      expect(r.sentence, startsWith('a nota do meio sai 7 de força acima'));
+    });
+
+    test('sem a voz, continua a melodia: a pauta de cima', () {
+      expect(meterBalance(chord([80, 80, 80, 50]).input()).value, 30);
+    });
+  });
+
   group('legato', () {
     test('ligações sem buraco nem borrão passam: 100%', () {
       final s = _Scene();
@@ -614,7 +780,7 @@ void main() {
     });
   });
 
-  test('allMeters devolve os nove, na ordem da tabela', () {
+  test('allMeters devolve todos, na ordem da tabela', () {
     final s = _Scene();
     s.play(s.note('a', 60, 0, 500));
 
@@ -630,6 +796,8 @@ void main() {
       'swing',
       'accents',
       'choruses',
+      'evenness',
+      'together',
     ]);
   });
 }

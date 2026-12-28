@@ -318,14 +318,62 @@ class ScoreOrnament {
   final int? accidLower;
 }
 
-/// O que o app usa do `music.json` (§2.9): os enfeites, as apojaturas e o acorde
-/// de cada nota.
+/// Uma dinâmica escrita (`music.json`, `dynamics`, §2.9).
+class ScoreDynamic {
+  const ScoreDynamic({required this.startId, required this.level});
+
+  /// A primeira nota a partir da marca.
+  final String startId;
+
+  /// Como escrita: `p`, `mf`, `sfz`…
+  final String level;
+}
+
+/// Um crescendo ou diminuendo (`hairpins`), da primeira à última nota.
+class ScoreHairpin {
+  const ScoreHairpin({
+    required this.startId,
+    required this.endId,
+    required this.crescendo,
+  });
+
+  final String startId;
+  final String endId;
+  final bool crescendo;
+}
+
+/// O que o app usa do `music.json` (§2.9): os enfeites, as apojaturas, o acorde
+/// de cada nota e as marcas de expressão escritas. Um Verovio antigo não manda
+/// as marcas: ficam vazias.
 class VsbMusic {
   const VsbMusic({
     this.ornaments = const [],
     this.graceNotes = const {},
     this.chordOf = const {},
+    this.dynamics = const [],
+    this.hairpins = const [],
+    this.slurs = const [],
+    this.staccato = const {},
+    this.accents = const {},
+    this.arpeggios = const {},
+    this.fingerings = const {},
   });
+
+  final List<ScoreDynamic> dynamics;
+  final List<ScoreHairpin> hairpins;
+
+  /// A primeira e a última nota de cada ligadura de expressão.
+  final List<(String, String)> slurs;
+
+  /// As notas em staccato e as acentuadas.
+  final Set<String> staccato;
+  final Set<String> accents;
+
+  /// As notas de acordes arpejados.
+  final Set<String> arpeggios;
+
+  /// O dedilhado escrito de cada nota.
+  final Map<String, String> fingerings;
 
   final List<ScoreOrnament> ornaments;
 

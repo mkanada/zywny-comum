@@ -1,4 +1,4 @@
-// EX07: os nove medidores. Cada um é uma função pura de [MeterInput] (o
+// EX07 e EX24: os medidores. Cada um é uma função pura de [MeterInput] (o
 // escrito, a gravação, o casamento e as marcas) que devolve um [MeterResult].
 // Sem dado para medir, o valor é `NaN` e o medidor não reprova. Os alvos vêm
 // do `pass` do autor (EX08); só a % da dinâmica é fixa (kDynamicsTarget). Os
@@ -35,6 +35,33 @@ const double kSameInstantMs = 1;
 /// Sem pausa entre duas notas seguidas (o fim de uma é o começo da outra).
 const double kNoRestMs = 1;
 
+/// Igualdade (EX24): quantas notas de cada lado fazem a vizinhança, o mínimo
+/// de notas comparadas e a partir de quanto se fala de um dedo.
+const int kEvennessSide = 2;
+const int kEvennessMinNotes = 8;
+const int kEvennessFingerNotes = 4;
+const double kEvennessFingerVelocity = 5;
+
+/// "Notas juntas" (EX24): o percentil do espalhamento que vira o valor.
+const double kTogetherPercentile = 0.8;
+
+/// A voz que o `balance` destaca (`balance-voice`, EX24). Sem a chave, vale a
+/// melodia de sempre: a pauta de cima ou a nota mais aguda.
+enum BalanceVoice {
+  top,
+  middle,
+  bottom,
+  right,
+  left;
+
+  static BalanceVoice? parse(String? wire) {
+    for (final voice in values) {
+      if (voice.name == wire) return voice;
+    }
+    return null;
+  }
+}
+
 /// Os dados que os medidores leem. [matches] é o que a conferência casou;
 /// [track] e [staves] dizem o escrito que o aluno toca; [capture] é a
 /// gravação inteira (para o pedal e as velocities).
@@ -55,6 +82,7 @@ class MeterInput {
     this.report,
     this.chorusStarts = const [],
     this.roundDone = false,
+    this.balanceVoice,
   }) : assert(speed > 0);
 
   final PerformanceTrack track;
@@ -92,9 +120,12 @@ class MeterInput {
 
   /// A rodada acabou: a última volta conta como completa.
   final bool roundDone;
+
+  /// A voz que o equilíbrio destaca (EX24); `null` é a melodia de sempre.
+  final BalanceVoice? balanceVoice;
 }
 
-/// Os nove medidores, na ordem da tabela do EX07. [targets] dá o alvo de cada
+/// Os medidores, na ordem da tabela do EX07 e depois os do EX24. [targets] dá o alvo de cada
 /// um pelo id, e [swing] a faixa da razão; sem alvo, o medidor mostra o número
 /// e não reprova.
 List<MeterResult> allMeters(
@@ -111,6 +142,8 @@ List<MeterResult> allMeters(
   meterSwing(input, range: swing),
   meterAccents(input, target: targets['accents']),
   meterChoruses(input, target: targets['choruses']),
+  meterEvenness(input, target: targets['evenness']),
+  meterTogether(input, target: targets['together']),
 ];
 
 /// Legato: a sobreposição `s = off(a) − on(b)` de cada par de notas seguidas
@@ -272,10 +305,10 @@ _Tally _wedgeChecks(MeterInput input) {
   return (checked: checked, right: right, measures: measures);
 }
 
-/// Equilíbrio: a velocity mediana da melodia menos a do acompanhamento, em cada
-/// ataque simultâneo. A melodia é a pauta de cima quando o acorde passa de uma
-/// pauta; dentro de uma pauta, a nota mais aguda. O valor é a mediana dessas
-/// diferenças.
+/// Equilíbrio: a velocity mediana da voz destacada menos a das outras notas,
+/// em cada ataque simultâneo. Sem [MeterInput.balanceVoice], a voz é a
+/// melodia: a pauta de cima quando o acorde passa de uma pauta; dentro de uma
+/// pauta, a nota mais aguda. O valor é a mediana dessas diferenças.
 MeterResult meterBalance(MeterInput input, {double? target}) {
   const id = 'balance';
   if (input.matches.isEmpty) return _nothing(id);
@@ -283,12 +316,12 @@ MeterResult meterBalance(MeterInput input, {double? target}) {
   final diffs = <({double diff, int measure})>[];
   for (final chord in _groupByOnset(input.matches).values) {
     if (chord.length < 2) continue;
-    final melody = _melodyOf(chord);
+    final melody = _voiceOf(chord, input.balanceVoice);
     final rest = [
       for (final m in chord)
         if (!melody.contains(m)) m,
     ];
-    if (rest.isEmpty) continue;
+    if (melody.isEmpty || rest.isEmpty) continue;
     diffs.add((
       diff: _median(_velocities(melody)) - _median(_velocities(rest)),
       measure: _measureOf(input, chord.first.written.onMs),
@@ -300,16 +333,32 @@ MeterResult meterBalance(MeterInput input, {double? target}) {
     for (final d in diffs)
       if (d.diff < (target ?? 0)) d.measure,
   });
-  final sentence = value >= 0
-      ? 'a melodia sai ${value.round()} de força acima do acompanhamento'
-      : 'o acompanhamento sai ${(-value).round()} acima da melodia';
   return _judged(
     id,
     value,
-    '$sentence${target == null ? '' : ' (alvo ${target.round()})'}'
+    '${_balanceSentence(value, input.balanceVoice)}'
+    '${target == null ? '' : ' (alvo ${target.round()})'}'
     '${_atMeasures(list)}.',
     _Goal(target: target, measures: list),
   );
+}
+
+String _balanceSentence(double value, BalanceVoice? voice) {
+  final amount = value.abs().round();
+  if (voice == null) {
+    return value >= 0
+        ? 'a melodia sai $amount de força acima do acompanhamento'
+        : 'o acompanhamento sai $amount acima da melodia';
+  }
+  final name = switch (voice) {
+    BalanceVoice.top => 'a nota de cima',
+    BalanceVoice.middle => 'a nota do meio',
+    BalanceVoice.bottom => 'a nota de baixo',
+    BalanceVoice.right => 'a mão direita',
+    BalanceVoice.left => 'a mão esquerda',
+  };
+  return '$name sai $amount de força '
+      '${value >= 0 ? 'acima' : 'abaixo'} das outras';
 }
 
 /// Pedal: em cada troca de harmonia, o pedal não pode ficar abaixado sem
@@ -500,6 +549,163 @@ MeterResult meterChoruses(MeterInput input, {double? target}) {
   );
 }
 
+/// Igualdade (EX24): cada nota solta contra a mediana das vizinhas
+/// ([kEvennessSide] de cada lado) da mesma pauta; o valor é a média
+/// quadrática desses desvios, e menor é melhor. Uma pausa ou uma dinâmica
+/// escrita diferente começa outro trecho (um crescendo passa, porque a mediana
+/// acompanha), e a nota acentuada não entra. Acordes ficam de fora.
+MeterResult meterEvenness(MeterInput input, {double? target}) {
+  const id = 'evenness';
+  if (input.matches.isEmpty) return _nothing(id);
+  if (_keyboardSilent(input)) return _silentKeyboard(id);
+  final points = [for (final run in _evenRuns(input)) ..._deviations(run)];
+  if (points.length < kEvennessMinNotes) return _nothing(id);
+  final value = math.sqrt(
+    points.fold(0.0, (sum, p) => sum + p.deviation * p.deviation) /
+        points.length,
+  );
+  final list = _sorted({
+    for (final p in points)
+      if (p.deviation.abs() > (target ?? double.infinity))
+        _measureOf(input, p.note.written.onMs),
+  });
+  return _judged(
+    id,
+    value,
+    'a força das notas varia ${value.round()}'
+    '${target == null ? '' : ' (alvo ${target.round()})'}'
+    '${_fingerPhrase(input, points)}${_atMeasures(list)}.',
+    _Goal(target: target, lowerIsBetter: true, measures: list),
+  );
+}
+
+/// Os trechos de notas soltas casadas que se comparam entre si.
+List<List<MatchedNote>> _evenRuns(MeterInput input) {
+  final byKey = _matchesByKey(input.matches);
+  final written = _writtenOf(input);
+  final marks = [...input.marks.dynamics]
+    ..sort((a, b) => a.atMs.compareTo(b.atMs));
+  DynamicLevel? levelAt(double ms) {
+    DynamicLevel? level;
+    for (final mark in marks) {
+      if (mark.atMs > ms) break;
+      level = mark.level;
+    }
+    return level;
+  }
+
+  final runs = <List<MatchedNote>>[];
+  for (final staff in {for (final e in written) e.staff}) {
+    var run = <MatchedNote>[];
+    double? end;
+    DynamicLevel? level;
+    for (final onset in _onsets(written.where((e) => e.staff == staff))) {
+      final on = onset.first.onMs;
+      final now = levelAt(on);
+      if (end != null && (on - end > kNoRestMs || now != level)) {
+        runs.add(run);
+        run = <MatchedNote>[];
+      }
+      level = now;
+      end = onset.map((e) => e.offMs).reduce(math.max);
+      if (onset.length != 1) continue;
+      final match = byKey[_keyOf(onset.single)];
+      if (match == null || input.marks.accents.contains(onset.single.id)) {
+        continue;
+      }
+      run.add(match);
+    }
+    runs.add(run);
+  }
+  return runs;
+}
+
+typedef _Deviation = ({MatchedNote note, double deviation});
+
+/// O desvio de cada nota de um trecho contra a mediana das vizinhas.
+List<_Deviation> _deviations(List<MatchedNote> run) => [
+  if (run.length > 1)
+    for (var i = 0; i < run.length; i++)
+      (
+        note: run[i],
+        deviation:
+            run[i].played.velocity -
+            _median(
+              _velocities([
+                ...run.sublist(math.max(0, i - kEvennessSide), i),
+                ...run.sublist(
+                  i + 1,
+                  math.min(run.length, i + 1 + kEvennessSide),
+                ),
+              ]),
+            ),
+      ),
+];
+
+/// O dedo escrito que mais foge dos vizinhos, se há um com notas bastantes.
+String _fingerPhrase(MeterInput input, List<_Deviation> points) {
+  final byFinger = <String, List<double>>{};
+  for (final p in points) {
+    final finger = input.marks.fingers[p.note.written.id];
+    if (finger == null) continue;
+    byFinger.putIfAbsent(finger, () => []).add(p.deviation);
+  }
+  String? worst;
+  var worstMean = 0.0;
+  for (final MapEntry(key: finger, value: list) in byFinger.entries) {
+    if (list.length < kEvennessFingerNotes) continue;
+    final mean = list.reduce((a, b) => a + b) / list.length;
+    if (mean.abs() > worstMean.abs()) {
+      worst = finger;
+      worstMean = mean;
+    }
+  }
+  if (worst == null || worstMean.abs() < kEvennessFingerVelocity) return '';
+  return '; as do dedo $worst saem ${worstMean.abs().round()} mais '
+      '${worstMean < 0 ? 'fracas' : 'fortes'}';
+}
+
+/// "Notas juntas" (EX24): em cada ataque escrito com duas ou mais notas na
+/// mesma pauta, a distância entre a primeira e a última tocada; o valor é o
+/// percentil 80 dessas distâncias, em ms de parede, e menor é melhor. O
+/// acorde arpejado e o ornamento ficam de fora, e as duas mãos não se
+/// comparam entre si.
+MeterResult meterTogether(MeterInput input, {double? target}) {
+  const id = 'together';
+  final spreads = <({double ms, int measure})>[];
+  final chords = <(double, int), List<MatchedNote>>{};
+  for (final m in input.matches) {
+    if (m.written.ornament) continue;
+    chords.putIfAbsent((m.written.onMs, m.written.staff), () => []).add(m);
+  }
+  for (final chord in chords.values) {
+    if (chord.length < 2) continue;
+    if (chord.any((m) => input.marks.arpeggios.contains(m.written.id))) {
+      continue;
+    }
+    final ons = [for (final m in chord) m.played.onMs];
+    spreads.add((
+      ms: (ons.reduce(math.max) - ons.reduce(math.min)) / input.speed,
+      measure: _measureOf(input, chord.first.written.onMs),
+    ));
+  }
+  if (spreads.isEmpty) return _nothing(id);
+  final sorted = [for (final s in spreads) s.ms]..sort();
+  final value = sorted[(sorted.length * kTogetherPercentile).ceil() - 1];
+  final list = _sorted({
+    for (final s in spreads)
+      if (s.ms > (target ?? double.infinity)) s.measure,
+  });
+  return _judged(
+    id,
+    value,
+    'as notas do acorde saem com ${value.round()} ms de diferença'
+    '${target == null ? '' : ' (alvo ${target.round()})'}'
+    '${_atMeasures(list)}.',
+    _Goal(target: target, lowerIsBetter: true, measures: list),
+  );
+}
+
 // ---- o que os medidores compartilham -------------------------------------
 
 typedef _Key = (String, int, double);
@@ -601,22 +807,33 @@ Map<double, List<MatchedNote>> _groupByOnset(List<MatchedNote> matches) {
   return byOn;
 }
 
-/// A melodia de um ataque simultâneo: a pauta de cima, se o acorde passa de
-/// uma pauta; senão, a nota mais aguda.
-List<MatchedNote> _melodyOf(List<MatchedNote> chord) {
+/// As notas da voz pedida num ataque simultâneo. Sem [voice], a melodia: a
+/// pauta de cima, se o acorde passa de uma pauta; senão, a nota mais aguda.
+/// `right` e `left` pedem as duas pautas no ataque, e `middle`, três notas.
+List<MatchedNote> _voiceOf(List<MatchedNote> chord, BalanceVoice? voice) {
   final staves = chord.map((m) => m.written.staff).toSet();
-  if (staves.length > 1) {
-    final top = staves.reduce(math.min);
-    return [
-      for (final m in chord)
-        if (m.written.staff == top) m,
-    ];
-  }
-  final high = chord.map((m) => m.written.pitch).reduce(math.max);
-  return [
+  final pitches = chord.map((m) => m.written.pitch);
+  final high = pitches.reduce(math.max);
+  final low = pitches.reduce(math.min);
+  List<MatchedNote> where(bool Function(SoundEvent e) test) => [
     for (final m in chord)
-      if (m.written.pitch == high) m,
+      if (test(m.written)) m,
   ];
+
+  return switch (voice) {
+    null when staves.length > 1 => where(
+      (e) => e.staff == staves.reduce(math.min),
+    ),
+    null || BalanceVoice.top => where((e) => e.pitch == high),
+    BalanceVoice.bottom => where((e) => e.pitch == low),
+    BalanceVoice.middle =>
+      chord.length < 3
+          ? const []
+          : where((e) => e.pitch != high && e.pitch != low),
+    BalanceVoice.right || BalanceVoice.left when staves.length < 2 => const [],
+    BalanceVoice.right => where((e) => e.staff == staves.reduce(math.min)),
+    BalanceVoice.left => where((e) => e.staff == staves.reduce(math.max)),
+  };
 }
 
 /// Os pares ligados: os das marcas, se há; senão, os seguidos da pauta (só se

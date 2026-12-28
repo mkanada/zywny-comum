@@ -567,6 +567,9 @@ class PassCriteria {
     this.choruses,
     this.source,
     this.tempoLadder,
+    this.evenness,
+    this.together,
+    this.balanceVoice,
   });
 
   /// Porcentagem mínima numa rodada.
@@ -618,6 +621,15 @@ class PassCriteria {
   /// O andamento que sobe e desce por rodada (EX22). Com ele, [speed] não vale:
   /// o andamento é o da escada.
   final TempoLadder? tempoLadder;
+
+  /// Variação máxima de força de nota a nota (EX24).
+  final int? evenness;
+
+  /// Espalhamento máximo das notas de um acorde, em ms (EX24).
+  final int? together;
+
+  /// A voz que o [balance] destaca, uma de `kBalanceVoices` (EX24).
+  final String? balanceVoice;
 }
 
 /// Quais notas um exercício usa: lista fixa ou sorteio numa faixa.

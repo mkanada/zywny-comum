@@ -700,7 +700,8 @@ class ExerciseResultPanel extends StatelessWidget {
     final target = meter.target?.round();
     if (target == null) return null;
     return switch (meter.id) {
-      'steadiness' => 'até $target ms',
+      'steadiness' || 'together' => 'até $target ms',
+      'evenness' => 'até $target',
       'legato' || 'staccato' || 'dynamics' || 'pedal' => 'mínimo $target%',
       _ => 'mínimo $target',
     };
@@ -826,7 +827,7 @@ class _MeterCard extends StatelessWidget {
     if (meter.value.isNaN) return '—';
     final value = meter.value.round();
     return switch (meter.id) {
-      'steadiness' => '$value ms',
+      'steadiness' || 'together' => '$value ms',
       'legato' || 'staccato' || 'dynamics' || 'pedal' || 'swing' => '$value%',
       _ => '$value',
     };

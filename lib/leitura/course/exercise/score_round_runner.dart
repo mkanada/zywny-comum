@@ -735,6 +735,7 @@ class ScoreRoundRunner {
           : const [],
       beatsMs: [for (final beat in metronomeBeats(timeline)) beat.ms],
       report: realtime ? practice.report : null,
+      balanceVoice: BalanceVoice.parse(pass.balanceVoice),
       // Uma volta é a passagem pela partitura do começo do exercício.
       chorusStarts: [
         for (var i = 0; i < timeline.measures.length; i++)

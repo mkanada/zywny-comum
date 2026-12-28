@@ -44,6 +44,8 @@ class ExpressionMarks {
     this.staccato = const {},
     this.accents = const {},
     this.slurs = const [],
+    this.arpeggios = const {},
+    this.fingers = const {},
   });
 
   /// Nenhuma marca: o que as partituras de autor têm até o bridge exportar.
@@ -61,4 +63,10 @@ class ExpressionMarks {
   /// Pares de ids ligados por ligadura de expressão: `(a, b)` com `b` logo
   /// depois de `a`, na mesma pauta.
   final List<(String, String)> slurs;
+
+  /// Ids das notas de acordes arpejados: não se cobram juntas.
+  final Set<String> arpeggios;
+
+  /// O dedo escrito de cada nota, pelo id.
+  final Map<String, String> fingers;
 }

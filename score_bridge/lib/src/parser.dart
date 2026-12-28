@@ -480,7 +480,8 @@ StaffGeometry? _parseStaffGeometry(Map<String, dynamic> json, String path) {
 // music.json (§2.9)
 // ---------------------------------------------------------------------------
 
-/// Os enfeites e as apojaturas de `music.json`; o resto do arquivo não é lido.
+/// Os enfeites, as apojaturas e as marcas de expressão de `music.json`; o resto
+/// do arquivo não é lido.
 /// `form`, `delayed` e os acidentes faltam num Verovio antigo: valem como não
 /// escritos. O enfeite sem `startid` (só `tstamp`, MEI) não diz a nota e fica
 /// de fora.
@@ -527,10 +528,71 @@ VsbMusic parseMusicDocument(dynamic json, {required String path}) {
   }
 
   collect(map['measures']);
+
+  // As marcas faltam num Verovio antigo: a lista ausente é vazia.
+  Iterable<(String, T)> items<T>(
+    String field,
+    T Function(dynamic item, String at) read,
+  ) sync* {
+    final raw = map[field];
+    if (raw == null) return;
+    final list = _requireList(map, field, path, fieldPath: '$path.$field');
+    for (final (i, item) in list.indexed) {
+      final at = '$path.$field[$i]';
+      yield (at, read(item, at));
+    }
+  }
+
+  String text(dynamic item, String field, String at) =>
+      _asString(_requireField(_asMap(item, at), field, at), '$at.$field');
+
+  Set<String> ids(String field) => {
+    for (final (_, id) in items(field, _asString)) id,
+  };
+
   return VsbMusic(
     ornaments: ornaments,
     graceNotes: graceNotes,
     chordOf: chordOf,
+    dynamics: [
+      for (final (_, dynamic_) in items('dynamics', (item, at) {
+        // Sem nota depois da marca não há onde ela valha.
+        if (_asMap(item, at)['startid'] == null) return null;
+        return ScoreDynamic(
+          startId: text(item, 'startid', at),
+          level: text(item, 'level', at),
+        );
+      }))
+        ?dynamic_,
+    ],
+    hairpins: [
+      for (final (_, hairpin) in items(
+        'hairpins',
+        (item, at) => ScoreHairpin(
+          startId: text(item, 'startid', at),
+          endId: text(item, 'endid', at),
+          crescendo: text(item, 'form', at) == 'cres',
+        ),
+      ))
+        hairpin,
+    ],
+    slurs: [
+      for (final (_, slur) in items(
+        'slurs',
+        (item, at) => (text(item, 'startid', at), text(item, 'endid', at)),
+      ))
+        slur,
+    ],
+    staccato: ids('staccato'),
+    accents: ids('accents'),
+    arpeggios: ids('arpeggios'),
+    fingerings: {
+      for (final (_, pair) in items(
+        'fingerings',
+        (item, at) => (text(item, 'id', at), text(item, 'text', at)),
+      ))
+        pair.$1: pair.$2,
+    },
   );
 }
 

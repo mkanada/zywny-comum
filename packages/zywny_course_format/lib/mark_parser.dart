@@ -409,6 +409,7 @@ ExerciseSpec? _parseExercise(
     realtime: _isRealtime(type, f),
     hasTempo: _hasTempo(type, f),
   ));
+  _checkBalanceVoice(type, f, issues);
   if (f.failed) return null;
   final spec = _buildExercise(type, f, mark, issues);
   return issues.errorCount > before ? null : spec;
@@ -483,6 +484,9 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   choruses: pass?.get<int>('choruses'),
   source: pass?.get<int>('source'),
   tempoLadder: _ladderOf(pass?.get<Fields>('tempo-ladder')),
+  evenness: pass?.get<int>('evenness'),
+  together: pass?.get<int>('together'),
+  balanceVoice: pass?.get<String>('balance-voice'),
 );
 
 /// O `tempo-ladder` lido (EX22). Com uma chave faltando, o erro já foi
@@ -549,6 +553,31 @@ void _checkPass(
                   '`mode: realtime`.',
       );
     }
+  }
+}
+
+/// `balance-voice` (EX24) escolhe a voz que o `balance` mede: sem ele não há o
+/// que medir, e `right`/`left` pedem as duas mãos.
+void _checkBalanceVoice(ExerciseType type, Fields f, FileIssues issues) {
+  final pass = f.get<Fields>('pass');
+  final voice = pass?.get<String>('balance-voice');
+  if (pass == null || voice == null) return;
+  final line = pass.lineOf('balance-voice');
+  if (!pass.has('balance')) {
+    issues.error(line, '`balance-voice` pede `balance` (a diferença mínima).');
+  }
+  if (voice != 'right' && voice != 'left') return;
+  final hand = f.get<String>('hand');
+  // O `play-pattern` sem `hand` é só da direita; o `play-score`, das duas.
+  final oneHand =
+      hand == 'right' ||
+      hand == 'left' ||
+      (hand == null && type == ExerciseType.playPattern);
+  if (oneHand) {
+    issues.error(
+      line,
+      '`balance-voice: $voice` compara as duas mãos: use `hand: both`.',
+    );
   }
 }
 

@@ -1173,6 +1173,59 @@ pass: {legato: 85, staccato: 80, dynamics: true, balance: 10, pedal: 70, steadin
 }
 
 void _parte30() {
+  test('pass: igualdade, notas juntas e a voz do equilíbrio (EX24)', () async {
+    final result = await _read('''
+```zywny-exercise
+id: a
+type: play-score
+title: A
+abc: "CDEF|"
+mode: realtime
+pass: {evenness: 6, together: 40, balance: 10, balance-voice: middle}
+```
+''');
+    expect(_messages(result), isEmpty);
+    final pass =
+        (result.course!.lessons.single.exercises.single as PlayScoreSpec).pass;
+    expect(pass.evenness, 6);
+    expect(pass.together, 40);
+    expect(pass.balanceVoice, 'middle');
+  });
+  test('pass: o EX24 confere o modo, a faixa e as mãos', () async {
+    final result = await _read('''
+```zywny-exercise
+id: a
+type: play-score
+title: A
+abc: "CDEF|"
+mode: wait
+pass: {evenness: 6, together: 40}
+```
+
+```zywny-exercise
+id: b
+type: play-score
+title: B
+abc: "CDEF|"
+pass: {balance-voice: top, evenness: 50}
+```
+
+```zywny-exercise
+id: c
+type: play-score
+title: C
+abc: "CDEF|"
+hand: right
+pass: {balance: 10, balance-voice: left}
+```
+''');
+    expect(_messages(result), [
+      contains('tire `together`'),
+      contains('`balance-voice` pede `balance`'),
+      contains('`evenness` precisa estar entre 1 e 40'),
+      contains('compara as duas mãos'),
+    ]);
+  });
   test('pass: sem medidores, nada é pedido', () async {
     final result = await _read('''
 ```zywny-exercise

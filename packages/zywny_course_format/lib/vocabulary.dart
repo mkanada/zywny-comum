@@ -579,6 +579,9 @@ const _tempoNote =
     'só vale com andamento (`rhythm`, `play-score` e `play-pattern` com '
     '`mode: realtime` ou `mode: hold`)';
 
+/// As vozes de `balance-voice` (EX24).
+const kBalanceVoices = ['top', 'middle', 'bottom', 'right', 'left'];
+
 final kPassKeys = <String, PassKey>{
   'accuracy': PassKey(
     const KeyDef(ValueType.integer, min: 1, max: 100, fallback: '90'),
@@ -659,6 +662,22 @@ final kPassKeys = <String, PassKey>{
     _meterTypes,
     note: _realtimeNote,
     realtimeOnly: true,
+  ),
+  // EX24: a força igual de nota a nota (vale também no modo espera), as notas
+  // do acorde juntas e a voz que o `balance` destaca (o leitor confere).
+  'evenness': PassKey(
+    const KeyDef(ValueType.integer, min: 1, max: 40),
+    _timedTypes,
+  ),
+  'together': PassKey(
+    const KeyDef(ValueType.integer, min: 10, max: 150),
+    _timedTypes,
+    note: _realtimeNote,
+    realtimeOnly: true,
+  ),
+  'balance-voice': PassKey(
+    const KeyDef(ValueType.option, values: kBalanceVoices),
+    _timedTypes,
   ),
   // EX18: a % de notas entre os alvos que saíram da fonte. Só vale com
   // `between: source` ou `free` (o leitor confere).
