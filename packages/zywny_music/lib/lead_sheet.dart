@@ -7,7 +7,7 @@
 // tela usam estes tempos como estão escritos.
 
 import 'chord.dart';
-import 'melody_xml.dart';
+import 'melody.dart';
 
 /// Um acorde da lead sheet: a cifra como o arquivo a escreveu (`label`, na
 /// grafia da EX01), a cifra lida, o compasso (base 0) em que começa, e a hora e
