@@ -153,6 +153,7 @@ class PlayLeadSheetSpec extends ExerciseSpec {
     required this.split,
     this.style,
     this.swing,
+    this.swingAuto = false,
   });
 
   @override
@@ -176,6 +177,12 @@ class PlayLeadSheetSpec extends ExerciseSpec {
   /// O swing de 50 a 75 (só no que o app toca: as cifras da esquerda); `null` é
   /// o reto (50).
   final int? swing;
+
+  /// `swing: auto`: o número segue o andamento, e [swing] é `null`.
+  final bool swingAuto;
+
+  /// O que o autor escreveu em `swing:` (ou `null`); é o que a rodada usa.
+  SwingValue? get swingValue => SwingValue.of(swing, auto: swingAuto);
 
   /// A altura que separa as mãos: abaixo é a esquerda (os acordes).
   final Pitch split;
@@ -266,6 +273,7 @@ class TargetNotesSpec extends ExerciseSpec {
     this.progression,
     this.progressionBars,
     this.swing,
+    this.swingAuto = false,
     this.keys,
     this.cycle,
     this.backing,
@@ -292,6 +300,12 @@ class TargetNotesSpec extends ExerciseSpec {
 
   /// O swing, de 50 a 75; `null` é o reto (50).
   final int? swing;
+
+  /// `swing: auto`: o número segue o andamento, e [swing] é `null`.
+  final bool swingAuto;
+
+  /// O que o autor escreveu em `swing:` (ou `null`); é o que a rodada usa.
+  SwingValue? get swingValue => SwingValue.of(swing, auto: swingAuto);
 
   final TargetNote target;
   final TargetWhen when;
@@ -417,6 +431,7 @@ class FollowFormSpec extends ExerciseSpec {
     this.progression,
     this.progressionBars,
     this.swing,
+    this.swingAuto = false,
     this.enter,
     this.pattern,
     this.keys,
@@ -447,6 +462,12 @@ class FollowFormSpec extends ExerciseSpec {
 
   /// O swing, de 50 a 75; `null` é o reto (50).
   final int? swing;
+
+  /// `swing: auto`: o número segue o andamento, e [swing] é `null`.
+  final bool swingAuto;
+
+  /// O que o autor escreveu em `swing:` (ou `null`); é o que a rodada usa.
+  SwingValue? get swingValue => SwingValue.of(swing, auto: swingAuto);
 
   /// Quantas voltas da forma (com `where`, `enter`, `break` e `trading`).
   final int choruses;

@@ -695,7 +695,11 @@ class ExerciseResultPanel extends StatelessWidget {
   /// A meta de um medidor, como o `pass` a escreveu.
   String? _meterMeta(MeterResult meter) {
     if (meter.id == 'swing') {
-      return 'faixa ${pass.swing!.$1}-${pass.swing!.$2}%';
+      return switch (meter.range ?? pass.swing) {
+        (final from, final to) => 'faixa $from-$to%',
+        // `swing: auto` sem nada para medir.
+        null => 'faixa do andamento',
+      };
     }
     final target = meter.target?.round();
     if (target == null) return null;

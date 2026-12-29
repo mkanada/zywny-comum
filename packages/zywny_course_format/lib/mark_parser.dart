@@ -479,7 +479,8 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   balance: pass?.get<int>('balance'),
   pedal: pass?.get<int>('pedal'),
   steadiness: pass?.get<int>('steadiness'),
-  swing: pass?.get<(int, int)>('swing'),
+  swing: _swingRangeOf(pass),
+  swingAuto: pass?.values['swing'] == 'auto',
   accents: pass?.get<int>('accents'),
   choruses: pass?.get<int>('choruses'),
   source: pass?.get<int>('source'),
@@ -488,6 +489,12 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   together: pass?.get<int>('together'),
   balanceVoice: pass?.get<String>('balance-voice'),
 );
+
+/// A faixa de `pass.swing`; `null` sem ela ou com `auto`.
+(int, int)? _swingRangeOf(Fields? pass) => switch (pass?.values['swing']) {
+  final (int, int) range => range,
+  _ => null,
+};
 
 /// O `tempo-ladder` lido (EX22). Com uma chave faltando, o erro já foi
 /// registrado pelo leitor, e a especificação sai de qualquer jeito (com
@@ -1667,7 +1674,8 @@ bool _chartRules(
     );
     ok = false;
   }
-  final swing = f.get<int>('swing');
+  // `auto` também pede colcheias: é swing em qualquer andamento.
+  final swing = f.values['swing'];
   if (pattern != null &&
       swing != null &&
       swing != 50 &&
@@ -1699,7 +1707,8 @@ PlayChartSpec _chartSpec(Fields f, _Head head, _ChartParts p) {
     time: p.time,
     pattern: p.pattern,
     bpm: f.get<int>('bpm') ?? 80,
-    swing: f.get<int>('swing'),
+    swing: _swingOf(f),
+    swingAuto: _swingAutoOf(f),
     choruses: f.get<int>('choruses') ?? 1,
     voicing: f.get<String>('voicing'),
     split: f.get<Pitch>('split') ?? Pitch.parse('C4'),
@@ -1768,7 +1777,8 @@ TargetNotesSpec _targetSpec(Fields f, _Head head, _TargetParts p) {
     key: p.grade.key,
     time: p.grade.time,
     bpm: f.get<int>('bpm') ?? 80,
-    swing: f.get<int>('swing'),
+    swing: _swingOf(f),
+    swingAuto: _swingAutoOf(f),
     target: _choice(f, 'target', TargetNote.values, TargetNote.three),
     when: _choice(f, 'when', TargetWhen.values, TargetWhen.change),
     between: p.between,
@@ -1807,6 +1817,14 @@ NoteRange? _registerRange(Fields f, FileIssues issues) {
   }
   return range;
 }
+
+/// O número de `swing:`; `null` sem ele ou com `auto`.
+int? _swingOf(Fields f) => switch (f.values['swing']) {
+  final int percent => percent,
+  _ => null,
+};
+
+bool _swingAutoOf(Fields f) => f.values['swing'] == 'auto';
 
 /// O `split` (a nota que divide as mãos); padrão dó4.
 Pitch _splitOf(Fields f) => f.get<Pitch>('split') ?? Pitch.parse('C4');
@@ -1926,7 +1944,8 @@ FollowFormSpec _followSpec(Fields f, _Head head, _FollowParts p) {
     key: p.chart.key,
     time: p.time,
     bpm: f.get<int>('bpm') ?? 80,
-    swing: f.get<int>('swing'),
+    swing: _swingOf(f),
+    swingAuto: _swingAutoOf(f),
     choruses: f.get<int>('choruses') ?? 2,
     split: _splitOf(f),
     questions: f.get<int>('questions') ?? 6,
@@ -3407,7 +3426,8 @@ PlayLeadSheetSpec _leadSheetSpec(Fields f, _Head head) {
     style: _enumOf(LeadStyle.values, f.get<String>('style')),
     melody: _choice(f, 'melody', LeadMelody.values, LeadMelody.check),
     bpm: f.get<int>('bpm') ?? 80,
-    swing: f.get<int>('swing'),
+    swing: _swingOf(f),
+    swingAuto: _swingAutoOf(f),
     split: _splitOf(f),
   );
 }
@@ -3440,7 +3460,8 @@ EchoSpec? _echo(Fields f, _Head head, FileIssues issues) {
     leaps: f.get<int>('leaps') ?? 3,
     start: _choice(f, 'start', EchoStart.values, EchoStart.tonic),
     bpm: f.get<int>('bpm') ?? 80,
-    swing: f.get<int>('swing') ?? 50,
+    swing: _swingOf(f) ?? 50,
+    swingAuto: _swingAutoOf(f),
     count: f.get<int>('count') ?? 8,
     octave: _choice(f, 'octave', EchoOctave.values, EchoOctave.any),
     transpose: _choice(

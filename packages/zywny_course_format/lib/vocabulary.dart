@@ -53,8 +53,12 @@ enum ValueType {
   /// `5-12` ou `5`.
   measureRange,
 
-  /// `60-70`: uma faixa crescente de inteiros, entre `min` e `max` (`swing`).
-  intRange,
+  /// `swing:` de um exercício: um inteiro entre `min` e `max`, ou `auto`.
+  swing,
+
+  /// `pass.swing:`: uma faixa crescente como `60-70`, entre `min` e `max`, ou
+  /// `auto`.
+  swingRange,
 
   /// ABC em linha (texto, em geral um bloco `|`).
   abc,
@@ -648,7 +652,7 @@ final kPassKeys = <String, PassKey>{
     realtimeOnly: true,
   ),
   'swing': PassKey(
-    const KeyDef(ValueType.intRange, min: 1, max: 100),
+    const KeyDef(ValueType.swingRange, min: 1, max: 100),
     _meterTypes,
     note: _realtimeNote,
     realtimeOnly: true,
@@ -898,7 +902,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'time': _time,
     'pattern': const KeyDef(ValueType.patternSpec, required: true),
     'bpm': const KeyDef(ValueType.integer, min: 30, max: 240, fallback: '80'),
-    'swing': const KeyDef(ValueType.integer, min: 50, max: 75),
+    'swing': const KeyDef(ValueType.swing, min: 50, max: 75),
     'choruses': const KeyDef(ValueType.integer, min: 1, max: 20, fallback: '1'),
     'keys': const KeyDef(ValueType.keyChoice, minItems: 1),
     'cycle': KeyDef(ValueType.option, values: _wires(KeyCycle.values)),
@@ -1066,7 +1070,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       fallback: 'tonic',
     ),
     'bpm': const KeyDef(ValueType.integer, min: 30, max: 240, fallback: '80'),
-    'swing': const KeyDef(ValueType.integer, min: 50, max: 75),
+    'swing': const KeyDef(ValueType.swing, min: 50, max: 75),
     'backing': const KeyDef(ValueType.backingSpec),
     'chart': const KeyDef(ValueType.chartSpec),
     'count': const KeyDef(ValueType.integer, min: 1, max: 40, fallback: '8'),
@@ -1126,7 +1130,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'key': _key,
     'time': _time,
     'bpm': const KeyDef(ValueType.integer, min: 30, max: 240, fallback: '80'),
-    'swing': const KeyDef(ValueType.integer, min: 50, max: 75),
+    'swing': const KeyDef(ValueType.swing, min: 50, max: 75),
     'keys': const KeyDef(ValueType.keyChoice, minItems: 1),
     'cycle': KeyDef(ValueType.option, values: _wires(KeyCycle.values)),
     'key-start': KeyDef(
@@ -1190,7 +1194,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'key': _key,
     'time': _time,
     'bpm': const KeyDef(ValueType.integer, min: 30, max: 240, fallback: '80'),
-    'swing': const KeyDef(ValueType.integer, min: 50, max: 75),
+    'swing': const KeyDef(ValueType.swing, min: 50, max: 75),
     'choruses': const KeyDef(ValueType.integer, min: 1, max: 20, fallback: '2'),
     'split': const KeyDef(ValueType.note, fallback: 'C4'),
     'questions': const KeyDef(
@@ -1244,7 +1248,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       fallback: 'check',
     ),
     'bpm': const KeyDef(ValueType.integer, min: 30, max: 240, fallback: '80'),
-    'swing': const KeyDef(ValueType.integer, min: 50, max: 75),
+    'swing': const KeyDef(ValueType.swing, min: 50, max: 75),
     'split': const KeyDef(ValueType.note, fallback: 'C4'),
     'keys': const KeyDef(ValueType.keyChoice, minItems: 1),
     'cycle': KeyDef(ValueType.option, values: _wires(KeyCycle.values)),

@@ -261,7 +261,8 @@ class FieldReader {
     ValueType.keyChoice: _readKeyChoice,
     ValueType.timeSignature: _readTimeSignature,
     ValueType.measureRange: _readMeasureRange,
-    ValueType.intRange: _readIntRange,
+    ValueType.swing: _readSwing,
+    ValueType.swingRange: _readSwingRange,
     ValueType.abc: _readAbc,
     ValueType.chordsSpec: _readChordsSpec,
     ValueType.optionOrList: _readOptionOrList,
@@ -411,9 +412,23 @@ class FieldReader {
     );
   }
 
-  Object? _readIntRange(_ValueRead v) {
+  /// O número do swing, ou a palavra `auto` (JZ01).
+  Object? _readSwing(_ValueRead v) {
     final value = v.value;
     final def = v.def;
+    if (value == 'auto') return value;
+    if (value is int && value >= def.min! && value <= def.max!) return value;
+    return _bad(
+      v,
+      '`${v.key}` precisa ser um número de ${def.min} a ${def.max}, ou `auto` '
+      '(o swing do andamento).',
+    );
+  }
+
+  Object? _readSwingRange(_ValueRead v) {
+    final value = v.value;
+    final def = v.def;
+    if (value == 'auto') return value;
     final match = value is String ? _intRangePattern.firstMatch(value) : null;
     if (match != null) {
       final from = int.parse(match.group(1)!);
@@ -424,7 +439,7 @@ class FieldReader {
     return _bad(
       v,
       '`${v.key}` precisa ser uma faixa crescente entre ${def.min} e '
-      '${def.max}, como `"60-70"`.',
+      '${def.max}, como `"60-70"`, ou `auto` (a faixa do andamento).',
     );
   }
 

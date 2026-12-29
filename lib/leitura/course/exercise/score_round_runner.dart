@@ -747,7 +747,8 @@ class ScoreRoundRunner {
       for (final meter in allMeters(
         input,
         targets: PassCheck.meterTargets(pass),
-        swing: pass.swing,
+        // `swing: auto` cobra a faixa do andamento em que a rodada foi tocada.
+        swing: pass.swingRangeAt(fileTempoOf(timeline) * scheduler.speed),
       ))
         if (wanted.contains(meter.id)) meter.id: meter,
     };

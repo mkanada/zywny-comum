@@ -187,6 +187,7 @@ class PlayChartSpec extends ExerciseSpec {
     this.progression,
     this.progressionBars,
     this.swing,
+    this.swingAuto = false,
     this.voicing,
     this.keys,
     this.cycle,
@@ -216,6 +217,12 @@ class PlayChartSpec extends ExerciseSpec {
 
   /// O swing, de 50 a 75; `null` é o do padrão (67 nos que nascem com swing).
   final int? swing;
+
+  /// `swing: auto`: o número segue o andamento, e [swing] é `null`.
+  final bool swingAuto;
+
+  /// O que o autor escreveu em `swing:` (ou `null`); é o que a rodada usa.
+  SwingValue? get swingValue => SwingValue.of(swing, auto: swingAuto);
 
   /// Quantas voltas da forma.
   final int choruses;

@@ -106,7 +106,7 @@ class PassCheck {
   /// Os ids dos medidores que o `pass` pede, na ordem da tabela (EX08).
   static Set<String> requestedMeters(PassCriteria pass) => {
     ...meterTargets(pass).keys,
-    if (pass.swing != null) 'swing',
+    if (pass.asksSwing) 'swing',
   };
 
   /// As metas dos medidores pedidos, uma por medidor, para a meta do exercício
@@ -120,6 +120,7 @@ class PassCheck {
     if (pass.pedal case final v?) 'pedal ≥$v%',
     if (pass.steadiness case final v?) 'regularidade ≤$v ms',
     if (pass.swing case (final from, final to)?) 'swing $from-$to%',
+    if (pass.swingAuto) 'swing pelo andamento',
     if (pass.accents case final v?) 'acentos ≥$v',
     if (pass.choruses case final v?) 'voltas seguidas ≥$v',
     if (pass.source case final v?) 'notas da fonte ≥$v%',
@@ -176,8 +177,11 @@ class PassCheck {
       'steadiness' => '$name: desvio de $value ms (alvo $target)',
       'evenness' => '$name: a força varia $value (alvo $target)',
       'together' => '$name: $value ms entre as notas (alvo $target)',
-      'swing' =>
-        '$name: $value% fora da faixa ${pass.swing!.$1}-${pass.swing!.$2}',
+      // A faixa é a do medidor: com `swing: auto`, só ele a sabe.
+      'swing' => switch (meter.range ?? pass.swing) {
+        (final from, final to) => '$name: $value% fora da faixa $from-$to',
+        null => '$name: ${meter.sentence}',
+      },
       'choruses' => '$name: $value seguidas sem erro (alvo $target)',
       _ => '$name: ${meter.sentence}',
     };

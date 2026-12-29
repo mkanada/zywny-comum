@@ -96,6 +96,7 @@ class EchoSpec extends ExerciseSpec {
     required this.start,
     required this.bpm,
     required this.swing,
+    this.swingAuto = false,
     required this.count,
     required this.octave,
     required this.transpose,
@@ -136,6 +137,12 @@ class EchoSpec extends ExerciseSpec {
 
   /// 50 é reto; 67 é a tercina.
   final int swing;
+
+  /// `swing: auto`: o número segue o andamento, e [swing] não vale.
+  final bool swingAuto;
+
+  /// O que o autor escreveu em `swing:`; é o que a rodada usa.
+  SwingValue get swingValue => SwingValue.of(swing, auto: swingAuto)!;
 
   /// A base gerada (EX12) e o estilo; `null` sem `backing:`.
   final BackingSpec? backing;

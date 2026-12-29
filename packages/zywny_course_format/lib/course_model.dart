@@ -6,6 +6,7 @@ import 'package:zywny_music/comping_patterns.dart';
 import 'package:zywny_music/note_name.dart';
 import 'package:zywny_music/rhythm_grooves.dart';
 import 'package:zywny_music/scale.dart';
+import 'package:zywny_music/swing.dart';
 
 part 'course_model_basics.dart';
 part 'course_model_score.dart';
@@ -563,6 +564,7 @@ class PassCriteria {
     this.pedal,
     this.steadiness,
     this.swing,
+    this.swingAuto = false,
     this.accents,
     this.choruses,
     this.source,
@@ -607,6 +609,15 @@ class PassCriteria {
 
   /// Faixa da razão da segunda colcheia de cada tempo, em % (`60-70`).
   final (int, int)? swing;
+
+  /// `swing: auto`: a faixa é a do andamento da rodada ([swingRangeAt]).
+  final bool swingAuto;
+
+  /// O `pass` pede o medidor de swing?
+  bool get asksSwing => swingAuto || swing != null;
+
+  /// A faixa cobrada no andamento [bpm]; `null` se o `pass` não a pede.
+  (int, int)? swingRangeAt(num bpm) => swingAuto ? swingRangeFor(bpm) : swing;
 
   /// Diferença mínima de força nos acentos.
   final int? accents;

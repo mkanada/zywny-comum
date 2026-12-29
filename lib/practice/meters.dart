@@ -471,6 +471,7 @@ MeterResult meterSwing(MeterInput input, {(int, int)? range}) {
     id: id,
     value: value,
     passed: passed,
+    range: range,
     sentence:
         'a segunda colcheia cai em ${value.round()}% do tempo '
         '(50 = reto, 67 = tercina), em ${ratios.length} '

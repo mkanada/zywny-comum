@@ -18,6 +18,7 @@ class MeterResult {
     this.passed,
     required this.sentence,
     this.measures = const [],
+    this.range,
   });
 
   final String id;
@@ -30,6 +31,10 @@ class MeterResult {
 
   /// Compassos (ocorrência, 0 em diante) com problema.
   final List<int> measures;
+
+  /// A faixa cobrada, quando a meta é uma faixa (`swing`); com `swing: auto`
+  /// ela depende do andamento da rodada.
+  final (int, int)? range;
 
   @override
   String toString() =>

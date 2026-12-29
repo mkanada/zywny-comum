@@ -134,3 +134,37 @@ class CountBeatsSpec extends ExerciseSpec {
   final List<Figure> figures;
   final int count;
 }
+
+/// `swing:` de um exercício: um número fixo (% do tempo) ou `auto`, que segue o
+/// andamento (`swingFor`, JZ01).
+@immutable
+class SwingValue {
+  const SwingValue.fixed(int this.percent);
+
+  const SwingValue.auto() : percent = null;
+
+  /// O valor lido de um arquivo: o número, `auto` ou nada.
+  static SwingValue? of(int? percent, {bool auto = false}) {
+    if (auto) return const SwingValue.auto();
+    return percent == null ? null : SwingValue.fixed(percent);
+  }
+
+  /// O número escrito; `null` com `auto`.
+  final int? percent;
+
+  bool get isAuto => percent == null;
+
+  /// O swing no andamento [bpm] (o efetivo da rodada). É o único ponto em que
+  /// `auto` vira número.
+  int at(num bpm) => percent ?? swingFor(bpm);
+
+  @override
+  bool operator ==(Object other) =>
+      other is SwingValue && other.percent == percent;
+
+  @override
+  int get hashCode => percent.hashCode;
+
+  @override
+  String toString() => percent == null ? 'auto' : '$percent';
+}
