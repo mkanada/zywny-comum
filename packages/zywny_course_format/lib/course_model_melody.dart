@@ -174,8 +174,8 @@ class PlayLeadSheetSpec extends ExerciseSpec {
   /// O andamento, em semínimas por minuto.
   final int bpm;
 
-  /// O swing de 50 a 75 (só no que o app toca: as cifras da esquerda); `null` é
-  /// o reto (50).
+  /// O swing de 50 a 75: desloca os contratempos da melodia cobrada e o que o
+  /// app espera da esquerda; o desenho fica reto. `null` é o reto (50).
   final int? swing;
 
   /// `swing: auto`: o número segue o andamento, e [swing] é `null`.
