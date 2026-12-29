@@ -631,6 +631,19 @@ void main() {
       expect(r.value, closeTo(66.7, 0.01));
     });
 
+    test('o ataque arredondado para pouco antes do tempo é do tempo dele', () {
+      final s = _Scene();
+      s.play(s.note('e1', 60, 0, 500));
+      s.play(s.note('e2', 62, 500, 999.9));
+      // O tempo 2 começa em 1000,07; a nota dele veio arredondada em 1000.
+      s.play(s.note('e3', 64, 1000, 1500));
+      s.play(s.note('e4', 65, 1500, 2000));
+
+      final r = meterSwing(s.input(beats: const [0, 1000.07, 2000.14]));
+
+      expect(r.value, closeTo(50, 0.1));
+    });
+
     test('um tempo sem duas colcheias não entra', () {
       final s = _Scene();
       s.play(s.note('a', 60, 0, 1000));

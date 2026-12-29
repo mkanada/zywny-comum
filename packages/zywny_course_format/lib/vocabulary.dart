@@ -775,6 +775,9 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       fallback: 'wait',
     ),
     'bpm': const KeyDef(ValueType.integer, min: 30, max: 240),
+    // JZ04: a melodia no tempo do swing, só com andamento (o leitor avisa no
+    // modo espera e recusa o compasso composto do ABC).
+    'swing': const KeyDef(ValueType.swing, min: 50, max: 75),
     'measures': const KeyDef(ValueType.measureRange),
     // EX05: transpor por rodada. `keys` e `cycle` não valem juntos (o leitor
     // confere); `key-start` só com um dos dois.

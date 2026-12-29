@@ -150,4 +150,58 @@ void main() {
       });
     }
   });
+
+  group('play-score (JZ04)', _playScore);
+}
+
+void _playScore() {
+  const base = '''
+id: a
+type: play-score
+title: A
+abc: "cdef gabc"
+mode: realtime
+''';
+
+  test('sem `swing` é nulo; número e `auto`', () async {
+    SwingValue? swingOf(ExerciseSpec spec) =>
+        (spec as PlayScoreSpec).swingValue;
+    expect(swingOf(await _spec(base)), isNull);
+    expect(
+      swingOf(await _spec('${base}swing: 62\n')),
+      const SwingValue.fixed(62),
+    );
+    expect(
+      swingOf(await _spec('${base}swing: auto\n')),
+      const SwingValue.auto(),
+    );
+  });
+
+  test('fora de 50-75 ou tipo errado é erro', () async {
+    for (final value in ['49', '76', 'muito', 'true']) {
+      final result = await _read('${base}swing: $value\n');
+      expect(_messages(result), contains('swing'), reason: value);
+      expect(result.issues.where((i) => i.isError), isNotEmpty);
+    }
+  });
+
+  test('no modo espera avisa que não tem efeito', () async {
+    final result = await _read(
+      '${base.replaceFirst('mode: realtime', 'mode: wait')}swing: auto\n',
+    );
+    expect(result.issues.where((i) => i.isError), isEmpty);
+    expect(_messages(result), contains('não tem efeito no modo espera'));
+  });
+
+  test('ABC em compasso composto é erro', () async {
+    for (final abc in [
+      r'X:1\nL:1/8\nM:6/8\nK:C\ncde fga',
+      r'[M:12/8]cde fga',
+    ]) {
+      final result = await _read(
+        '${base.replaceFirst('"cdef gabc"', '"$abc"')}swing: auto\n',
+      );
+      expect(_messages(result), contains('compasso composto'), reason: abc);
+    }
+  });
 }

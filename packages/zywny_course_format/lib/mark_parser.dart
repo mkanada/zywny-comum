@@ -943,6 +943,7 @@ ExerciseSpec? _playScoreSpec(Fields f, _Head head, FileIssues issues) {
     );
     return null;
   }
+  if (!_playScoreSwingRules(f, mode, source, issues)) return null;
   return PlayScoreSpec(
     id: id,
     title: title,
@@ -973,7 +974,47 @@ ExerciseSpec? _playScoreSpec(Fields f, _Head head, FileIssues issues) {
         _enumOf(TrillStart.values, f.get<String>('trill-start')) ??
         TrillStart.upper,
     sustain: _enumOf(SustainSpan.values, f.get<String>('sustain')),
+    swing: _swingOf(f),
+    swingAuto: _swingAutoOf(f),
   );
+}
+
+/// O `M:` de um ABC com a unidade de colcheia ou menor (6/8, 12/8, 3/8…), no
+/// cabeçalho ou no meio (`[M:6/8]`).
+final _abcCompoundMeter = RegExp(
+  r'(?:^\s*|\[)M:\s*\d+\s*/\s*(?:8|16|32)\b',
+  multiLine: true,
+);
+
+/// `swing` do `play-score` (JZ04): no modo espera não tem efeito (aviso), e o
+/// compasso composto se recusa. O compasso de um `file` só o Verovio sabe: quem
+/// o confere é o app, ao abrir a rodada, e o `--render`.
+bool _playScoreSwingRules(
+  Fields f,
+  PlayMode mode,
+  ScoreSource source,
+  FileIssues issues,
+) {
+  if (!f.has('swing')) return true;
+  if (mode == PlayMode.wait) {
+    issues.warning(
+      f.lineOf('swing'),
+      '`swing` não tem efeito no modo espera: use `mode: realtime`, ou tire '
+      '`swing`.',
+    );
+    return true;
+  }
+  if (f.values['swing'] != 50 &&
+      source is AbcSource &&
+      _abcCompoundMeter.hasMatch(source.abc)) {
+    issues.error(
+      f.lineOf('swing'),
+      '`swing` não vale em compasso composto (6/8, 12/8…): tire `swing`, ou '
+      'escreva a peça em 4/4.',
+    );
+    return false;
+  }
+  return true;
 }
 
 ExerciseSpec? _choiceSpec(Fields f, _Head head, FileIssues issues) {

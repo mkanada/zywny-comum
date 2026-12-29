@@ -104,6 +104,8 @@ class PlayScoreSpec extends ExerciseSpec {
     this.ornaments,
     this.trillStart = TrillStart.upper,
     this.sustain,
+    this.swing,
+    this.swingAuto = false,
   });
 
   @override
@@ -149,6 +151,16 @@ class PlayScoreSpec extends ExerciseSpec {
 
   /// `sustain:` (EX23), ou `null`: só em `mode: wait`.
   final SustainSpan? sustain;
+
+  /// `swing:` (JZ04), de 50 a 75: a colcheia do contratempo se cobra e soa no
+  /// tempo do swing, com a partitura desenhada reta. Sem efeito no modo espera.
+  final int? swing;
+
+  /// `swing: auto`: o número segue o andamento, e [swing] é `null`.
+  final bool swingAuto;
+
+  /// O que o autor escreveu em `swing:` (ou `null`); é o que a rodada usa.
+  SwingValue? get swingValue => SwingValue.of(swing, auto: swingAuto);
 }
 
 class ChoiceSpec extends ExerciseSpec {

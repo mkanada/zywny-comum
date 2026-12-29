@@ -448,9 +448,12 @@ MeterResult meterSwing(MeterInput input, {(int, int)? range}) {
   final ratios = <double>[];
   for (var k = 0; k + 1 < beats.length; k++) {
     final start = beats[k], end = beats[k + 1];
+    // Com folga: o tempo do metrônomo é fracionário e o ataque do `midi` pode
+    // vir arredondado para pouco antes dele.
     final onsets = _onsets([
       for (final e in written)
-        if (e.onMs >= start && e.onMs < end) e,
+        if (e.onMs >= start - kSameInstantMs && e.onMs < end - kSameInstantMs)
+          e,
     ]);
     if (onsets.length != 2) continue;
     final second = onsets[1].first.onMs;
