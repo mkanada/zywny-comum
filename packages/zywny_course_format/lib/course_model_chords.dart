@@ -69,6 +69,7 @@ class PlayChordSpec extends ExerciseSpec {
     required this.omit5,
     required this.prompt,
     this.voicing,
+    this.voicingDegrees,
     this.voiceOrder = true,
     this.range,
     this.voiceLeading,
@@ -84,8 +85,13 @@ class PlayChordSpec extends ExerciseSpec {
   /// Uma por acorde, em ciclo; com um item só, vale para todos.
   final List<ChordInversionChoice> inversions;
 
-  /// O nome do molde (`close`, `7-3`…); `null` não confere o molde.
+  /// O nome do molde (`close`, `7-3`…); `null` não confere o molde. Com
+  /// [voicingDegrees], são os graus escritos, para a tela ("b7 b9 3 b13").
   final String? voicing;
+
+  /// O molde escrito pelo autor em graus, de baixo para cima (`voicing:
+  /// [b7, b9, 3, b13]`); `null` com um molde de nome, ou sem molde.
+  final List<String>? voicingDegrees;
 
   /// `voice-order:` — nos moldes em que a ordem define o molde
   /// (`kOrderedShapes`), pede as notas nessa ordem, de baixo para cima.
@@ -219,6 +225,7 @@ class PlayChartSpec extends ExerciseSpec {
     this.swing,
     this.swingAuto = false,
     this.voicing,
+    this.voicingDegrees,
     this.voiceOrder = true,
     this.keys,
     this.cycle,
@@ -260,6 +267,9 @@ class PlayChartSpec extends ExerciseSpec {
 
   /// O molde do acorde (`voicing:`, como no `play-chord`), ou `null`.
   final String? voicing;
+
+  /// Os graus do molde escrito pelo autor, como no `play-chord`.
+  final List<String>? voicingDegrees;
 
   /// `voice-order:`, como no `play-chord`.
   final bool voiceOrder;

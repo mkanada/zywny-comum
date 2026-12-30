@@ -72,6 +72,10 @@ enum ValueType {
   /// Uma palavra de [KeyDef.values], ou uma lista delas (`inversion:`).
   optionOrList,
 
+  /// `voicing:`: o nome de um molde ([KeyDef.values]) ou a lista de graus, de
+  /// baixo para cima (`[b7, b9, 3, b13]`).
+  voicingSpec,
+
   /// `chart:` do `play-chart` (EX11): a grade escrita (texto) ou o mapa
   /// `{progression, key, bars}`.
   chartSpec,
@@ -367,6 +371,13 @@ const kVoicingShapes = <String, VoicingShape>{
   'two-hand-5': VoicingShape.twoHand5,
   'drop-2': VoicingShape.drop2,
   'split-ext': VoicingShape.splitExt,
+  'two-hand-a': VoicingShape.twoHandA,
+  'two-hand-b': VoicingShape.twoHandB,
+  'rootless-3': VoicingShape.rootless3,
+  'so-what-9': VoicingShape.soWhat9,
+  'sixth-dim': VoicingShape.sixthDim,
+  'sixth-dim-drop-2': VoicingShape.sixthDimDrop2,
+  'five-voice': VoicingShape.fiveVoice,
 };
 
 /// As qualidades de `chord:` do `play-pattern` (EX06): as do `play-chord` mais
@@ -876,7 +887,10 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       values: _wires(ChordInversionChoice.values),
       fallback: 'any',
     ),
-    'voicing': KeyDef(ValueType.option, values: kVoicingShapes.keys.toList()),
+    'voicing': KeyDef(
+      ValueType.voicingSpec,
+      values: kVoicingShapes.keys.toList(),
+    ),
     'voice-order': const KeyDef(ValueType.boolean, fallback: 'true'),
     'hand': KeyDef(
       ValueType.option,
@@ -916,7 +930,10 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       fallback: 'written',
     ),
     'split': const KeyDef(ValueType.note, fallback: 'C4'),
-    'voicing': KeyDef(ValueType.option, values: kVoicingShapes.keys.toList()),
+    'voicing': KeyDef(
+      ValueType.voicingSpec,
+      values: kVoicingShapes.keys.toList(),
+    ),
     'voice-order': const KeyDef(ValueType.boolean, fallback: 'true'),
     'strict': const KeyDef(ValueType.boolean, fallback: 'true'),
     'omit5': const KeyDef(ValueType.boolean, fallback: 'true'),

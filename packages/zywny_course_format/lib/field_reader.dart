@@ -4,6 +4,7 @@ import 'abc_limits.dart';
 import 'course_issue.dart';
 import 'course_model.dart';
 
+import 'package:zywny_music/chord_voicing.dart';
 import 'package:zywny_music/note_name.dart';
 
 import 'suggest.dart';
@@ -266,6 +267,7 @@ class FieldReader {
     ValueType.abc: _readAbc,
     ValueType.chordsSpec: _readChordsSpec,
     ValueType.optionOrList: _readOptionOrList,
+    ValueType.voicingSpec: _readVoicingSpec,
     ValueType.chartSpec: _readChartSpec,
     ValueType.patternSpec: _readPatternSpec,
     ValueType.backingSpec: _readBackingSpec,
@@ -457,6 +459,38 @@ class FieldReader {
   Object? _readOptionOrList(_ValueRead v) {
     if (v.node is! YamlList) return _optionIn(v, v.def.values);
     return _list(v, (item, line) => _optionItem(v, item, line), unique: true);
+  }
+
+  /// Um nome de molde, ou a lista de graus: sem grau repetido (nem dois nomes
+  /// da mesma nota, como `#9` e `b3`), e com dois pelo menos.
+  Object? _readVoicingSpec(_ValueRead v) {
+    if (v.node is! YamlList) return _optionIn(v, v.def.values);
+    final seen = <int>{};
+    final degrees = _list(v, (item, line) {
+      final value = item.value is int ? '${item.value}' : item.value;
+      final semitones = value is String ? kVoicingDegrees[value] : null;
+      if (semitones == null) {
+        issues.error(
+          line,
+          v.def.values.contains(value)
+              ? '`${v.key}` é um molde ou uma lista de graus, não os dois: '
+                    'escreva `${v.key}: $value`, ou só os graus.'
+              : 'grau que não existe em `${v.key}`: `$value` (graus: '
+                    '${kVoicingDegrees.keys.join(', ')}).',
+        );
+        return null;
+      }
+      if (!seen.add(semitones)) {
+        issues.error(line, 'grau repetido em `${v.key}`: `$value`.');
+        return null;
+      }
+      return value;
+    });
+    if (degrees == null) return null;
+    if (degrees.length < 2) {
+      return _bad(v, '`${v.key}` em graus precisa de pelo menos dois.');
+    }
+    return degrees.cast<String>();
   }
 
   // --- Listas ----------------------------------------------------------------

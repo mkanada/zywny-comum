@@ -1458,9 +1458,8 @@ PlayChordSpec? _playChord(Fields f, _Head head, FileIssues issues) {
   final inversions = _chordInversions(f);
   var ok = _checkThirdInversion(f, issues, inversions, samples);
   if (!_checkVoicing(f, issues, samples)) ok = false;
-  if (!_checkVoiceOrder(f, issues, 'voicing', f.get<String>('voicing'))) {
-    ok = false;
-  }
+  final mold = _moldOf(f);
+  if (!_checkVoiceOrder(f, issues, 'voicing', mold.name)) ok = false;
   final range = _chordRangeOf(f, issues);
   if (!range.ok) ok = false;
   if (ok && !_checkVoicingRegion(f, issues, chords.spec, range.range)) {
@@ -1476,7 +1475,8 @@ PlayChordSpec? _playChord(Fields f, _Head head, FileIssues issues) {
     line: head.line,
     chords: chords.spec,
     inversions: inversions,
-    voicing: f.get<String>('voicing'),
+    voicing: mold.name,
+    voicingDegrees: mold.degrees,
     voiceOrder: f.get<bool>('voice-order') ?? true,
     hand: _chordHand(f),
     split: f.get<Pitch>('split') ?? Pitch.parse('C4'),
@@ -1531,14 +1531,22 @@ bool _checkThirdInversion(
   return true;
 }
 
+/// O `voicing:` lido: o nome do molde, ou os graus escritos (e então o nome é o
+/// texto deles, para a tela).
+({String? name, List<String>? degrees}) _moldOf(Fields f) {
+  final raw = f.values['voicing'];
+  return raw is List<String>
+      ? (name: raw.join(' '), degrees: raw)
+      : (name: raw as String?, degrees: null);
+}
+
 /// O molde (`voicing:`): não pode vir com `inversion:`, tem que caber em todas
 /// as cifras e, com `hand: left`, avisa o que não cabe na esquerda. `false`
 /// (com o erro) se algo não presta.
 bool _checkVoicing(Fields f, FileIssues issues, List<ChordSymbol> samples) {
-  final voicing = f.get<String>('voicing');
+  final (name: voicing, :degrees) = _moldOf(f);
   if (voicing == null) return true;
   var ok = true;
-  final shape = kVoicingShapes[voicing]!;
   final inversions = _chordInversions(f);
   if (inversions.any((i) => i != ChordInversionChoice.any)) {
     issues.error(
@@ -1547,24 +1555,27 @@ bool _checkVoicing(Fields f, FileIssues issues, List<ChordSymbol> samples) {
     );
     ok = false;
   }
-  for (final sample in samples) {
-    try {
-      buildVoicing(
-        sample,
-        shape: shape,
-        bounds: VoicingBounds(lowest: 36, highest: 96),
-      );
-    } on ArgumentError {
+  // Uma lista de graus se monta em qualquer cifra.
+  if (degrees == null) {
+    final unfit = _unfitChord(kVoicingShapes[voicing]!, samples);
+    if (unfit != null) {
       issues.error(
         f.lineOf('voicing'),
-        '`$voicing` não cabe em `${sample.label(ChordNotation.american)}`.',
+        '`$voicing` não cabe em `${unfit.label(ChordNotation.american)}`.',
       );
       ok = false;
-      break;
     }
   }
   if (_chordHand(f) == ChordHand.left &&
-      const {'so-what', 'upper-triad', 'block'}.contains(voicing)) {
+      const {
+        'so-what',
+        'upper-triad',
+        'block',
+        'so-what-9',
+        'two-hand-a',
+        'two-hand-b',
+        'five-voice',
+      }.contains(voicing)) {
     issues.warning(
       f.lineOf('hand'),
       '`$voicing` pede as duas mãos; com `hand: left` o acorde inteiro '
@@ -1572,6 +1583,22 @@ bool _checkVoicing(Fields f, FileIssues issues, List<ChordSymbol> samples) {
     );
   }
   return ok;
+}
+
+/// A primeira das [chords] em que o molde [shape] não se monta, ou `null`.
+ChordSymbol? _unfitChord(VoicingShape shape, Iterable<ChordSymbol> chords) {
+  for (final chord in chords) {
+    try {
+      buildVoicing(
+        chord,
+        shape: shape,
+        bounds: VoicingBounds(lowest: 0, highest: 127),
+      );
+    } on ArgumentError {
+      return chord;
+    }
+  }
+  return null;
 }
 
 /// `voice-order:` só vale com um molde ([molde], o da chave [key]): sem ele é
@@ -1586,7 +1613,9 @@ bool _checkVoiceOrder(Fields f, FileIssues issues, String key, String? molde) {
     );
     return false;
   }
-  if (!kOrderedShapes.contains(kVoicingShapes[molde])) {
+  // Os graus escritos têm sempre ordem.
+  if (f.values[key] is! List &&
+      !kOrderedShapes.contains(kVoicingShapes[molde])) {
     issues.warning(
       f.lineOf('voice-order'),
       '`$molde` não tem ordem de vozes (só ${_orderedNames()}); '
@@ -1610,25 +1639,29 @@ bool _checkVoicingRegion(
   ChordsSpec chords,
   NoteRange? range,
 ) {
-  final voicing = f.get<String>('voicing');
+  final (name: voicing, :degrees) = _moldOf(f);
   if (voicing == null) return true;
-  final shape = kVoicingShapes[voicing]!;
+  final shape = degrees == null ? kVoicingShapes[voicing]! : null;
+  final isOrdered = shape == null || kOrderedShapes.contains(shape);
   final hand = _chordHand(f);
   final split = f.get<Pitch>('split') ?? Pitch.parse('C4');
   final region = chordRegion(range, hand, split);
   final ordered = f.get<bool>('voice-order') ?? true;
   bool fits(ChordSymbol chord, {required bool ordered}) {
+    final bounds = VoicingBounds(
+      lowest: region.low,
+      highest: region.high,
+      ordered: ordered,
+    );
     try {
-      buildVoicing(
-        chord,
-        shape: shape,
-        inversion: Inversion.any,
-        bounds: VoicingBounds(
-          lowest: region.low,
-          highest: region.high,
-          ordered: ordered,
-        ),
-      );
+      shape == null
+          ? buildDegreeVoicing(chord, degrees!, bounds: bounds)
+          : buildVoicing(
+              chord,
+              shape: shape,
+              inversion: Inversion.any,
+              bounds: bounds,
+            );
       return true;
     } on ArgumentError {
       return false;
@@ -1641,9 +1674,7 @@ bool _checkVoicingRegion(
   final advice = [
     'alargue a faixa (`range`)',
     if (hand != ChordHand.any) 'mude o `split`',
-    if (ordered &&
-        kOrderedShapes.contains(shape) &&
-        out.every((c) => fits(c, ordered: false)))
+    if (ordered && isOrdered && out.every((c) => fits(c, ordered: false)))
       'use `voice-order: false`',
   ];
   final where = region.low > region.high
@@ -1815,7 +1846,10 @@ PlayChartSpec? _playChart(Fields f, _Head head, FileIssues issues) {
       ? null
       : _backingOf(f, backingStyleFor(pattern), grade.time, issues);
   if (f.has('backing') && backing == null) ok = false;
-  if (!_checkVoiceOrder(f, issues, 'voicing', f.get<String>('voicing'))) {
+  if (!_checkVoiceOrder(f, issues, 'voicing', _moldOf(f).name)) ok = false;
+  if (grade.ok &&
+      pattern != null &&
+      !_checkChartVoicing(f, grade, pattern, issues)) {
     ok = false;
   }
   if (!ok || pattern == null) return null;
@@ -1885,6 +1919,73 @@ _ChartGrade? _chartGrade(Fields f, FileIssues issues) {
   );
 }
 
+/// O molde tem de se montar em toda cifra que o acompanhamento ataca com o
+/// acorde ([_attackedChords]): sem isso o ataque não tem como passar. Com
+/// `keys:` ou `cycle:`, o tom muda e a qualidade não, então basta o tom
+/// escrito. `false`, com o erro dado.
+bool _checkChartVoicing(
+  Fields f,
+  _ChartGrade grade,
+  CompingPattern pattern,
+  FileIssues issues,
+) {
+  final (name: voicing, :degrees) = _moldOf(f);
+  if (voicing == null || degrees != null) return true;
+  final key = KeySpec.parse(grade.key)!;
+  final chart = grade.progression != null
+      ? ChordChart.fromProgression(
+          grade.progression!,
+          key: key,
+          time: grade.time,
+          bars: grade.bars,
+        )
+      : ChordChart.parse(grade.text!, key: key, time: grade.time)!;
+  final unfit = _unfitChord(
+    kVoicingShapes[voicing]!,
+    _attackedChords(chart, pattern),
+  );
+  if (unfit == null) return true;
+  issues.error(
+    f.lineOf('voicing'),
+    '`$voicing` não cabe em `${unfit.label(ChordNotation.american)}`, que está '
+    'na grade: troque o molde ou a cifra.',
+  );
+  return false;
+}
+
+/// As cifras que recebem um ataque de acorde: as que cobrem o tempo de um `C`
+/// do molde (nenhuma, se o molde não tem `C`). A conta é a do `compingAttacks`
+/// do app: o molde compasso a compasso, e o acorde que cobre o tempo de cada
+/// símbolo. No `any`, o acorde é cobrado nos tempos 1 e 3.
+Iterable<ChordSymbol> _attackedChords(
+  ChordChart chart,
+  CompingPattern pattern,
+) sync* {
+  final slots = chart.slots();
+  final perBar = chart.beatsPerBar;
+  final any = pattern.name == 'any';
+  final left = any ? null : pattern.leftBars;
+  final right = any ? null : pattern.rightBars;
+  for (var bar = 0; bar < chart.expand().length; bar++) {
+    final offsets = any
+        ? [0.0, if (perBar > 2) 2.0]
+        : [
+            for (final line in [
+              left![bar % pattern.bars],
+              right![bar % pattern.bars],
+            ])
+              for (final (i, symbol) in line.indexed)
+                if (symbol.kind == CompingKind.chord) i * perBar / line.length,
+          ];
+    for (final offset in offsets) {
+      final beat = bar * perBar + offset;
+      final slot = slots.lastWhere((s) => s.startBeat <= beat + 1e-9);
+      final chord = slot.chord;
+      if (chord != null) yield chord;
+    }
+  }
+}
+
 /// O compasso do molde (tem de ser o da grade), o `swing` (pede colcheias no
 /// molde) e o `beats` (não vale no `play-chart`).
 bool _chartRules(
@@ -1937,7 +2038,8 @@ PlayChartSpec _chartSpec(Fields f, _Head head, _ChartParts p) {
     swing: _swingOf(f),
     swingAuto: _swingAutoOf(f),
     choruses: f.get<int>('choruses') ?? 1,
-    voicing: f.get<String>('voicing'),
+    voicing: _moldOf(f).name,
+    voicingDegrees: _moldOf(f).degrees,
     voiceOrder: f.get<bool>('voice-order') ?? true,
     split: f.get<Pitch>('split') ?? Pitch.parse('C4'),
     strict: f.get<bool>('strict') ?? true,

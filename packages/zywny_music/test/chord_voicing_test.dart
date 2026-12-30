@@ -28,6 +28,18 @@ const _fundamentais = [
 
 const _setimas = ['7', 'm7', 'maj7', 'm7b5', 'dim7'];
 
+/// Os moldes do JZ06 só se montam em parte destas qualidades (a 6ª e o diminuto
+/// da escala; o ii-V-I a duas mãos): a tabela deles é a `new_voicings_test`.
+const _doJz06 = {
+  VoicingShape.twoHandA,
+  VoicingShape.twoHandB,
+  VoicingShape.rootless3,
+  VoicingShape.soWhat9,
+  VoicingShape.sixthDim,
+  VoicingShape.sixthDimDrop2,
+  VoicingShape.fiveVoice,
+};
+
 void main() {
   _parte1();
   _parte2();
@@ -38,7 +50,7 @@ void main() {
 // Testes: cada molde, em 12 fundamentais e 5 qualidades de sétima
 void _parte1() {
   group('cada molde, em 12 fundamentais e 5 qualidades de sétima', () {
-    for (final shape in VoicingShape.values) {
+    for (final shape in VoicingShape.values.toSet().difference(_doJz06)) {
       test(
         '$shape: as notas cabem na faixa e readVoicing reconhece o molde',
         () => _cabemNaFaixa(shape),

@@ -84,7 +84,13 @@ void _tensions() {
 
 void _twelveKeys() {
   group('os 12 tons dos moldes ordenados', () {
-    for (final shape in kOrderedShapes) {
+    // Os do JZ06 têm a tabela deles na `new_voicings_test`.
+    for (final shape in const [
+      VoicingShape.rootlessA,
+      VoicingShape.rootlessB,
+      VoicingShape.drop2,
+      VoicingShape.soWhat,
+    ]) {
       test('$shape', () {
         for (final root in _roots) {
           for (final quality in _qualities) {
