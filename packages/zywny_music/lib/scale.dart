@@ -147,6 +147,63 @@ enum ScaleKind {
     (4, 7),
     (5, 9),
     (6, 10),
+  ]),
+  // JZ10: as que o método usa, com os intervalos dos exemplos dele.
+  // Blues maior (cap. 12, `s_c12f_C`: dó ré mi♭ mi sol lá).
+  majorBlues('major-blues', [(0, 0), (1, 2), (2, 3), (2, 4), (4, 7), (5, 9)]),
+  // Bebop maior (cap. 18: 1 2 3 4 5 ♯5 6 7).
+  bebopMajor('bebop-major', [
+    (0, 0),
+    (1, 2),
+    (2, 4),
+    (3, 5),
+    (4, 7),
+    (4, 8),
+    (5, 9),
+    (6, 11),
+  ]),
+  // Bebop dórica (cap. 18: 1 2 ♭3 3 4 5 6 ♭7).
+  bebopDorian('bebop-dorian', [
+    (0, 0),
+    (1, 2),
+    (2, 3),
+    (2, 4),
+    (3, 5),
+    (4, 7),
+    (5, 9),
+    (6, 10),
+  ]),
+  // Lócria ♮2 (cap. 15: o 6º modo da menor melódica).
+  locrianNatural2('locrian-natural-2', [
+    (0, 0),
+    (1, 2),
+    (2, 3),
+    (3, 5),
+    (4, 6),
+    (5, 8),
+    (6, 10),
+  ]),
+  // Sexta diminuta maior (`c18c`: C6 e Ddim7, com lá♭, e não sol♯).
+  majorSixthDiminished('major-sixth-diminished', [
+    (0, 0),
+    (1, 2),
+    (2, 4),
+    (3, 5),
+    (4, 7),
+    (5, 8),
+    (5, 9),
+    (6, 11),
+  ]),
+  // Sexta diminuta menor (`c24i`: Cm6 e Ddim7).
+  minorSixthDiminished('minor-sixth-diminished', [
+    (0, 0),
+    (1, 2),
+    (2, 3),
+    (3, 5),
+    (4, 7),
+    (5, 8),
+    (5, 9),
+    (6, 11),
   ]);
 
   const ScaleKind(this.wire, this.steps);

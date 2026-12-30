@@ -137,6 +137,17 @@ final kProgressions = <Progression>[
     chart: 'iii7 bIII7 | ii7 bII7',
     source: 'Rawlins *Real Book* 4 (turnaround com subV)',
   ),
+  // JZ10: os turnarounds do método (cap. 21, `c21d`, em dó).
+  const Progression(
+    name: 'turnaround-dim',
+    chart: 'Imaj7 #i°7 | ii7 #ii°7',
+    source: 'Piano Jazz do Zero 21 (turnaround com diminuto)',
+  ),
+  const Progression(
+    name: 'turnaround-tadd-dameron',
+    chart: 'Imaj7 bIIImaj7 | bVImaj7 bIImaj7',
+    source: 'Piano Jazz do Zero 21 (à Tadd Dameron)',
+  ),
   _rhythmChangesA,
   const Progression(
     name: 'rhythm-changes-b',

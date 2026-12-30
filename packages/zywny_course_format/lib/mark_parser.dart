@@ -1395,6 +1395,17 @@ bool _patternRules(Fields f, PatternKind pattern, FileIssues issues) {
       ok = false;
     }
   }
+  final scale = f.get<String>('scale');
+  if (scale != null &&
+      _jazzScales.contains(_scaleOf(scale)) &&
+      !_patternsWithScale.contains(pattern)) {
+    issues.error(
+      f.lineOf('scale'),
+      '`scale: $scale` só vale com `pattern: '
+      '${_patternsWithScale.map((k) => k.wire).join(' ou ')}`.',
+    );
+    ok = false;
+  }
   if (pattern == PatternKind.sequence && !f.has('motif')) {
     issues.error(
       f.blockLine,
@@ -1476,6 +1487,25 @@ const _onlyWithPattern = <String, Set<PatternKind>>{
   'order': {PatternKind.threeNote},
   'source': {PatternKind.threeNote},
   'motif': {PatternKind.sequence},
+};
+
+/// Os padrões que leem o `scale:`.
+const _patternsWithScale = {
+  PatternKind.scale,
+  PatternKind.threeNote,
+  PatternKind.sequence,
+};
+
+/// As escalas do JZ10: só valem nos [_patternsWithScale]. As antigas seguem
+/// aceitas (sem efeito) nos outros padrões, para nenhum curso que abria passar
+/// a ser recusado.
+const _jazzScales = {
+  ScaleKind.majorBlues,
+  ScaleKind.bebopMajor,
+  ScaleKind.bebopDorian,
+  ScaleKind.locrianNatural2,
+  ScaleKind.majorSixthDiminished,
+  ScaleKind.minorSixthDiminished,
 };
 
 /// A escala de `scale:` (o padrão é a maior).

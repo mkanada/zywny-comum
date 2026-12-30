@@ -22,6 +22,8 @@ const _compassos = {
   'montuno-i-iv-v': 2,
   'turnaround': 2,
   'turnaround-sub': 2,
+  'turnaround-dim': 2,
+  'turnaround-tadd-dameron': 2,
   'rhythm-changes-a': 8,
   'rhythm-changes-b': 8,
   'long-rhythm-changes-a': 16,
@@ -51,10 +53,32 @@ void _resolveEmTons(String chart) {
 void main() {
   _parte1();
   _parte2();
+  _parte3();
+}
+
+/// JZ10: as cifras de cada progressão em dó, como o `c21d` do método as
+/// escreve (compassos 3–4 e 7–8).
+void _parte3() {
+  for (final (nome, cifras) in [
+    ('turnaround-dim', 'Cmaj7 C#dim7 | Dm7 D#dim7'),
+    ('turnaround-tadd-dameron', 'Cmaj7 Ebmaj7 | Abmaj7 Dbmaj7'),
+  ]) {
+    test('$nome em dó é o do c21d', () {
+      final key = KeySpec.parse('C')!;
+      final bars = parseProgression(progressionNamed(nome)!.chart)!;
+      expect(
+        [
+          for (final bar in bars)
+            [for (final degree in bar) '${degree.inKey(key)}'].join(' '),
+        ].join(' | '),
+        cifras,
+      );
+    });
+  }
 }
 
 void _parte1() {
-  test('a biblioteca tem as 24 progressões da tabela, sem nome repetido', () {
+  test('a biblioteca tem as 26 progressões da tabela, sem nome repetido', () {
     final nomes = [for (final p in kProgressions) p.name];
     expect(nomes.toSet(), hasLength(nomes.length));
     expect(nomes.toSet(), _compassos.keys.toSet());
