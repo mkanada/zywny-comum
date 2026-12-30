@@ -701,6 +701,12 @@ class ExerciseResultPanel extends StatelessWidget {
         null => 'faixa do andamento',
       };
     }
+    if (meter.id == 'offbeat-accent') {
+      return switch (meter.range ?? pass.offbeatAccent) {
+        (final from, final to) => 'faixa $from-$to',
+        null => null,
+      };
+    }
     final target = meter.target?.round();
     if (target == null) return null;
     return switch (meter.id) {

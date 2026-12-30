@@ -60,6 +60,12 @@ enum ValueType {
   /// `auto`.
   swingRange,
 
+  /// Uma faixa crescente `"4-20"`, sem `auto` (`offbeat-accent`, JZ13).
+  range,
+
+  /// O número do `steadiness` ou o mapa `{hand, max}` (JZ13).
+  steadiness,
+
   /// ABC em linha (texto, em geral um bloco `|`).
   abc,
 
@@ -490,6 +496,13 @@ const kTempoLadderKeys = <String, KeyDef>{
   'back': KeyDef(ValueType.integer, required: true, min: 1, max: 60),
 };
 
+/// O mapa `steadiness: {hand: left, max: 30}` (JZ13); o número sozinho vale para
+/// as duas mãos.
+const kSteadinessMapKeys = <String, KeyDef>{
+  'hand': KeyDef(ValueType.option, required: true, values: ['left', 'right']),
+  'max': KeyDef(ValueType.integer, required: true, min: 10, max: 200),
+};
+
 /// O mapa `melody:` do `harmonize` (EX16). `step` e `key` geram a melodia; `file`
 /// é o `.musicxml` da pasta. O leitor confere que haja uma das duas formas.
 const kMelodyMapKeys = <String, KeyDef>{
@@ -622,6 +635,13 @@ const _tempoNote =
     'só vale com andamento (`rhythm`, `play-score` e `play-pattern` com '
     '`mode: realtime` ou `mode: hold`)';
 
+/// O `balance`, a igualdade e os acentos também valem na grade (JZ13).
+final _gridVoiceTypes = {
+  ..._timedTypes,
+  ExerciseType.playChart,
+  ExerciseType.playLeadSheet,
+};
+
 /// As vozes de `balance-voice` (EX24).
 const kBalanceVoices = ['top', 'middle', 'bottom', 'right', 'left'];
 
@@ -686,7 +706,7 @@ final kPassKeys = <String, PassKey>{
   ),
   'balance': PassKey(
     const KeyDef(ValueType.integer, min: 1, max: 60),
-    _timedTypes,
+    _gridVoiceTypes,
   ),
   'pedal': PassKey(
     const KeyDef(ValueType.integer, min: 1, max: 100),
@@ -695,7 +715,7 @@ final kPassKeys = <String, PassKey>{
     realtimeOnly: true,
   ),
   'steadiness': PassKey(
-    const KeyDef(ValueType.integer, min: 10, max: 200),
+    const KeyDef(ValueType.steadiness, min: 10, max: 200),
     _meterTypes,
     note: _realtimeNote,
     realtimeOnly: true,
@@ -708,8 +728,17 @@ final kPassKeys = <String, PassKey>{
   ),
   'accents': PassKey(
     const KeyDef(ValueType.integer, min: 1, max: 60),
+    _gridVoiceTypes,
+  ),
+  // JZ13: a força das colcheias do contratempo menos a das do tempo, numa faixa,
+  // e a do preenchimento abaixo da melodia (o leitor pede o `balance-voice`).
+  'offbeat-accent': PassKey(
+    const KeyDef(ValueType.range, min: 1, max: 60),
     _timedTypes,
   ),
+  'fill': PassKey(const KeyDef(ValueType.integer, min: 1, max: 60), {
+    ExerciseType.playScore,
+  }, note: 'só vale no `play-score`, com `balance-voice: right` ou `left`'),
   'choruses': PassKey(
     const KeyDef(ValueType.integer, min: 1, max: 20),
     _meterTypes,
@@ -720,7 +749,7 @@ final kPassKeys = <String, PassKey>{
   // do acorde juntas e a voz que o `balance` destaca (o leitor confere).
   'evenness': PassKey(
     const KeyDef(ValueType.integer, min: 1, max: 40),
-    _timedTypes,
+    _gridVoiceTypes,
   ),
   'together': PassKey(
     const KeyDef(ValueType.integer, min: 10, max: 150),
@@ -730,7 +759,7 @@ final kPassKeys = <String, PassKey>{
   ),
   'balance-voice': PassKey(
     const KeyDef(ValueType.option, values: kBalanceVoices),
-    _timedTypes,
+    {..._timedTypes, ExerciseType.playChart},
   ),
   // JZ08: o clique que vira (quantas viradas passam) e o que volta (ms entre o
   // 1 do aluno e o real). O leitor confere o `click` de cada um.

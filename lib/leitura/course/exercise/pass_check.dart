@@ -82,6 +82,8 @@ class PassCheck {
     'source': 'notas da fonte',
     'evenness': 'igualdade',
     'together': 'notas juntas',
+    'offbeat-accent': 'acento do contratempo',
+    'fill': 'preenchimento',
   };
 
   /// O nome do medidor [id] em português, para o resumo.
@@ -101,12 +103,14 @@ class PassCheck {
     if (pass.source case final v?) 'source': v.toDouble(),
     if (pass.evenness case final v?) 'evenness': v.toDouble(),
     if (pass.together case final v?) 'together': v.toDouble(),
+    if (pass.fill case final v?) 'fill': v.toDouble(),
   };
 
   /// Os ids dos medidores que o `pass` pede, na ordem da tabela (EX08).
   static Set<String> requestedMeters(PassCriteria pass) => {
     ...meterTargets(pass).keys,
     if (pass.asksSwing) 'swing',
+    if (pass.offbeatAccent != null) 'offbeat-accent',
   };
 
   /// As metas dos medidores pedidos, uma por medidor, para a meta do exercício
@@ -118,7 +122,8 @@ class PassCheck {
     if (pass.balance case final v?)
       'equilíbrio ≥$v${_voiceGoal(pass.balanceVoice)}',
     if (pass.pedal case final v?) 'pedal ≥$v%',
-    if (pass.steadiness case final v?) 'regularidade ≤$v ms',
+    if (pass.steadiness case final v?)
+      'regularidade ≤$v ms${_handGoal(pass.steadinessHand)}',
     if (pass.swing case (final from, final to)?) 'swing $from-$to%',
     if (pass.swingAuto) 'swing pelo andamento',
     if (pass.accents case final v?) 'acentos ≥$v',
@@ -126,6 +131,9 @@ class PassCheck {
     if (pass.source case final v?) 'notas da fonte ≥$v%',
     if (pass.evenness case final v?) 'igualdade ≤$v',
     if (pass.together case final v?) 'notas juntas ≤$v ms',
+    if (pass.offbeatAccent case (final from, final to)?)
+      'contratempo $from-$to mais forte',
+    if (pass.fill case final v?) 'preenchimento ≥$v abaixo',
   ];
 
   /// A voz do `balance-voice`, na meta ("equilíbrio ≥10, nota do meio").
@@ -133,6 +141,13 @@ class PassCheck {
     'top' => ', nota de cima',
     'middle' => ', nota do meio',
     'bottom' => ', nota de baixo',
+    'right' => ', mão direita',
+    'left' => ', mão esquerda',
+    _ => '',
+  };
+
+  /// A mão do `steadiness`, na meta ("regularidade ≤30 ms, mão esquerda").
+  static String _handGoal(String? hand) => switch (hand) {
     'right' => ', mão direita',
     'left' => ', mão esquerda',
     _ => '',
@@ -177,6 +192,11 @@ class PassCheck {
       'steadiness' => '$name: desvio de $value ms (alvo $target)',
       'evenness' => '$name: a força varia $value (alvo $target)',
       'together' => '$name: $value ms entre as notas (alvo $target)',
+      'offbeat-accent' => switch (meter.range ?? pass.offbeatAccent) {
+        (final from, final to) => '$name: $value fora da faixa $from-$to',
+        null => '$name: ${meter.sentence}',
+      },
+      'fill' => '$name: só $value abaixo da melodia (alvo $target)',
       // A faixa é a do medidor: com `swing: auto`, só ele a sabe.
       'swing' => switch (meter.range ?? pass.swing) {
         (final from, final to) => '$name: $value% fora da faixa $from-$to',

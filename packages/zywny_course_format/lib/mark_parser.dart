@@ -417,6 +417,7 @@ ExerciseSpec? _parseExercise(
   if (spec != null) {
     _clickRules(spec, f, issues);
     _clickPassRules(spec, f, issues);
+    _meterPassRules(spec, f, issues);
   }
   return issues.errorCount > before ? null : spec;
 }
@@ -489,6 +490,135 @@ void _clickPassRules(ExerciseSpec spec, Fields f, FileIssues issues) {
       'volta).',
     );
   }
+}
+
+/// Os medidores do JZ13 só passam onde o exercício tem o que eles medem: a mão
+/// pedida, a voz, o acento ou o preenchimento.
+void _meterPassRules(ExerciseSpec spec, Fields f, FileIssues issues) {
+  final pass = f.get<Fields>('pass');
+  if (pass == null) return;
+  bool wants(String key) =>
+      pass.has(key) && kPassKeys[key]!.types.contains(spec.type);
+  void refuse(String key, String message) =>
+      issues.error(pass.lineOf(key), message);
+  final criteria = spec.pass;
+
+  if (wants('steadiness') && criteria.steadinessHand != null) {
+    final why = _noSteadinessHand(spec, criteria.steadinessHand!);
+    if (why != null) refuse('steadiness', '`steadiness` com `hand`: $why');
+  }
+  if (wants('fill')) {
+    final voice = criteria.balanceVoice;
+    if (voice != 'right' && voice != 'left') {
+      refuse(
+        'fill',
+        '`fill` pede `balance-voice: right` ou `left`: a mão da melodia (a '
+            'outra é o preenchimento).',
+      );
+    }
+  }
+  if (spec case PlayChartSpec(:final pattern)) {
+    if (wants('accents') && !_hasAccentAndPlain(pattern)) {
+      refuse(
+        'accents',
+        '`accents` no `play-chart` pede um molde escrito com acento (`C>`) e '
+            'sem acento: o `pattern: ${pattern.name}` não marca nenhum assim.',
+      );
+    }
+    if (wants('balance')) {
+      final voice = criteria.balanceVoice;
+      if (voice == 'right' || voice == 'left') {
+        if (!_attacksHand(pattern, 'left') || !_attacksHand(pattern, 'right')) {
+          refuse(
+            'balance',
+            '`balance-voice: $voice` compara as duas mãos, e o molde '
+                '`${pattern.name}` só toca uma.',
+          );
+        }
+      } else if (!_hasVoices(pattern)) {
+        refuse(
+          'balance',
+          '`balance` compara as notas tocadas juntas, e o molde '
+              '`${pattern.name}` nunca pede duas.',
+        );
+      }
+    }
+  }
+  if (spec case PlayLeadSheetSpec(melody: LeadMelody.free)) {
+    if (wants('accents')) {
+      refuse(
+        'accents',
+        '`accents` compara os acentos escritos da melodia, e com '
+            '`melody: free` ela não é cobrada.',
+      );
+    }
+  }
+}
+
+/// Por que o exercício não tem a mão [hand] para medir; `null` se tem.
+String? _noSteadinessHand(ExerciseSpec spec, String hand) {
+  final name = hand == 'left' ? 'esquerda' : 'direita';
+  final missing = 'este exercício não pede nada na mão $name.';
+  String? pattern(CompingPattern? p) =>
+      p == null || _attacksHand(p, hand) ? null : missing;
+  return switch (spec) {
+    RhythmSpec(right: null) =>
+      hand == 'right' ? null : 'o `rhythm` de uma mão só não tem a esquerda.',
+    RhythmSpec(left: null) =>
+      hand == 'right' ? null : 'o `rhythm` de uma mão só não tem a esquerda.',
+    PlayScoreSpec(hand: final h) =>
+      h == HandChoice.right && hand == 'left' ||
+              h == HandChoice.left && hand == 'right'
+          ? missing
+          : null,
+    PlayPatternSpec(hand: final h) =>
+      h == PatternHand.right && hand == 'left' ||
+              h == PatternHand.left && hand == 'right'
+          ? missing
+          : null,
+    PlayChartSpec(pattern: final p) => pattern(p),
+    PlayLeadSheetSpec(melody: LeadMelody.free) when hand == 'right' =>
+      'com `melody: free` a melodia não é cobrada.',
+    PlayLeadSheetSpec(style: null, pattern: final name) => pattern(
+      name == 'any' ? null : compingPatternNamed(name),
+    ),
+    _ => null,
+  };
+}
+
+/// Os símbolos que o molde toca, por mão.
+Iterable<CompingSymbol> _symbolsOf(CompingPattern pattern, String hand) => [
+  for (final bar in hand == 'left' ? pattern.leftBars : pattern.rightBars)
+    for (final symbol in bar)
+      if (symbol.isAttack) symbol,
+];
+
+bool _attacksHand(CompingPattern pattern, String hand) =>
+    pattern.name == 'any' || _symbolsOf(pattern, hand).isNotEmpty;
+
+bool _hasAccentAndPlain(CompingPattern pattern) {
+  if (pattern.name == 'any') return false;
+  final all = [..._symbolsOf(pattern, 'left'), ..._symbolsOf(pattern, 'right')];
+  return all.any((s) => s.accent) && all.any((s) => !s.accent);
+}
+
+/// O molde pede duas notas juntas em algum lugar: um acorde, um par de graus ou
+/// as duas mãos no mesmo ponto.
+bool _hasVoices(CompingPattern pattern) {
+  if (pattern.name == 'any') return true;
+  final left = pattern.leftBars, right = pattern.rightBars;
+  for (var b = 0; b < left.length; b++) {
+    for (var i = 0; i < left[b].length; i++) {
+      final l = left[b][i], r = right[b][i];
+      if (l.isAttack && r.isAttack) return true;
+      for (final s in [l, r]) {
+        if (s.kind == CompingKind.chord || s.kind == CompingKind.dyad) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 /// Por que o exercício não tem andamento onde o `click` soar; `null` se tem.
@@ -565,7 +695,20 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   dynamics: pass?.get<bool>('dynamics') ?? false,
   balance: pass?.get<int>('balance'),
   pedal: pass?.get<int>('pedal'),
-  steadiness: pass?.get<int>('steadiness'),
+  steadiness: switch (pass?.values['steadiness']) {
+    final int value => value,
+    (hand: String _, :final int max) => max,
+    _ => null,
+  },
+  steadinessHand: switch (pass?.values['steadiness']) {
+    (:final String hand, max: int _) => hand,
+    _ => null,
+  },
+  offbeatAccent: switch (pass?.values['offbeat-accent']) {
+    final (int, int) range => range,
+    _ => null,
+  },
+  fill: pass?.get<int>('fill'),
   swing: _swingRangeOf(pass),
   swingAuto: pass?.values['swing'] == 'auto',
   accents: pass?.get<int>('accents'),
@@ -660,8 +803,11 @@ void _checkBalanceVoice(ExerciseType type, Fields f, FileIssues issues) {
   final voice = pass?.get<String>('balance-voice');
   if (pass == null || voice == null) return;
   final line = pass.lineOf('balance-voice');
-  if (!pass.has('balance')) {
-    issues.error(line, '`balance-voice` pede `balance` (a diferença mínima).');
+  if (!pass.has('balance') && !pass.has('fill')) {
+    issues.error(
+      line,
+      '`balance-voice` pede `balance` ou `fill` (a diferença mínima).',
+    );
   }
   if (voice != 'right' && voice != 'left') return;
   final hand = f.get<String>('hand');

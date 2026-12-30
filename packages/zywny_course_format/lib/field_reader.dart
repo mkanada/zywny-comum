@@ -265,6 +265,8 @@ class FieldReader {
     ValueType.measureRange: _readMeasureRange,
     ValueType.swing: _readSwing,
     ValueType.swingRange: _readSwingRange,
+    ValueType.range: _readRange,
+    ValueType.steadiness: _readSteadiness,
     ValueType.abc: _readAbc,
     ValueType.chordsSpec: _readChordsSpec,
     ValueType.optionOrList: _readOptionOrList,
@@ -444,6 +446,42 @@ class FieldReader {
       v,
       '`${v.key}` precisa ser uma faixa crescente entre ${def.min} e '
       '${def.max}, como `"60-70"`, ou `auto` (a faixa do andamento).',
+    );
+  }
+
+  /// `"4-20"` (JZ13): faixa crescente, sem `auto`.
+  Object? _readRange(_ValueRead v) {
+    final value = v.value;
+    final def = v.def;
+    final match = value is String ? _intRangePattern.firstMatch(value) : null;
+    if (match != null) {
+      final from = int.parse(match.group(1)!);
+      final to = int.parse(match.group(2)!);
+      if (from >= def.min! && to <= def.max! && to >= from) return (from, to);
+    }
+    return _bad(
+      v,
+      '`${v.key}` precisa ser uma faixa crescente entre ${def.min} e '
+      '${def.max}, como `"4-20"`.',
+    );
+  }
+
+  /// O número (as duas mãos) ou o mapa `{hand, max}` (JZ13).
+  Object? _readSteadiness(_ValueRead v) {
+    final value = v.value;
+    final def = v.def;
+    final node = v.node;
+    if (node is YamlMap) {
+      final map = _readSub(v, node, kSteadinessMapKeys, 'em `steadiness`');
+      final hand = map.get<String>('hand'), max = map.get<int>('max');
+      if (map.failed || hand == null || max == null) return null;
+      return (hand: hand, max: max);
+    }
+    if (value is int && value >= def.min! && value <= def.max!) return value;
+    return _bad(
+      v,
+      '`${v.key}` precisa ser um número de ${def.min} a ${def.max} (ms), ou '
+      'um mapa como `{hand: left, max: 30}`.',
     );
   }
 

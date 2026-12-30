@@ -28,6 +28,16 @@ const double kPedalSmearBeforeMs = 30;
 const double kPedalSmearAfterMs = 250;
 const double kPedalGapAfterMs = 400;
 
+/// Galope (JZ13): a segunda colcheia depois de [kGallopPosition]% do tempo e
+/// soando menos de [kGallopSoundShare] do que resta dele. É só retorno.
+const double kGallopPosition = 72; // (c) JZ41
+const double kGallopSoundShare = 0.6; // (c) JZ41
+
+/// Onde, dentro do tempo (0 a 1), a segunda nota ainda é uma colcheia do
+/// contratempo (do reto ao swing mais fundo).
+const double kOffbeatFrom = 0.4; // (c) JZ41
+const double kOffbeatTo = 0.8; // (c) JZ41
+
 /// Duas notas são "a mesma nota" (um pedal que chega com o acorde, um compasso
 /// que começa) quando os ataques distam menos de isto, em ms musicais.
 const double kSameInstantMs = 1;
@@ -83,6 +93,7 @@ class MeterInput {
     this.chorusStarts = const [],
     this.roundDone = false,
     this.balanceVoice,
+    this.steadinessStaves,
   }) : assert(speed > 0);
 
   final PerformanceTrack track;
@@ -123,6 +134,10 @@ class MeterInput {
 
   /// A voz que o equilíbrio destaca (EX24); `null` é a melodia de sempre.
   final BalanceVoice? balanceVoice;
+
+  /// As pautas da mão que o `steadiness` mede (`hand:`, JZ13): `null` são
+  /// todas; vazio, a mão não está na rodada.
+  final Set<int>? steadinessStaves;
 }
 
 /// Os medidores, na ordem da tabela do EX07 e depois os do EX24. [targets] dá o alvo de cada
@@ -132,6 +147,7 @@ List<MeterResult> allMeters(
   MeterInput input, {
   Map<String, double> targets = const {},
   (int, int)? swing,
+  (int, int)? offbeat,
 }) => [
   meterLegato(input, target: targets['legato']),
   meterStaccato(input, target: targets['staccato']),
@@ -144,6 +160,8 @@ List<MeterResult> allMeters(
   meterChoruses(input, target: targets['choruses']),
   meterEvenness(input, target: targets['evenness']),
   meterTogether(input, target: targets['together']),
+  meterOffbeat(input, range: offbeat),
+  meterFill(input, target: targets['fill']),
 ];
 
 /// Legato: a sobreposição `s = off(a) − on(b)` de cada par de notas seguidas
@@ -343,6 +361,29 @@ MeterResult meterBalance(MeterInput input, {double? target}) {
   );
 }
 
+/// Equilíbrio sem ataques simultâneos (JZ13, `play-lead-sheet`): a velocity
+/// mediana das notas da melodia menos a das do acompanhamento, na rodada toda.
+MeterResult meterMelodyOver(
+  List<int> melody,
+  List<int> rest, {
+  double? target,
+}) {
+  const id = 'balance';
+  if (melody.isEmpty || rest.isEmpty) return _nothing(id);
+  final all = [...melody, ...rest];
+  if (all.toSet().length == 1) return _silentKeyboard(id);
+  final value =
+      _median([for (final v in melody) v.toDouble()]) -
+      _median([for (final v in rest) v.toDouble()]);
+  return _judged(
+    id,
+    value,
+    '${_balanceSentence(value, null)}'
+    '${target == null ? '' : ' (alvo ${target.round()})'}.',
+    _Goal(target: target),
+  );
+}
+
 String _balanceSentence(double value, BalanceVoice? voice) {
   final amount = value.abs().round();
   if (voice == null) {
@@ -417,11 +458,13 @@ MeterResult meterPedal(MeterInput input, {double? target}) {
 /// (positiva). Quanto menor, melhor.
 MeterResult meterSteadiness(MeterInput input, {double? target}) {
   const id = 'steadiness';
-  if (input.matches.isEmpty) return _nothing(id);
+  final staves = input.steadinessStaves;
   final deltas = [
     for (final m in input.matches)
-      (m.played.onMs - m.written.onMs) / input.speed,
+      if (staves == null || staves.contains(m.written.staff))
+        (m.played.onMs - m.written.onMs) / input.speed,
   ];
+  if (deltas.isEmpty) return _nothing(id);
   final sd = stdDevOf(deltas);
   final mean = deltas.reduce((a, b) => a + b) / deltas.length;
   final lean = mean.abs() < 1
@@ -446,6 +489,7 @@ MeterResult meterSwing(MeterInput input, {(int, int)? range}) {
   final beats = input.beatsMs;
   final written = _writtenOf(input);
   final ratios = <double>[];
+  final sounds = <double>[];
   for (var k = 0; k + 1 < beats.length; k++) {
     final start = beats[k], end = beats[k + 1];
     // Com folga: o tempo do metrônomo é fracionário e o ataque do `midi` pode
@@ -466,10 +510,18 @@ MeterResult meterSwing(MeterInput input, {(int, int)? range}) {
     }
     if (played == null) continue;
     ratios.add((played.played.onMs - start) * 100 / (end - start));
+    final off = played.played.offMs;
+    if (off != null && played.played.onMs < end) {
+      sounds.add((off - played.played.onMs) / (end - played.played.onMs));
+    }
   }
   if (ratios.isEmpty) return _nothing(id);
   final value = _median(ratios);
   final passed = range == null ? null : value >= range.$1 && value <= range.$2;
+  final gallop =
+      value > kGallopPosition &&
+      sounds.isNotEmpty &&
+      _median(sounds) < kGallopSoundShare;
   return MeterResult(
     id: id,
     value: value,
@@ -479,7 +531,114 @@ MeterResult meterSwing(MeterInput input, {(int, int)? range}) {
         'a segunda colcheia cai em ${value.round()}% do tempo '
         '(50 = reto, 67 = tercina), em ${ratios.length} '
         '${ratios.length == 1 ? 'tempo' : 'tempos'}'
-        '${range == null ? '' : ', e a faixa pedida é ${range.$1}-${range.$2}'}.',
+        '${range == null ? '' : ', e a faixa pedida é ${range.$1}-${range.$2}'}.'
+        '${gallop ? ' Está galopando: ligue as notas.' : ''}',
+  );
+}
+
+/// Acento do contratempo (JZ13): em cada tempo, na mesma pauta, com exatamente
+/// duas notas (ou acordes) escritas, a segunda no meio ([kOffbeatFrom] a
+/// [kOffbeatTo] do tempo) e as duas casadas. O valor é a velocity mediana das
+/// segundas menos a das primeiras; com [range] (`offbeat-accent: 4-20`), tem de
+/// cair dentro dela.
+MeterResult meterOffbeat(MeterInput input, {(int, int)? range}) {
+  const id = 'offbeat-accent';
+  final beats = input.beatsMs;
+  final written = _writtenOf(input);
+  final byKey = _matchesByKey(input.matches);
+  final strong = <double>[], weak = <double>[];
+  List<double> heard(List<SoundEvent> onset) => [
+    for (final e in onset)
+      if (byKey[_keyOf(e)] case final match?) match.played.velocity.toDouble(),
+  ];
+  var pairs = 0;
+  for (final staff in {for (final e in written) e.staff}) {
+    final line = [
+      for (final e in written)
+        if (e.staff == staff) e,
+    ];
+    for (var k = 0; k + 1 < beats.length; k++) {
+      final start = beats[k], end = beats[k + 1];
+      final onsets = _onsets([
+        for (final e in line)
+          if (e.onMs >= start - kSameInstantMs && e.onMs < end - kSameInstantMs)
+            e,
+      ]);
+      if (onsets.length != 2) continue;
+      final at = (onsets[1].first.onMs - start) / (end - start);
+      if ((onsets[0].first.onMs - start).abs() > kSameInstantMs ||
+          at < kOffbeatFrom ||
+          at > kOffbeatTo) {
+        continue;
+      }
+      final on = heard(onsets[0]), off = heard(onsets[1]);
+      if (on.isEmpty || off.isEmpty) continue;
+      strong.add(_median(on));
+      weak.add(_median(off));
+      pairs++;
+    }
+  }
+  if (pairs == 0) return _nothing(id);
+  if (_keyboardSilent(input)) return _silentKeyboard(id);
+  final value = _median(weak) - _median(strong);
+  final asked = range == null ? '' : ' (a faixa é ${range.$1} a ${range.$2})';
+  return MeterResult(
+    id: id,
+    value: value,
+    range: range,
+    passed: range == null ? null : value >= range.$1 && value <= range.$2,
+    sentence:
+        'o contratempo sai ${value.abs().round()} de força '
+        '${value >= 0 ? 'acima' : 'abaixo'} do tempo, em $pairs '
+        '${pairs == 1 ? 'tempo' : 'tempos'}$asked.',
+  );
+}
+
+/// Preenchimento (JZ13): a velocity mediana da mão da melodia ([balanceVoice]
+/// `right` ou `left`) menos a das notas da outra mão tocadas onde a melodia não
+/// ataca. Precisa das duas pautas.
+MeterResult meterFill(MeterInput input, {double? target}) {
+  const id = 'fill';
+  final voice = input.balanceVoice;
+  if (voice != BalanceVoice.right && voice != BalanceVoice.left) {
+    return _nothing(id);
+  }
+  final written = _writtenOf(input);
+  final staves = {for (final e in written) e.staff};
+  if (staves.length < 2) return _nothing(id);
+  final melodyStaff = staves.reduce(
+    voice == BalanceVoice.right ? math.min : math.max,
+  );
+  final melodyOnsets = [
+    for (final e in written)
+      if (e.staff == melodyStaff) e.onMs,
+  ];
+  final melody = <MatchedNote>[], fill = <MatchedNote>[];
+  for (final m in input.matches) {
+    if (m.written.staff == melodyStaff) {
+      melody.add(m);
+    } else if (!melodyOnsets.any(
+      (on) => (on - m.written.onMs).abs() < kSameInstantMs,
+    )) {
+      fill.add(m);
+    }
+  }
+  if (melody.isEmpty || fill.isEmpty) return _nothing(id);
+  if (_keyboardSilent(input)) return _silentKeyboard(id);
+  final value = _median(_velocities(melody)) - _median(_velocities(fill));
+  final list = _sorted({
+    for (final m in fill)
+      if (_median(_velocities(melody)) - m.played.velocity < (target ?? 0))
+        _measureOf(input, m.written.onMs),
+  });
+  return _judged(
+    id,
+    value,
+    'o preenchimento sai ${value.abs().round()} de força '
+    '${value >= 0 ? 'abaixo' : 'acima'} da melodia'
+    '${target == null ? '' : ' (alvo ${target.round()} abaixo)'}'
+    '${_atMeasures(list)}.',
+    _Goal(target: target, measures: list),
   );
 }
 

@@ -57,6 +57,7 @@ class _Scene {
     List<int> chorusStarts = const [],
     bool roundDone = false,
     BalanceVoice? voice,
+    Set<int>? hand,
   }) => MeterInput(
     track: PerformanceTrack.fromEvents(_written),
     staves: {1, 2},
@@ -76,6 +77,7 @@ class _Scene {
     chorusStarts: chorusStarts,
     roundDone: roundDone,
     balanceVoice: voice,
+    steadinessStaves: hand,
   );
 }
 
@@ -811,6 +813,198 @@ void main() {
       'choruses',
       'evenness',
       'together',
+      'offbeat-accent',
+      'fill',
     ]);
+  });
+
+  group('offbeat-accent', () {
+    // Quatro tempos de 500 ms com duas colcheias cada.
+    _Scene eighths(int strong, int weak, {bool straight = true}) {
+      final s = _Scene();
+      for (var i = 0; i < 8; i++) {
+        final on = i * 250.0;
+        final n = s.note('n$i', 60 + i % 4, on, on + 250);
+        s.play(n, velocity: i.isEven ? strong : weak);
+      }
+      return s;
+    }
+
+    const beats = [0.0, 500.0, 1000.0, 1500.0, 2000.0];
+
+    test('dentro da faixa passa', () {
+      final r = meterOffbeat(
+        eighths(60, 72).input(beats: beats),
+        range: (4, 20),
+      );
+      expect(r.value, 12);
+      expect(r.passed, isTrue);
+      expect(r.sentence, contains('a faixa é 4 a 20'));
+    });
+
+    test('fora da faixa reprova, nos dois lados', () {
+      expect(
+        meterOffbeat(
+          eighths(60, 90).input(beats: beats),
+          range: (4, 20),
+        ).passed,
+        isFalse,
+      );
+      final strong = meterOffbeat(
+        eighths(80, 60).input(beats: beats),
+        range: (4, 20),
+      );
+      expect(strong.value, -20);
+      expect(strong.passed, isFalse);
+    });
+
+    test('teclado de força fixa: não mede', () {
+      final r = meterOffbeat(
+        eighths(80, 80).input(beats: beats),
+        range: (4, 20),
+      );
+      expect(r.value, isNaN);
+      expect(r.passed, isNull);
+    });
+
+    test('só conta o tempo com as duas colcheias', () {
+      final s = _Scene();
+      // Uma semínima (sem contratempo) muito forte não entra.
+      s.play(s.note('q', 60, 0, 500), velocity: 120);
+      s.play(s.note('a', 62, 500, 750), velocity: 60);
+      s.play(s.note('b', 64, 750, 1000), velocity: 70);
+      final r = meterOffbeat(s.input(beats: beats), range: (4, 20));
+      expect(r.value, 10);
+      expect(meterOffbeat(_row([60, 70]).input(beats: beats)).value, isNaN);
+    });
+  });
+
+  group('galope', () {
+    _Scene gallop(double on, double length) {
+      final s = _Scene();
+      for (var i = 0; i < 4; i++) {
+        final at = i * 500.0;
+        s.play(s.note('a$i', 60, at, at + 250), on: at, off: at + 250);
+        final second = s.note('b$i', 62, at + 250, at + 500);
+        s.play(second, on: at + on, off: at + on + length);
+      }
+      return s;
+    }
+
+    const beats = [0.0, 500.0, 1000.0, 1500.0, 2000.0];
+
+    test('tarde e curta: avisa, sem reprovar', () {
+      // 380 de 500 é 76%; soa 40 dos 120 ms que sobram.
+      final r = meterSwing(gallop(380, 40).input(beats: beats));
+      expect(r.sentence, contains('está galopando'.substring(1)));
+      expect(r.passed, isNull);
+    });
+
+    test('tarde e ligada, ou no lugar e curta: sem aviso', () {
+      for (final s in [gallop(380, 120), gallop(335, 40)]) {
+        expect(
+          meterSwing(s.input(beats: beats)).sentence,
+          isNot(contains('galopando')),
+        );
+      }
+    });
+
+    test('não muda o número nem o veredito da faixa', () {
+      final r = meterSwing(
+        gallop(380, 40).input(beats: beats),
+        range: (60, 80),
+      );
+      expect(r.value, 76);
+      expect(r.passed, isTrue);
+    });
+  });
+
+  group('steadiness por mão', () {
+    _Scene two() {
+      final s = _Scene();
+      for (var i = 0; i < 4; i++) {
+        final at = i * 500.0;
+        // A direita balança 100 ms; a esquerda, nada.
+        s.play(
+          s.note('r$i', 72, at, at + 500),
+          on: at + (i.isEven ? 100 : -100),
+        );
+        s.play(s.note('l$i', 48, at, at + 500, staff: 2));
+      }
+      return s;
+    }
+
+    test('só a esquerda passa; as duas reprovam', () {
+      expect(meterSteadiness(two().input(), target: 30).passed, isFalse);
+      final left = meterSteadiness(two().input(hand: {2}), target: 30);
+      expect(left.value, 0);
+      expect(left.passed, isTrue);
+      expect(
+        meterSteadiness(two().input(hand: {1}), target: 30).passed,
+        isFalse,
+      );
+    });
+
+    test('a mão que não está na rodada: não mede', () {
+      final r = meterSteadiness(two().input(hand: {}), target: 30);
+      expect(r.value, isNaN);
+      expect(r.passed, isNull);
+    });
+  });
+
+  group('fill', () {
+    // A direita é a melodia nos tempos; a esquerda preenche no meio deles.
+    _Scene fill(int melody, int filling, {int together = 90}) {
+      final s = _Scene();
+      for (var i = 0; i < 4; i++) {
+        final at = i * 500.0;
+        s.play(s.note('m$i', 72, at, at + 500), velocity: melody);
+        s.play(s.note('c$i', 48, at, at + 250, staff: 2), velocity: together);
+        s.play(
+          s.note('f$i', 52, at + 250, at + 500, staff: 2),
+          velocity: filling,
+        );
+      }
+      return s;
+    }
+
+    test('o preenchimento abaixo passa; acima reprova', () {
+      final soft = meterFill(
+        fill(80, 60).input(voice: BalanceVoice.right),
+        target: 8,
+      );
+      // As notas da esquerda junto com a melodia não são preenchimento.
+      expect(soft.value, 20);
+      expect(soft.passed, isTrue);
+      final loud = meterFill(
+        fill(70, 85).input(voice: BalanceVoice.right),
+        target: 8,
+      );
+      expect(loud.value, -15);
+      expect(loud.passed, isFalse);
+    });
+
+    test('sem dado: força fixa, sem voz ou sem preenchimento', () {
+      for (final r in [
+        meterFill(
+          fill(80, 80, together: 80).input(voice: BalanceVoice.right),
+          target: 8,
+        ),
+        meterFill(fill(80, 60).input(), target: 8),
+        meterFill(_row([60, 70]).input(voice: BalanceVoice.right), target: 8),
+      ]) {
+        expect(r.value, isNaN);
+        expect(r.passed, isNull);
+      }
+    });
+  });
+
+  group('melodia sobre acompanhamento', () {
+    test('dentro, fora e sem dado', () {
+      expect(meterMelodyOver([90, 90], [70, 70], target: 15).passed, isTrue);
+      expect(meterMelodyOver([75, 75], [70, 70], target: 15).passed, isFalse);
+      expect(meterMelodyOver([80, 80], [80, 80], target: 15).value, isNaN);
+      expect(meterMelodyOver([], [70], target: 15).value, isNaN);
+    });
   });
 }

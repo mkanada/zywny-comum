@@ -230,8 +230,8 @@ class PerformanceTrack {
     );
   }
 
-  /// Track a partir de eventos já prontos (testes com partitura sintética).
-  @visibleForTesting
+  /// Track a partir de eventos já prontos (os medidores da grade, JZ13, e os
+  /// testes com partitura sintética).
   factory PerformanceTrack.fromEvents(
     List<SoundEvent> events, {
     List<PedalEvent> pedal = const [],

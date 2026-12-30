@@ -576,6 +576,9 @@ class PassCriteria {
     this.clickTurn,
     this.clickReturn,
     this.keys,
+    this.steadinessHand,
+    this.offbeatAccent,
+    this.fill,
   });
 
   /// Porcentagem mínima numa rodada.
@@ -610,6 +613,15 @@ class PassCriteria {
 
   /// Desvio-padrão máximo dos ataques, em ms.
   final int? steadiness;
+
+  /// A mão que o [steadiness] mede (`left` ou `right`, JZ13); `null` são as duas.
+  final String? steadinessHand;
+
+  /// Faixa da diferença de força (contratempo menos tempo), `4-20` (JZ13).
+  final (int, int)? offbeatAccent;
+
+  /// Diferença mínima de força, melodia sobre preenchimento (JZ13).
+  final int? fill;
 
   /// Faixa da razão da segunda colcheia de cada tempo, em % (`60-70`).
   final (int, int)? swing;

@@ -18,6 +18,7 @@ class MelodyNote {
     required this.start,
     required this.beats,
     this.id,
+    this.accent = false,
   });
 
   final int pitch;
@@ -27,6 +28,9 @@ class MelodyNote {
   /// O id da nota no Verovio (com `xmlIdSeed: 1`), ou na melodia gerada; é o
   /// que a tela usa para destacar a nota. `null` quando não há.
   final String? id;
+
+  /// O acento escrito na nota (o medidor `accents`, JZ13).
+  final bool accent;
 }
 
 /// Um compasso do arquivo: onde começa e quantas semínimas tem, e a fórmula.

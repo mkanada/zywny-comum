@@ -136,4 +136,14 @@ void _parte4() {
       expect(errors.single, contains('`Z` não é um símbolo'));
     });
   });
+
+  test('`>` acentua o ataque e não vale no silêncio (JZ13)', () {
+    expect(compingSymbolOf('C>')!.accent, isTrue);
+    expect(compingSymbolOf('5>')!.degrees, ['5']);
+    expect(compingSymbolOf('C')!.accent, isFalse);
+    expect(compingSymbolOf('.>'), isNull);
+    expect(compingSymbolOf('C>>'), isNull);
+    expect(compingSymbolOf('>'), isNull);
+    expect(compingSymbolOf('C>'), isNot(compingSymbolOf('C')));
+  });
 }

@@ -36,12 +36,20 @@ enum CompingKind {
 /// normalizados: `10` vira `3`, uma oitava acima). O `B` sai como `1`.
 @immutable
 class CompingSymbol {
-  const CompingSymbol(this.kind, [this.degrees = const []]);
+  const CompingSymbol(
+    this.kind, [
+    this.degrees = const [],
+    this.accent = false,
+  ]);
 
   final CompingKind kind;
 
   /// Os graus, com `degree` (um) ou `dyad` (dois). Vazio nos outros.
   final List<String> degrees;
+
+  /// O ataque acentuado (`C>`): o medidor `accents` da grade o compara com os
+  /// outros (JZ13).
+  final bool accent;
 
   bool get isAttack => kind != CompingKind.rest;
 
@@ -49,10 +57,11 @@ class CompingSymbol {
   bool operator ==(Object other) =>
       other is CompingSymbol &&
       other.kind == kind &&
+      other.accent == accent &&
       _sameDegrees(other.degrees, degrees);
 
   @override
-  int get hashCode => Object.hash(kind, Object.hashAll(degrees));
+  int get hashCode => Object.hash(kind, accent, Object.hashAll(degrees));
 
   @override
   String toString() => switch (kind) {
@@ -84,8 +93,14 @@ String compingDegreeOf(String text) {
   return '${match.group(1)}$octaveDown';
 }
 
-/// O símbolo de [text] (um token do molde), ou `null` se não é um símbolo.
+/// O símbolo de [text] (um token do molde), ou `null` se não é um símbolo. Um
+/// `>` no fim acentua o ataque (`C>`, `5>`); o silêncio não leva acento.
 CompingSymbol? compingSymbolOf(String text) {
+  if (text.length > 1 && text.endsWith('>')) {
+    final base = compingSymbolOf(text.substring(0, text.length - 1));
+    if (base == null || !base.isAttack || base.accent) return null;
+    return CompingSymbol(base.kind, base.degrees, true);
+  }
   switch (text) {
     case '.':
       return const CompingSymbol(CompingKind.rest);
