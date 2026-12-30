@@ -67,6 +67,13 @@ LessonBlock? parseMark(
     'score' => _score(fields, mark, issues),
     'keyboard' => _keyboard(fields, mark, issues),
     'chart' => _chart(fields, mark, issues),
+    'check' => CheckMark(
+      line: mark.line,
+      id: fields.get<String>('id')!,
+      question: fields.get<String>('question')!,
+      criterion: fields.get<String>('criterion')!,
+      recording: fields.get<String>('recording'),
+    ),
     'audio' => AudioMark(
       line: mark.line,
       file: fields.get<String>('file')!,

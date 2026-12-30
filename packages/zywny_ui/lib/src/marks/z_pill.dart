@@ -56,7 +56,10 @@ class ZPill extends StatelessWidget {
               ),
             ),
           ZGap.horizontal(ZSpace.xs),
-          Text(label, style: t.text.label.copyWith(color: cores.text)),
+          // Com a fonte grande num telefone o rótulo quebra em vez de estourar.
+          Flexible(
+            child: Text(label, style: t.text.label.copyWith(color: cores.text)),
+          ),
         ],
       ),
     );

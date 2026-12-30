@@ -8,6 +8,7 @@ import 'course_model.dart';
 import 'field_reader.dart';
 import 'lesson_scanner.dart';
 import 'mark_parser.dart';
+import 'suggest.dart';
 import 'text_check.dart';
 import 'vocabulary.dart';
 
@@ -36,6 +37,10 @@ Future<CourseReadResult> readCourse(CourseFiles files) async {
     _LessonListCheck(head, read.lessons, read.unreadable, issues).run();
   }
   _checkExerciseIds(read.lessons.values, issues);
+  _checkRecordings(read.lessons.values, issues);
+  if (head != null) {
+    _checkCriteriaDescribed(head, read.lessons.values, issues);
+  }
 
   issues.sort();
   final hasErrors = issues.any((i) => i.isError);
@@ -51,6 +56,7 @@ Future<CourseReadResult> readCourse(CourseFiles files) async {
       intro: head.intro,
       lessons: ordered,
       chordNotation: head.chordNotation,
+      criteria: head.criteria,
     ),
     issues,
   );
@@ -114,7 +120,11 @@ class _CourseHead {
     required this.lessonLines,
     required this.lessonsLine,
     this.chordNotation,
+    this.criteria = const {},
   });
+
+  /// `criteria:` (JZ15).
+  final Map<String, String> criteria;
 
   /// `chord-notation:` do curso; `null` segue a configuração do app.
   final ChordNotation? chordNotation;
@@ -209,6 +219,7 @@ Future<_CourseHead?> _readCourseHead(
     lessonLines: fields.itemLines['lessons']!,
     lessonsLine: fields.lineOf('lessons'),
     chordNotation: _notationOf(fields.get<String>('chord-notation')),
+    criteria: fields.get<Map<String, String>>('criteria') ?? const {},
   );
 }
 
@@ -440,15 +451,22 @@ class _LessonListCheck {
   }
 }
 
-/// Id de exercício único no curso inteiro: erro nas duas linhas.
+/// Id único no curso inteiro, entre exercícios e marcas `zywny-check` (JZ15):
+/// erro nas duas linhas.
 void _checkExerciseIds(
   Iterable<_ParsedLesson> lessons,
   List<CourseIssue> sink,
 ) {
   final seen = <String, List<(String, int)>>{};
   for (final parsed in lessons) {
-    for (final spec in parsed.lesson.exercises) {
-      seen.putIfAbsent(spec.id, () => []).add((parsed.file, spec.line));
+    for (final block in parsed.lesson.blocks) {
+      final id = switch (block) {
+        ExerciseMark(:final spec) => spec.id,
+        CheckMark(:final id) => id,
+        _ => null,
+      };
+      if (id == null) continue;
+      seen.putIfAbsent(id, () => []).add((parsed.file, block.line));
     }
   }
   for (final entry in seen.entries) {
@@ -462,6 +480,54 @@ void _checkExerciseIds(
         line,
         'id de exercício repetido `${entry.key}` '
         '(também em ${others.join(', ')}).',
+      );
+    }
+  }
+}
+
+/// `recording:` do `zywny-check` (JZ15) cita um exercício do curso.
+void _checkRecordings(Iterable<_ParsedLesson> lessons, List<CourseIssue> sink) {
+  final exercises = {
+    for (final parsed in lessons)
+      for (final spec in parsed.lesson.exercises) spec.id,
+  };
+  for (final parsed in lessons) {
+    for (final mark in parsed.lesson.blocks.whereType<CheckMark>()) {
+      final recording = mark.recording;
+      if (recording == null || exercises.contains(recording)) continue;
+      final hint = suggestFor(recording, exercises);
+      FileIssues(parsed.file, sink).error(
+        mark.line,
+        '`recording` cita o exercício `$recording`, que não existe no curso'
+        '${hint != null ? ' — você quis dizer `$hint`?' : '.'}',
+      );
+    }
+  }
+}
+
+/// Critério citado sem texto em `criteria:` (JZ15): aviso, na primeira citação.
+void _checkCriteriaDescribed(
+  _CourseHead head,
+  Iterable<_ParsedLesson> lessons,
+  List<CourseIssue> sink,
+) {
+  final warned = <String>{};
+  for (final parsed in lessons) {
+    for (final block in parsed.lesson.blocks) {
+      final criterion = switch (block) {
+        ExerciseMark(:final criterion) => criterion,
+        CheckMark(:final criterion) => criterion,
+        _ => null,
+      };
+      if (criterion == null ||
+          head.criteria.containsKey(criterion) ||
+          !warned.add(criterion)) {
+        continue;
+      }
+      FileIssues(parsed.file, sink).warning(
+        block.line,
+        'o critério `$criterion` não está descrito em `criteria:` do '
+        '`course.md`.',
       );
     }
   }

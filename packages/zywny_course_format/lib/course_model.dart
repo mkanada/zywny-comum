@@ -379,6 +379,7 @@ class Course {
     required this.intro,
     required this.lessons,
     this.chordNotation,
+    this.criteria = const {},
   });
 
   final int format;
@@ -396,6 +397,10 @@ class Course {
   /// A grafia da cifra fixada pelo curso (`chord-notation:`); `null` segue a
   /// configuração do app (D-EXE-CIFRA).
   final ChordNotation? chordNotation;
+
+  /// `criteria:` (JZ15): o texto de cada critério do método, por número
+  /// (`"10.2"`). Vazio se o curso não descreve nenhum.
+  final Map<String, String> criteria;
 }
 
 @immutable
@@ -542,6 +547,28 @@ class ChartMark extends LessonBlock {
   /// Mostrar os graus (`ii7`, `V7`) em vez das cifras.
   final bool degrees;
   final String? caption;
+}
+
+/// `zywny-check` (JZ15): a autoavaliação de um critério do método, respondida
+/// com "sim" ou "ainda não". Não é exercício: não vale nota nem porcentagem.
+class CheckMark extends LessonBlock {
+  const CheckMark({
+    required int line,
+    required this.id,
+    required this.question,
+    required this.criterion,
+    this.recording,
+  }) : super(line);
+
+  /// Único no curso, junto com os ids dos exercícios.
+  final String id;
+  final String question;
+
+  /// `capítulo.número`, como no `criterion:` do exercício.
+  final String criterion;
+
+  /// O id do exercício cuja execução o aluno deve ouvir antes de responder.
+  final String? recording;
 }
 
 class ExerciseMark extends LessonBlock {

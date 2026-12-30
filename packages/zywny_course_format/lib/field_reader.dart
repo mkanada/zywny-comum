@@ -282,6 +282,7 @@ class FieldReader {
     ValueType.tempoLadder: _readTempoLadder,
     ValueType.click: _readClick,
     ValueType.criterion: _readCriterion,
+    ValueType.criteriaMap: _readCriteriaMap,
     ValueType.passMap: _readPassMap,
   };
 
@@ -730,6 +731,43 @@ class FieldReader {
       '`${v.key}` é `capítulo.número` entre aspas, como `"10.2"`'
       '${value != null ? ' (recebi `$value`${value is num ? ' sem aspas' : ''})' : ''}.',
     );
+  }
+
+  /// `criteria:` do `course.md` (JZ15): cada chave é um critério entre aspas e
+  /// cada valor, o texto dele. Junta todos os erros.
+  Object? _readCriteriaMap(_ValueRead v) {
+    final node = v.node;
+    if (node is! YamlMap || node.isEmpty) {
+      return _bad(
+        v,
+        '`${v.key}` precisa ser um mapa de critério para texto, como '
+        '`"10.2": "ii–V–I nos 12 tons"`.',
+      );
+    }
+    final out = <String, String>{};
+    var ok = true;
+    for (final entry in node.nodes.entries) {
+      final keyNode = entry.key as YamlNode;
+      final key = keyNode.value;
+      final line = v.fields.firstLine + keyNode.span.start.line;
+      if (key is! String || !_criterionPattern.hasMatch(key)) {
+        issues.error(
+          line,
+          'cada critério de `${v.key}` é `capítulo.número` entre aspas, como '
+          '`"10.2"` (recebi `$key`${key is num ? ' sem aspas' : ''}).',
+        );
+        ok = false;
+        continue;
+      }
+      final text = entry.value.value;
+      if (text is! String || text.trim().isEmpty) {
+        issues.error(line, 'o critério `$key` precisa de um texto não vazio.');
+        ok = false;
+        continue;
+      }
+      out[key] = text.trim();
+    }
+    return ok ? out : null;
   }
 
   Object? _readPassMap(_ValueRead v) {

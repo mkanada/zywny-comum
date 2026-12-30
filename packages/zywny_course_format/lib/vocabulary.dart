@@ -118,6 +118,9 @@ enum ValueType {
   /// `criterion:` (JZ14): o texto `capítulo.número`, como `"10.2"`, sempre
   /// entre aspas.
   criterion,
+
+  /// `criteria:` do `course.md` (JZ15): o mapa `"capítulo.número": texto`.
+  criteriaMap,
 }
 
 /// As palavras de `click:` (JZ07).
@@ -257,6 +260,8 @@ const kCourseKeys = <String, KeyDef>{
   // EX03 (D-EXE-CIFRA): a grafia da cifra que o curso fixa; sem a chave, vale
   // a configuração do app.
   'chord-notation': KeyDef(ValueType.option, values: ['american', 'brazilian']),
+  // JZ15: o texto de cada critério do método, para a ficha.
+  'criteria': KeyDef(ValueType.criteriaMap),
 };
 
 /// Chaves do front matter de uma lição.
@@ -308,6 +313,13 @@ final kContentMarkKeys = <String, Map<String, KeyDef>>{
     'bars': const KeyDef(ValueType.integer, min: 1, max: 400),
     'degrees': const KeyDef(ValueType.boolean, fallback: 'false'),
     'caption': _caption,
+  },
+  // JZ15: a autoavaliação de um critério.
+  'check': {
+    'id': const KeyDef(ValueType.id, required: true),
+    'question': const KeyDef(ValueType.text, required: true),
+    'criterion': const KeyDef(ValueType.criterion, required: true),
+    'recording': const KeyDef(ValueType.id),
   },
 };
 

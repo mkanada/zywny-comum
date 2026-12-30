@@ -10,7 +10,9 @@ Future<CourseReadResult> _read(List<String> exercises) => readCourse(
   MemoryCourseFiles({
     'course.md':
         '---\nformat: 1\nid: t\ntitle: T\nauthor: a\nversion: "1"\n'
-        'lessons: [a]\n---\n\nOi.\n',
+        'lessons: [a]\n'
+        // JZ15: critério citado sem texto é aviso.
+        'criteria:\n  "10.2": a\n  "10.10": b\n---\n\nOi.\n',
     'lessons/01-a.md':
         '---\nid: a\ntitle: A\n---\n\n'
         '${[for (final e in exercises) '```zywny-exercise\n$e\n```\n'].join('\n')}',
