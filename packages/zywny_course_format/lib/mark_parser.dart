@@ -10,6 +10,7 @@ import 'package:zywny_music/backing_styles.dart';
 import 'package:zywny_music/chord.dart';
 import 'package:zywny_music/chord_chart.dart';
 import 'package:zywny_music/chord_degree.dart';
+import 'package:zywny_music/chord_sequence.dart';
 import 'package:zywny_music/chord_voicing.dart';
 import 'package:zywny_music/comping_patterns.dart';
 import 'package:zywny_music/fingering.dart';
@@ -1457,8 +1458,14 @@ PlayChordSpec? _playChord(Fields f, _Head head, FileIssues issues) {
   final inversions = _chordInversions(f);
   var ok = _checkThirdInversion(f, issues, inversions, samples);
   if (!_checkVoicing(f, issues, samples)) ok = false;
+  if (!_checkVoiceOrder(f, issues, 'voicing', f.get<String>('voicing'))) {
+    ok = false;
+  }
   final range = _chordRangeOf(f, issues);
   if (!range.ok) ok = false;
+  if (ok && !_checkVoicingRegion(f, issues, chords.spec, range.range)) {
+    ok = false;
+  }
   if (!_checkBeatsAndBpm(f, issues)) ok = false;
   if (!ok) return null;
   final bpm = f.get<int>('bpm');
@@ -1470,6 +1477,7 @@ PlayChordSpec? _playChord(Fields f, _Head head, FileIssues issues) {
     chords: chords.spec,
     inversions: inversions,
     voicing: f.get<String>('voicing'),
+    voiceOrder: f.get<bool>('voice-order') ?? true,
     hand: _chordHand(f),
     split: f.get<Pitch>('split') ?? Pitch.parse('C4'),
     range: range.range,
@@ -1566,6 +1574,181 @@ bool _checkVoicing(Fields f, FileIssues issues, List<ChordSymbol> samples) {
   return ok;
 }
 
+/// `voice-order:` só vale com um molde ([molde], o da chave [key]): sem ele é
+/// erro; num molde que é conjunto de notas, um aviso, porque não muda nada.
+bool _checkVoiceOrder(Fields f, FileIssues issues, String key, String? molde) {
+  if (!f.has('voice-order')) return true;
+  if (molde == null) {
+    issues.error(
+      f.lineOf('voice-order'),
+      '`voice-order` só vale com um molde: escreva o molde em `$key`, ou '
+      'tire a chave.',
+    );
+    return false;
+  }
+  if (!kOrderedShapes.contains(kVoicingShapes[molde])) {
+    issues.warning(
+      f.lineOf('voice-order'),
+      '`$molde` não tem ordem de vozes (só ${_orderedNames()}); '
+      '`voice-order` não muda nada.',
+    );
+  }
+  return true;
+}
+
+String _orderedNames() => [
+  for (final entry in kVoicingShapes.entries)
+    if (kOrderedShapes.contains(entry.value)) '`${entry.key}`',
+].join(', ');
+
+/// O molde tem de caber, em **toda** cifra que o exercício pode pedir, na faixa
+/// em que o acorde soa ([chordRegion]): sem isso não há resposta que passe. Com
+/// a ordem das vozes, o molde não roda para caber. `false`, com o erro dado.
+bool _checkVoicingRegion(
+  Fields f,
+  FileIssues issues,
+  ChordsSpec chords,
+  NoteRange? range,
+) {
+  final voicing = f.get<String>('voicing');
+  if (voicing == null) return true;
+  final shape = kVoicingShapes[voicing]!;
+  final hand = _chordHand(f);
+  final split = f.get<Pitch>('split') ?? Pitch.parse('C4');
+  final region = chordRegion(range, hand, split);
+  final ordered = f.get<bool>('voice-order') ?? true;
+  bool fits(ChordSymbol chord, {required bool ordered}) {
+    try {
+      buildVoicing(
+        chord,
+        shape: shape,
+        inversion: Inversion.any,
+        bounds: VoicingBounds(
+          lowest: region.low,
+          highest: region.high,
+          ordered: ordered,
+        ),
+      );
+      return true;
+    } on ArgumentError {
+      return false;
+    }
+  }
+
+  final drawable = _drawableChords(chords);
+  final out = drawable.where((c) => !fits(c, ordered: ordered)).toList();
+  if (out.isEmpty) return true;
+  final advice = [
+    'alargue a faixa (`range`)',
+    if (hand != ChordHand.any) 'mude o `split`',
+    if (ordered &&
+        kOrderedShapes.contains(shape) &&
+        out.every((c) => fits(c, ordered: false)))
+      'use `voice-order: false`',
+  ];
+  final where = region.low > region.high
+      ? 'a faixa fica toda do outro lado do `split`'
+      : 'entre ${_midiName(region.low)} e ${_midiName(region.high)}'
+            '${hand == ChordHand.any ? '' : ' (com `hand: ${hand.wire}`)'}';
+  issues.error(
+    f.lineOf(f.has('range') ? 'range' : 'voicing'),
+    '`$voicing` de `${out.first.label(ChordNotation.american)}` não cabe: '
+    '$where. ${_capitalized(_orList(advice))}.',
+  );
+  return false;
+}
+
+/// Todas as cifras que o `play-chord` pode pedir: as escritas, ou as do sorteio
+/// (cada fundamental ou tom que ele pode tirar, como no app).
+List<ChordSymbol> _drawableChords(ChordsSpec spec) {
+  switch (spec) {
+    case FixedChords(:final symbols):
+      return [for (final text in symbols) ChordSymbol.parse(text)!];
+    case RandomChords():
+      final roots = spec.sequence != 'random'
+          ? _sequencedRoots(spec.sequence, spec.key, spec.count)
+          : spec.roots != null
+          ? [for (final r in spec.roots!) ChordSymbol.parse(r)!.root]
+          : spec.whiteOnly
+          ? const [0, 2, 4, 5, 7, 9, 11]
+          : [for (var pc = 0; pc < 12; pc++) pc];
+      return [
+        for (final root in roots)
+          for (final quality in spec.qualities)
+            ChordSymbol.parse(
+              '${_flatRootNames[root]}${kChordQualities[quality]}',
+            )!,
+      ];
+    case DegreeChords():
+      final start = KeySpec.parse(spec.key);
+      return [
+        for (final tonic in _sequencedRoots(
+          spec.sequence,
+          spec.key,
+          spec.count,
+        ))
+          for (final text in spec.degrees)
+            ChordDegree.parse(text)!.inKey(
+              KeySpec(
+                tonic: tonic,
+                minor: start?.minor ?? false,
+                spelling: _flatRootNames[tonic],
+              ),
+            ),
+      ];
+  }
+}
+
+/// As fundamentais (ou os tons) de uma `sequence` a partir de [key]; com a
+/// aleatória, as doze.
+List<int> _sequencedRoots(String wire, String key, int count) {
+  final sequence = switch (wire) {
+    'cycle-5' => RootSequence.cycle5,
+    'cycle-4' => RootSequence.cycle4,
+    'chromatic' => RootSequence.chromatic,
+    'whole-tone' => RootSequence.wholeTone,
+    'diatonic' => RootSequence.diatonic,
+    _ => null,
+  };
+  final start = KeySpec.parse(key);
+  if (sequence == null || start == null) {
+    return [for (var pc = 0; pc < 12; pc++) pc];
+  }
+  return rootSequence(
+    sequence,
+    from: start.tonic,
+    count: count,
+    extras: RootSequenceExtras(key: start),
+  ).toSet().toList();
+}
+
+/// As 12 fundamentais como a cifra as escreve, com bemol.
+const _flatRootNames = [
+  'C',
+  'Db',
+  'D',
+  'Eb',
+  'E',
+  'F',
+  'F#',
+  'G',
+  'Ab',
+  'A',
+  'Bb',
+  'B',
+];
+
+/// A nota de uma altura MIDI na grafia do curso (`C4`, `Bb3`).
+String _midiName(int midi) => '${_flatRootNames[midi % 12]}${midi ~/ 12 - 1}';
+
+/// "a", "a ou b", "a, b ou c".
+String _orList(List<String> items) => items.length < 2
+    ? items.join()
+    : '${items.sublist(0, items.length - 1).join(', ')} ou ${items.last}';
+
+String _capitalized(String text) =>
+    '${text[0].toUpperCase()}${text.substring(1)}';
+
 /// A faixa do exercício (`range:`, da mais grave para a mais aguda).
 ({NoteRange? range, bool ok}) _chordRangeOf(Fields f, FileIssues issues) {
   final rangeText = f.get<String>('range');
@@ -1632,6 +1815,9 @@ PlayChartSpec? _playChart(Fields f, _Head head, FileIssues issues) {
       ? null
       : _backingOf(f, backingStyleFor(pattern), grade.time, issues);
   if (f.has('backing') && backing == null) ok = false;
+  if (!_checkVoiceOrder(f, issues, 'voicing', f.get<String>('voicing'))) {
+    ok = false;
+  }
   if (!ok || pattern == null) return null;
   return _chartSpec(f, head, (
     text: grade.text,
@@ -1752,6 +1938,7 @@ PlayChartSpec _chartSpec(Fields f, _Head head, _ChartParts p) {
     swingAuto: _swingAutoOf(f),
     choruses: f.get<int>('choruses') ?? 1,
     voicing: f.get<String>('voicing'),
+    voiceOrder: f.get<bool>('voice-order') ?? true,
     split: f.get<Pitch>('split') ?? Pitch.parse('C4'),
     strict: f.get<bool>('strict') ?? true,
     omit5: f.get<bool>('omit5') ?? true,
@@ -1789,7 +1976,16 @@ TargetNotesSpec? _targetNotes(Fields f, _Head head, FileIssues issues) {
     issues,
   );
   final backingOk = !f.has('backing') || backing != null;
-  if (!grade.ok || !betweenOk || range == null || !backingOk) return null;
+  final left = f.get<String>('left');
+  final orderOk = _checkVoiceOrder(
+    f,
+    issues,
+    'left',
+    left == 'none' || left == 'root' ? null : left,
+  );
+  if (!grade.ok || !betweenOk || range == null || !backingOk || !orderOk) {
+    return null;
+  }
   return _targetSpec(f, head, (
     grade: grade,
     between: between,
@@ -1825,6 +2021,7 @@ TargetNotesSpec _targetSpec(Fields f, _Head head, _TargetParts p) {
     between: p.between,
     source: _choice(f, 'source', TargetSource.values, TargetSource.keyScale),
     left: f.get<String>('left') ?? 'none',
+    voiceOrder: f.get<bool>('voice-order') ?? true,
     registerFrom: p.range.from,
     registerTo: p.range.to,
     split: _splitOf(f),

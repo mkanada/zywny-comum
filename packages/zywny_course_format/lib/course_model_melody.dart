@@ -265,6 +265,7 @@ class TargetNotesSpec extends ExerciseSpec {
     required this.between,
     required this.source,
     required this.left,
+    this.voiceOrder = true,
     required this.registerFrom,
     required this.registerTo,
     required this.split,
@@ -316,6 +317,10 @@ class TargetNotesSpec extends ExerciseSpec {
 
   /// `none`, `root` ou o nome de um molde de voicing (`kVoicingShapes`).
   final String left;
+
+  /// `voice-order:` — o molde da esquerda, se a ordem o define, pede as notas
+  /// nessa ordem, de baixo para cima (como no `play-chord`).
+  final bool voiceOrder;
 
   /// A faixa da mão direita: as notas fora dela não contam.
   final Pitch registerFrom;

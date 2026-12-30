@@ -69,6 +69,7 @@ class PlayChordSpec extends ExerciseSpec {
     required this.omit5,
     required this.prompt,
     this.voicing,
+    this.voiceOrder = true,
     this.range,
     this.voiceLeading,
     this.bpm,
@@ -85,6 +86,10 @@ class PlayChordSpec extends ExerciseSpec {
 
   /// O nome do molde (`close`, `7-3`…); `null` não confere o molde.
   final String? voicing;
+
+  /// `voice-order:` — nos moldes em que a ordem define o molde
+  /// (`kOrderedShapes`), pede as notas nessa ordem, de baixo para cima.
+  final bool voiceOrder;
 
   final ChordHand hand;
 
@@ -113,6 +118,31 @@ class PlayChordSpec extends ExerciseSpec {
 
   /// Tempos por acorde, no modo com tempo.
   final int beats;
+
+  /// Onde o acorde pode soar, em MIDI: a [range] (ou o teclado todo), cortada
+  /// pelo [split] quando a [hand] é uma só. O leitor confere o molde nela, e o
+  /// app sorteia o voicing dentro dela. [low] passa de [high] quando a faixa
+  /// fica toda do outro lado do `split`.
+  ({int low, int high}) get region => chordRegion(range, hand, split);
+}
+
+/// A [PlayChordSpec.region] das chaves soltas (o leitor a usa antes de montar
+/// o spec).
+({int low, int high}) chordRegion(
+  NoteRange? range,
+  ChordHand hand,
+  Pitch split,
+) {
+  final low = range?.from.midi ?? kLowestPianoMidi;
+  final high = range?.to.midi ?? kHighestPianoMidi;
+  return switch (hand) {
+    ChordHand.left => (
+      low: low,
+      high: high < split.midi ? high : split.midi - 1,
+    ),
+    ChordHand.right => (low: low > split.midi ? low : split.midi, high: high),
+    ChordHand.any => (low: low, high: high),
+  };
 }
 
 /// `show:` do `play-chart` (EX11): a grade mostra as cifras ou os graus.
@@ -189,6 +219,7 @@ class PlayChartSpec extends ExerciseSpec {
     this.swing,
     this.swingAuto = false,
     this.voicing,
+    this.voiceOrder = true,
     this.keys,
     this.cycle,
     this.backing,
@@ -229,6 +260,9 @@ class PlayChartSpec extends ExerciseSpec {
 
   /// O molde do acorde (`voicing:`, como no `play-chord`), ou `null`.
   final String? voicing;
+
+  /// `voice-order:`, como no `play-chord`.
+  final bool voiceOrder;
 
   /// A nota que separa as mãos.
   final Pitch split;

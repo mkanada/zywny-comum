@@ -877,6 +877,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       fallback: 'any',
     ),
     'voicing': KeyDef(ValueType.option, values: kVoicingShapes.keys.toList()),
+    'voice-order': const KeyDef(ValueType.boolean, fallback: 'true'),
     'hand': KeyDef(
       ValueType.option,
       values: _wires(ChordHand.values),
@@ -916,6 +917,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     ),
     'split': const KeyDef(ValueType.note, fallback: 'C4'),
     'voicing': KeyDef(ValueType.option, values: kVoicingShapes.keys.toList()),
+    'voice-order': const KeyDef(ValueType.boolean, fallback: 'true'),
     'strict': const KeyDef(ValueType.boolean, fallback: 'true'),
     'omit5': const KeyDef(ValueType.boolean, fallback: 'true'),
     'strict-rhythm': const KeyDef(ValueType.boolean, fallback: 'false'),
@@ -1150,6 +1152,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       ValueType.option,
       values: ['none', 'root', ...kVoicingShapes.keys],
     ),
+    'voice-order': const KeyDef(ValueType.boolean, fallback: 'true'),
     'register': const KeyDef(ValueType.text),
     'backing': const KeyDef(ValueType.backingSpec),
   },

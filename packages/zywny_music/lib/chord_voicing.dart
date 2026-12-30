@@ -28,6 +28,16 @@ enum VoicingShape {
   splitExt,
 }
 
+/// Os moldes em que a **ordem** das notas, de baixo para cima, define o molde
+/// (D-EXE-ACORDE, JZ05): o rootless A e o B têm as mesmas classes, e o drop 2
+/// tem as do acorde fechado. Os outros são lidos como conjunto.
+const kOrderedShapes = <VoicingShape>{
+  VoicingShape.rootlessA,
+  VoicingShape.rootlessB,
+  VoicingShape.drop2,
+  VoicingShape.soWhat,
+};
+
 /// Qual nota do acorde está embaixo. `any` = qualquer inversão vale.
 enum Inversion { any, root, first, second, third }
 
@@ -40,8 +50,9 @@ class VoicingReading {
     required this.centre,
   });
 
-  /// Os moldes que batem com as classes de altura. Vários, quando o mesmo
-  /// conjunto serve a mais de um (o `close` e o `block` de quatro notas).
+  /// Os moldes que batem: pelas classes de altura ou, nos de [kOrderedShapes]
+  /// lidos com a ordem, pela sequência de baixo para cima. Vários, quando o
+  /// mesmo conjunto serve a mais de um (o `close` e o `block` de quatro notas).
   final Set<VoicingShape> shapes;
 
   /// A nota mais grave pela fundamental, a 3ª, a 5ª ou a 7ª; `any` se não é
@@ -52,14 +63,24 @@ class VoicingReading {
   final int centre;
 }
 
-/// A faixa em que um acorde cabe (a mais grave e a mais aguda, em MIDI) e,
-/// se há, o acorde anterior, para escolher o voicing mais perto dele.
+/// A faixa em que um acorde cabe (a mais grave e a mais aguda, em MIDI), se
+/// há, o acorde anterior, para escolher o voicing mais perto dele, e se a
+/// ordem dos moldes de [kOrderedShapes] vale.
 class VoicingBounds {
-  const VoicingBounds({required this.lowest, required this.highest, this.near});
+  const VoicingBounds({
+    required this.lowest,
+    required this.highest,
+    this.near,
+    this.ordered = true,
+  });
 
   final int lowest;
   final int highest;
   final List<int>? near;
+
+  /// Com falso, um molde de [kOrderedShapes] pode sair em outra rotação, como
+  /// os outros (`voice-order: false`).
+  final bool ordered;
 }
 
 /// Constrói alturas MIDI concretas para o acorde, de [lowest] a [highest].
@@ -73,6 +94,11 @@ class VoicingBounds {
 /// a 7ª; no `drop2`, a 5ª, que desce uma oitava. Num molde sem a nota pedida,
 /// fica a primeira nota do molde embaixo. O molde `tenth` cai para a
 /// fundamental mais a 7ª se a 10ª não couber.
+///
+/// Nos moldes de [kOrderedShapes], o voicing sai na ordem do molde (no drop 2,
+/// com [Inversion.any], numa das quatro posições dele; [Inversion.root] é a de
+/// sempre, com a 5ª embaixo). Com [VoicingBounds.ordered] falso, a ordem não
+/// vale.
 List<int> buildVoicing(
   ChordSymbol chord, {
   VoicingShape shape = VoicingShape.close,
@@ -89,11 +115,11 @@ List<int> buildVoicing(
       'não tem a nota que o molde pede.',
     );
   }
-  final voicings = _placements(chord, offsets, (
+  final voicings = _voicingsOf(chord, offsets, (
     shape: shape,
     inversion: inversion,
     range: (lowest: lowest, highest: highest),
-  ));
+  ), ordered: bounds.ordered);
   if (voicings.isEmpty) {
     if (shape == VoicingShape.tenth) {
       return buildVoicing(
@@ -138,15 +164,37 @@ int voiceLeadingDistance(List<int> a, List<int> b) {
   return total;
 }
 
+/// As ordens que valem para um molde de [kOrderedShapes], em classes de altura
+/// de baixo para cima; a primeira é a do molde como o [buildVoicing] a escreve.
+/// O drop 2 tem quatro (uma por posição do acorde fechado); os outros, uma.
+/// Vazia se o molde não tem ordem ou o acorde não tem o que ele pede.
+List<List<int>> voicingOrders(ChordSymbol chord, VoicingShape shape) => [
+  for (final stack in _orderedStacks(chord, shape))
+    [for (final o in stack) _mod12(chord.root + o)],
+];
+
 /// Lê um conjunto de notas tocadas: quais moldes batem, a inversão e o
-/// centro da região. Não exige que o conjunto seja um voicing do app.
-VoicingReading readVoicing(List<int> pitches, ChordSymbol chord) {
+/// centro da região. Não exige que o conjunto seja um voicing do app. Com
+/// [ordered], os moldes de [kOrderedShapes] pedem a sequência de baixo para
+/// cima, sem nota dobrada; sem ele, só o conjunto, como os outros.
+VoicingReading readVoicing(
+  List<int> pitches,
+  ChordSymbol chord, {
+  bool ordered = true,
+}) {
   final sorted = [...pitches]..sort();
   final played = {for (final p in sorted) p % 12};
   final shapes = <VoicingShape>{};
   for (final shape in VoicingShape.values) {
     final offsets = _shapeOffsets(chord, shape);
     if (offsets == null) continue;
+    if (ordered && kOrderedShapes.contains(shape)) {
+      final sequence = [for (final p in sorted) p % 12];
+      if (voicingOrders(chord, shape).any((o) => _sameOrder(o, sequence))) {
+        shapes.add(shape);
+      }
+      continue;
+    }
     final expected = {for (final o in offsets) _mod12(chord.root + o)};
     final bass = chord.bass;
     if (bass != null) expected.add(bass);
@@ -222,32 +270,49 @@ List<int>? _shapeOffsets(ChordSymbol chord, VoicingShape shape) {
   };
 }
 
-/// 3-5-7-9 (A) ou 7-9-3-5 (B), de baixo para cima. Na m7b5 falta a 9ª
-/// (Rawlins, cap. 6); na dominante, a 13ª entra no lugar da 5ª; no acorde de
-/// 6ª, a 6ª é a sétima do molde.
+/// 3-5-7-9 (A) ou 7-9-3-5 (B), de baixo para cima. A tensão da cifra entra no
+/// lugar da nota natural ([_ninth], [_thirteenth]). Na m7b5 é a fundamental que
+/// ocupa o lugar da 9ª (3-5-7-1 ou 7-1-3-5); na dominante, a 13ª entra no
+/// lugar da 5ª; no acorde de 6ª, a 6ª é a sétima do molde.
 List<int>? _rootless(ChordSymbol chord, bool a) {
   final third = chord.third;
   final seventh = chord.seventh;
   if (third == null || seventh == null) return null;
   final fifth = chord.fifth;
   final quality = chord.quality;
-  final halfDim = quality == ChordQuality.halfDiminished7;
-  final dominant =
-      quality == ChordQuality.dominant7 ||
-      quality == ChordQuality.dominant7sus4;
-  final sixth =
-      quality == ChordQuality.major6 || quality == ChordQuality.minor6;
-  if (a) {
-    if (halfDim) return [third, fifth, seventh];
-    if (dominant) return [third, 9, seventh, 14];
-    if (sixth) return [third, fifth, 9, 14];
-    return [third, fifth, seventh, 14];
+  final ninth = _ninth(chord);
+  if (quality == ChordQuality.halfDiminished7) {
+    return a
+        ? [third, fifth, seventh, 12]
+        : [seventh, 12, third + 12, fifth + 12];
   }
-  if (halfDim) return [seventh, third + 12, fifth + 12];
-  if (dominant) return [seventh, 14, third + 12, 21];
-  if (sixth) return [9, 14, third + 12, fifth + 12];
-  return [seventh, 14, third + 12, fifth + 12];
+  if (quality == ChordQuality.dominant7 ||
+      quality == ChordQuality.dominant7sus4) {
+    final thirteenth = _thirteenth(chord);
+    return a
+        ? [third, thirteenth, seventh, ninth]
+        : [seventh, ninth, third + 12, thirteenth + 12];
+  }
+  // No acorde de 6ª a sétima do molde é a própria 6ª: a mesma conta.
+  return a
+      ? [third, fifth, seventh, ninth]
+      : [seventh, ninth, third + 12, fifth + 12];
 }
+
+/// A 9ª do voicing, em semitons: a b9 ou a #9 da cifra (com as duas, como no
+/// `alt`, a b9), senão a natural. A alterada vence o `13(b9)`.
+int _ninth(ChordSymbol chord) {
+  if (chord.tensions.contains(ChordTension.flat9)) return 13;
+  if (chord.tensions.contains(ChordTension.sharp9)) return 15;
+  return 14;
+}
+
+/// A 13ª da dominante: b13 (ou #5, ou `alt`, que a tem), senão a natural.
+int _thirteenth(ChordSymbol chord) =>
+    chord.tensions.contains(ChordTension.flat13) ||
+        chord.tensions.contains(ChordTension.sharp5)
+    ? 8
+    : 9;
 
 /// Quatro notas empilhadas em 4ª, pegando as notas da escala do acorde:
 /// dórico para a menor com sétima, mixolídio para a dominante, lídio para a
@@ -304,6 +369,17 @@ List<int>? _splitExt(ChordSymbol chord) {
   return [0, third, seventh, ...upper];
 }
 
+/// Os voicings do molde que cabem: na ordem dele, se ela vale; senão, em
+/// qualquer rotação que o [_placements] aceite.
+List<List<int>> _voicingsOf(
+  ChordSymbol chord,
+  List<int> offsets,
+  ({VoicingShape shape, Inversion inversion, TranspositionRange range}) spec, {
+  required bool ordered,
+}) => ordered && kOrderedShapes.contains(spec.shape)
+    ? _orderedPlacements(chord, spec.shape, spec.inversion, spec.range)
+    : _placements(chord, offsets, spec);
+
 /// Os voicings do molde com a fundamental (ou a nota pedida) no baixo, de
 /// [lowest] a [highest]. Cada um é a lista de alturas MIDI, de baixo para
 /// cima.
@@ -353,6 +429,107 @@ List<List<int>> _placements(
     }
   }
   return result;
+}
+
+/// As pilhas (semitons a partir da fundamental, de baixo para cima) de um molde
+/// de [kOrderedShapes], já com o baixo da barra: se ele é nota do molde, a
+/// pilha roda até ele ficar embaixo; senão, entra por baixo.
+List<List<int>> _orderedStacks(ChordSymbol chord, VoicingShape shape) {
+  if (!kOrderedShapes.contains(shape)) return const [];
+  final offsets = _shapeOffsets(chord, shape);
+  if (offsets == null) return const [];
+  final stacks = shape == VoicingShape.drop2
+      ? _drop2Stacks(chord)
+      : [
+          [...offsets]..sort(),
+        ];
+  final bass = chord.bass;
+  if (bass == null) return stacks;
+  final rel = _mod12(bass - chord.root);
+  if (shape == VoicingShape.drop2) {
+    final onBass = [
+      for (final stack in stacks)
+        if (_mod12(stack.first) == rel) stack,
+    ];
+    if (onBass.isNotEmpty) return onBass;
+  }
+  return [for (final stack in stacks) _onBass(stack, rel)];
+}
+
+/// [stack] com o baixo [rel] (0 a 11) embaixo.
+List<int> _onBass(List<int> stack, int rel) {
+  final at = stack.indexWhere((o) => _mod12(o) == rel);
+  if (at < 0) {
+    final extra = stack.first - _mod12(stack.first - rel);
+    return [extra, ...stack];
+  }
+  final rotated = [stack[at]];
+  for (final note in [...stack.sublist(at + 1), ...stack.sublist(0, at)]) {
+    var above = note;
+    while (above <= rotated.last) {
+      above += 12;
+    }
+    rotated.add(above);
+  }
+  return rotated;
+}
+
+/// O drop 2 de cada posição do acorde fechado de quatro notas: a segunda voz
+/// de cima desce uma oitava. A primeira é a do acorde em posição fundamental
+/// (a 5ª embaixo).
+List<List<int>> _drop2Stacks(ChordSymbol chord) {
+  final close = [0, chord.third!, chord.fifth, chord.seventh!]..sort();
+  return [
+    for (var k = 0; k < 4; k++)
+      if ([...close.sublist(k), for (final n in close.sublist(0, k)) n + 12]
+          case final turned)
+        [turned[2] - 12, turned[0], turned[1], turned[3]],
+  ];
+}
+
+/// Os voicings de um molde de [kOrderedShapes] de [range], na ordem do molde.
+/// A [inversion] só escolhe entre as posições do drop 2: nos outros, a ordem é
+/// uma.
+List<List<int>> _orderedPlacements(
+  ChordSymbol chord,
+  VoicingShape shape,
+  Inversion inversion,
+  TranspositionRange range,
+) {
+  var stacks = _orderedStacks(chord, shape);
+  if (shape == VoicingShape.drop2 && chord.bass == null) {
+    final wanted = switch (inversion) {
+      Inversion.root => chord.fifth,
+      Inversion.first => chord.third,
+      Inversion.second => chord.fifth,
+      Inversion.third => chord.seventh,
+      Inversion.any => null,
+    };
+    if (wanted != null) {
+      stacks = [
+        for (final stack in stacks)
+          if (_mod12(stack.first) == _mod12(wanted)) stack,
+      ];
+    }
+  }
+  final result = <List<int>>[];
+  for (final stack in stacks) {
+    final span = stack.last - stack.first;
+    final bassPitchClass = _mod12(chord.root + stack.first);
+    for (var m = range.lowest; m + span <= range.highest; m++) {
+      if (_mod12(m) != bassPitchClass) continue;
+      result.add([for (final o in stack) m + o - stack.first]);
+    }
+  }
+  return result;
+}
+
+bool _sameOrder(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 /// A nota que um molde põe embaixo por conta própria (quando a inversão é a
