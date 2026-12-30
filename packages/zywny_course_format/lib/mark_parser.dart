@@ -12,6 +12,7 @@ import 'package:zywny_music/chord_chart.dart';
 import 'package:zywny_music/chord_degree.dart';
 import 'package:zywny_music/chord_sequence.dart';
 import 'package:zywny_music/chord_voicing.dart';
+import 'package:zywny_music/click_plan.dart';
 import 'package:zywny_music/comping_patterns.dart';
 import 'package:zywny_music/fingering.dart';
 import 'package:zywny_music/note_name.dart';
@@ -413,8 +414,63 @@ ExerciseSpec? _parseExercise(
   _checkBalanceVoice(type, f, issues);
   if (f.failed) return null;
   final spec = _buildExercise(type, f, mark, issues);
+  if (spec != null) _clickRules(spec, f, issues);
   return issues.errorCount > before ? null : spec;
 }
+
+/// `click:` (JZ07): não vale com `metronome:`; `2-4` só em 4/4 (o compasso de
+/// uma partitura em arquivo ou ABC só o Verovio sabe: quem o confere é o app, ao
+/// abrir a rodada, e o `--render`); sem andamento não tem efeito (aviso).
+void _clickRules(ExerciseSpec spec, Fields f, FileIssues issues) {
+  if (!f.has('click')) return;
+  if (f.has('metronome')) {
+    issues.error(
+      f.lineOf('click'),
+      '`click` e `metronome` não valem juntos: fique com o `click` (`all` é o '
+      '`metronome: true`, e `none` é o `false`).',
+    );
+  }
+  if (_clickWithoutTempo(spec) case final reason?) {
+    issues.warning(
+      f.lineOf('click'),
+      '`click` não tem efeito $reason, ou tire `click`.',
+    );
+    return;
+  }
+  if (spec.click != const ClickPlan.twoAndFour()) return;
+  final time = switch (spec) {
+    RhythmSpec(:final time) => time,
+    PlayChartSpec(:final time) => time,
+    TargetNotesSpec(:final time) => time,
+    FollowFormSpec(:final time) => time,
+    _ => null,
+  };
+  if (time != null && time != '4/4' && time != 'C') {
+    issues.error(
+      f.lineOf('click'),
+      '`click: 2-4` só vale em 4/4, e o exercício é em $time: use `all` ou '
+      '`farol`.',
+    );
+  }
+  if (spec case PlayChordSpec(:final beats) when beats != 4) {
+    issues.error(
+      f.lineOf('click'),
+      '`click: 2-4` só vale em 4/4, e cada acorde dura $beats tempos: use '
+      '`beats: 4`, `all` ou `farol`.',
+    );
+  }
+}
+
+/// Por que o exercício não tem andamento onde o `click` soar; `null` se tem.
+String? _clickWithoutTempo(ExerciseSpec spec) => switch (spec) {
+  PlayScoreSpec(:final mode) || PlayPatternSpec(:final mode)
+      when !mode.hasTempo =>
+    'no modo espera: use `mode: realtime`',
+  PlayChordSpec(bpm: null) => 'sem andamento: ponha `bpm`',
+  HarmonizeSpec(mode: HarmonizeMode.degrees) =>
+    'no modo `degrees`: use `mode: play`',
+  _ => null,
+};
 
 /// O tipo do exercício (a chave `type`); `null` se falta ou não existe, com o
 /// erro já dado.
@@ -946,6 +1002,7 @@ ExerciseSpec? _playScoreSpec(Fields f, _Head head, FileIssues issues) {
   }
   if (!_playScoreSwingRules(f, mode, source, issues)) return null;
   return PlayScoreSpec(
+    click: f.get<ClickPlan>('click'),
     id: id,
     title: title,
     pass: _pass(pass),
@@ -1218,6 +1275,7 @@ PlayPatternSpec _playPatternSpec(
   List<int> motif,
 ) {
   return PlayPatternSpec(
+    click: f.get<ClickPlan>('click'),
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),
@@ -1469,6 +1527,7 @@ PlayChordSpec? _playChord(Fields f, _Head head, FileIssues issues) {
   if (!ok) return null;
   final bpm = f.get<int>('bpm');
   return PlayChordSpec(
+    click: f.get<ClickPlan>('click'),
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),
@@ -2024,6 +2083,7 @@ bool _chartRules(
 
 PlayChartSpec _chartSpec(Fields f, _Head head, _ChartParts p) {
   return PlayChartSpec(
+    click: f.get<ClickPlan>('click'),
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),
@@ -2106,6 +2166,7 @@ typedef _TargetParts = ({
 
 TargetNotesSpec _targetSpec(Fields f, _Head head, _TargetParts p) {
   return TargetNotesSpec(
+    click: f.get<ClickPlan>('click'),
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),
@@ -2273,6 +2334,7 @@ typedef _FollowParts = ({
 
 FollowFormSpec _followSpec(Fields f, _Head head, _FollowParts p) {
   return FollowFormSpec(
+    click: f.get<ClickPlan>('click'),
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),
@@ -3044,6 +3106,7 @@ RhythmSpec? _rhythm(Fields f, _Head head, FileIssues issues) {
   final measures = r.checkMeasures();
   if (!r.ok) return null;
   return RhythmSpec(
+    click: f.get<ClickPlan>('click'),
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),
@@ -3514,6 +3577,7 @@ HarmonizeSpec? _harmonize(Fields f, _Head head, FileIssues issues) {
   if (!patternRead.ok) ok = false;
   if (!ok) return null;
   return HarmonizeSpec(
+    click: f.get<ClickPlan>('click'),
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),
@@ -3757,6 +3821,7 @@ bool _leadStyleRules(Fields f, FileIssues issues) {
 
 PlayLeadSheetSpec _leadSheetSpec(Fields f, _Head head) {
   return PlayLeadSheetSpec(
+    click: f.get<ClickPlan>('click'),
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),
@@ -3788,6 +3853,7 @@ EchoSpec? _echo(Fields f, _Head head, FileIssues issues) {
   final range = src.range;
   if (!ok || range == null) return null;
   return EchoSpec(
+    click: f.get<ClickPlan>('click'),
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),

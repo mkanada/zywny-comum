@@ -83,6 +83,7 @@ enum EchoRhythm implements WireEnum {
 /// [measures] compassos de "OUÇA" e outros tantos de "TOQUE".
 class EchoSpec extends ExerciseSpec {
   const EchoSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,
@@ -299,6 +300,7 @@ enum PatternSource implements WireEnum {
 /// qualquer tom, com o dedilhado e as articulações que o padrão pede.
 class PlayPatternSpec extends ExerciseSpec {
   const PlayPatternSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,

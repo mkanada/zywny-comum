@@ -5,6 +5,7 @@ import 'course_issue.dart';
 import 'course_model.dart';
 
 import 'package:zywny_music/chord_voicing.dart';
+import 'package:zywny_music/click_plan.dart';
 import 'package:zywny_music/note_name.dart';
 
 import 'suggest.dart';
@@ -276,6 +277,7 @@ class FieldReader {
     ValueType.enterSpec: _readEnterSpec,
     ValueType.quizQuestions: _readQuizQuestions,
     ValueType.tempoLadder: _readTempoLadder,
+    ValueType.click: _readClick,
     ValueType.passMap: _readPassMap,
   };
 
@@ -646,6 +648,35 @@ class FieldReader {
       v,
       '`tempo-ladder` precisa ser um mapa, como '
       '`{from: 60, to: 96, step: 4, back: 8}`.',
+    );
+  }
+
+  /// JZ07: a palavra ou o mapa `{on, off}` de `click:`, já como [ClickPlan].
+  Object? _readClick(_ValueRead v) {
+    final node = v.node;
+    if (node is YamlMap) {
+      final map = _readSub(v, node, kClickMapKeys, 'em `click`');
+      final on = map.get<int>('on'), off = map.get<int>('off');
+      if (map.failed || on == null || off == null) return null;
+      return ClickPlan.onOff(on, off);
+    }
+    final value = v.value;
+    switch (value) {
+      case 'all':
+        return const ClickPlan.all();
+      case '2-4':
+        return const ClickPlan.twoAndFour();
+      case 'farol':
+        return const ClickPlan.beacon();
+      case 'none':
+        return const ClickPlan.none();
+    }
+    final hint = value is String ? suggestFor(value, kClickWords) : null;
+    return _bad(
+      v,
+      '`click` aceita ${kClickWords.join(', ')} ou um mapa como '
+      '`{on: 4, off: 4}`${value != null ? '; recebi `$value`' : ''}'
+      '${hint != null ? ' — você quis dizer `$hint`?' : '.'}',
     );
   }
 

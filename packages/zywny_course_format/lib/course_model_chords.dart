@@ -57,6 +57,7 @@ class DegreeChords extends ChordsSpec {
 /// confere as notas e o que mais o exercício pedir (EX02).
 class PlayChordSpec extends ExerciseSpec {
   const PlayChordSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,
@@ -203,6 +204,7 @@ class BackingSpec {
 /// da biblioteca (`progression`); o molde, da biblioteca ou escrito (`pattern`).
 class PlayChartSpec extends ExerciseSpec {
   const PlayChartSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,

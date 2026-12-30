@@ -56,6 +56,7 @@ class FileMelody extends MelodySource {
 /// acordes) e `by-ear` (ouvir a melodia e tocar só os acordes).
 class HarmonizeSpec extends ExerciseSpec {
   const HarmonizeSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,
@@ -142,6 +143,7 @@ enum LeadMelody implements WireEnum {
 /// direita, nos estilos que pedem). [file] é o `.musicxml` do autor.
 class PlayLeadSheetSpec extends ExerciseSpec {
   const PlayLeadSheetSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,
@@ -253,6 +255,7 @@ enum TargetSource implements WireEnum {
 /// molde de voicing (`shell-17`, `7-3`…), na esquerda, por troca de acorde.
 class TargetNotesSpec extends ExerciseSpec {
   const TargetNotesSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,
@@ -418,6 +421,7 @@ class FollowEnter {
 /// depende de [mode]. As chaves que valem só num modo ficam nulas nos outros.
 class FollowFormSpec extends ExerciseSpec {
   const FollowFormSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,

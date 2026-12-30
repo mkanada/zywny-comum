@@ -2,6 +2,7 @@ import 'package:meta/meta.dart';
 
 import 'package:zywny_music/backing_styles.dart';
 import 'package:zywny_music/chord.dart';
+import 'package:zywny_music/click_plan.dart';
 import 'package:zywny_music/comping_patterns.dart';
 import 'package:zywny_music/note_name.dart';
 import 'package:zywny_music/rhythm_grooves.dart';
@@ -681,6 +682,7 @@ sealed class ExerciseSpec {
     required this.title,
     required this.pass,
     required this.line,
+    this.click,
   });
 
   ExerciseType get type;
@@ -691,4 +693,8 @@ sealed class ExerciseSpec {
 
   /// Linha da marca no arquivo da lição.
   final int line;
+
+  /// `click:` (JZ07), nos tipos com tempo; `null` sem a chave: o clique é o
+  /// padrão do tipo.
+  final ClickPlan? click;
 }

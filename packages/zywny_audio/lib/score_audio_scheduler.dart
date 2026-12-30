@@ -178,6 +178,11 @@ class ScoreAudioScheduler extends Cubit<SchedulerState> {
   /// metrônomo nem contagem.
   List<Beat> beats = const [];
 
+  /// Os cliques que o metrônomo toca quando não são todos os de [beats] (o
+  /// `click:` do exercício, JZ07), em ordem de tempo; a contagem inicial segue
+  /// inteira, por [beats]. `null`: toca os de [beats].
+  List<Beat>? clickBeats;
+
   /// Metrônomo ligado (o campo [SchedulerState.metronomeOn]).
   bool get metronomeOn => state.metronomeOn;
   set metronomeOn(bool on) => _emitir(state.copyWith(metronomeOn: on));
@@ -741,7 +746,7 @@ class ScoreAudioScheduler extends Cubit<SchedulerState> {
     double? stopAt,
     double? floor,
   ) {
-    for (final b in beats) {
+    for (final b in clickBeats ?? beats) {
       if (b.ms >= window.hi) break;
       if (stopAt != null && b.ms >= stopAt) break;
       if (b.ms >= window.lo && (floor == null || b.ms >= floor)) {

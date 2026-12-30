@@ -85,6 +85,7 @@ enum SustainSpan implements WireEnum {
 
 class PlayScoreSpec extends ExerciseSpec {
   const PlayScoreSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,

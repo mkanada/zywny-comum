@@ -104,7 +104,22 @@ enum ValueType {
 
   /// `tempo-ladder:` do `pass` (EX22): o mapa `{from, to, step, back}`.
   tempoLadder,
+
+  /// `click:` dos exercícios com tempo (JZ07): `all`, `2-4`, `farol`, `none`
+  /// ou o mapa `{on, off}`.
+  click,
 }
+
+/// As palavras de `click:` (JZ07).
+const kClickWords = ['all', '2-4', 'farol', 'none'];
+
+/// O mapa `{on, off}` do `click:`, em compassos.
+const kClickMapKeys = <String, KeyDef>{
+  'on': KeyDef(ValueType.integer, required: true, min: 1, max: 32),
+  'off': KeyDef(ValueType.integer, required: true, min: 1, max: 32),
+};
+
+const _click = KeyDef(ValueType.click);
 
 @immutable
 class KeyDef {
@@ -752,6 +767,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     ),
   },
   ExerciseType.rhythm: {
+    'click': _click,
     'time': _figureTime,
     'figures': const KeyDef(ValueType.figureList, minItems: 1),
     'measures': const KeyDef(ValueType.integer, min: 1, max: 8, fallback: '4'),
@@ -773,6 +789,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'count': const KeyDef(ValueType.integer, min: 1, max: 40, fallback: '8'),
   },
   ExerciseType.playScore: {
+    'click': _click,
     'abc': _abc,
     'file': const KeyDef(ValueType.path, extensions: kPlayScoreExtensions),
     'hand': KeyDef(
@@ -881,6 +898,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'bpm': const KeyDef(ValueType.integer, min: 40, max: 200),
   },
   ExerciseType.playChord: {
+    'click': _click,
     'chords': const KeyDef(ValueType.chordsSpec, required: true, minItems: 1),
     'inversion': KeyDef(
       ValueType.optionOrList,
@@ -915,6 +933,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
   // EX11: a grade, o molde e o juiz. O `chart` e o `pattern` são texto ou
   // mapa (`chartSpec` e `patternSpec`); o resto é como no `play-chord`.
   ExerciseType.playChart: {
+    'click': _click,
     'chart': const KeyDef(ValueType.chartSpec, required: true),
     'key': _key,
     'time': _time,
@@ -949,6 +968,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     ),
   },
   ExerciseType.playPattern: {
+    'click': _click,
     'pattern': KeyDef(
       ValueType.option,
       required: true,
@@ -1077,6 +1097,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
   // notas; `notes`, `figures`, `leaps` e `start` não valem com `licks` (o leitor
   // confere).
   ExerciseType.echo: {
+    'click': _click,
     'source': const KeyDef(ValueType.echoSource, required: true),
     'notes': const KeyDef(ValueType.integer, min: 1, max: 12, fallback: '4'),
     'figures': const KeyDef(
@@ -1125,6 +1146,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
   // acorde pode ser e onde ele troca. `mode` e `technique` são conferidos no
   // leitor (o `reharmonize` ainda não roda); o molde (`pattern`) também.
   ExerciseType.harmonize: {
+    'click': _click,
     'mode': KeyDef(
       ValueType.option,
       values: _wires(HarmonizeMode.values),
@@ -1148,6 +1170,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
   // `source`), a mão esquerda (`left`) e a faixa da direita (`register`). Sem
   // `fallback` nas que o leitor decide sozinho, para saber o que o autor pôs.
   ExerciseType.targetNotes: {
+    'click': _click,
     'chart': const KeyDef(ValueType.chartSpec, required: true),
     'key': _key,
     'time': _time,
@@ -1208,6 +1231,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'choices': const KeyDef(ValueType.integer, min: 2, max: 6, fallback: '4'),
   },
   ExerciseType.followForm: {
+    'click': _click,
     'mode': KeyDef(
       ValueType.option,
       required: true,
@@ -1261,6 +1285,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
   // `abc`, o tom por rodada (`keys`, `cycle`, `key-start`) e a base (`backing`)
   // estão no formato; o leitor os recusa com "ainda não roda" (ver o EX17).
   ExerciseType.playLeadSheet: {
+    'click': _click,
     'file': const KeyDef(ValueType.path, extensions: kScoreExtensions),
     'abc': _abc,
     'pattern': const KeyDef(ValueType.text, fallback: 'block'),

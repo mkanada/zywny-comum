@@ -63,6 +63,7 @@ class NameNoteSpec extends ExerciseSpec {
 
 class RhythmSpec extends ExerciseSpec {
   const RhythmSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,
