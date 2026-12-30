@@ -342,8 +342,8 @@ class TargetNotesSpec extends ExerciseSpec {
 }
 
 /// `mode:` do `follow-form` (EX20): como o aluno acompanha a forma. `where`,
-/// `enter` e `cues` rodam; os outros três estão no formato e o leitor os recusa
-/// até o passe que os traz.
+/// `enter`, `cues`, `break` e `trading` (JZ17) rodam; `intro-outro` está no
+/// formato e o leitor o recusa até o passe que o traz.
 enum FollowMode implements WireEnum {
   where('where'),
   enter('enter'),
@@ -353,6 +353,19 @@ enum FollowMode implements WireEnum {
   trading('trading');
 
   const FollowMode(this.wire);
+
+  @override
+  final String wire;
+}
+
+/// `break-task:` do modo `break` (JZ17): o que o aluno faz enquanto a base para.
+/// `silent` pede silêncio (um ataque na pausa é a volta errada); `solo` deixa
+/// tocar o que quiser.
+enum BreakTask implements WireEnum {
+  silent('silent'),
+  solo('solo');
+
+  const BreakTask(this.wire);
 
   @override
   final String wire;
@@ -443,6 +456,9 @@ class FollowFormSpec extends ExerciseSpec {
     this.swingAuto = false,
     this.enter,
     this.pattern,
+    this.breakBars,
+    this.breakTask = BreakTask.silent,
+    this.tradeBars = 4,
     this.keys,
     this.cycle,
     this.backing,
@@ -497,6 +513,18 @@ class FollowFormSpec extends ExerciseSpec {
 
   /// `cues`: o molde de comping que o aluno segue, como no `play-chart`.
   final CompingPattern? pattern;
+
+  /// `break` (JZ17): os compassos da execução (contando do 1, através das
+  /// voltas) em que a base para; `null` são os dois últimos de cada volta menos
+  /// a última.
+  final MeasureRange? breakBars;
+
+  /// `break`: o que o aluno faz na pausa.
+  final BreakTask breakTask;
+
+  /// `trading`: de quantos em quantos compassos o aluno e a bateria se revezam
+  /// (4 ou 8); o aluno começa.
+  final int tradeBars;
 
   /// `keys:`, `cycle:` e `key-start:` (EX05): a grade é transposta em cada rodada.
   final KeyChoice? keys;

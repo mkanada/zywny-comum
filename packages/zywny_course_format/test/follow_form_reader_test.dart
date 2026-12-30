@@ -1,7 +1,7 @@
 // EX20 — o `follow-form` na leitura: o modo, a grade (como no `play-chart`), as
 // chaves de cada modo (`questions`, `enter`, `cues` com o `pattern`) e os erros
-// de combinação. Os modos que ainda não rodam (`intro-outro`, `break`,
-// `trading`) são recusados com "ainda não roda".
+// de combinação; a pausa e as trocas (JZ17). O modo que ainda não roda
+// (`intro-outro`) é recusado com "ainda não roda".
 import 'package:test/test.dart';
 
 import 'package:zywny_course_format/course_files.dart';
@@ -35,6 +35,8 @@ FollowFormSpec _only(CourseReadResult result) =>
 void main() {
   _parte14();
   _parte15();
+  _parte16();
+  _parte17();
 }
 
 void _parte1() {
@@ -464,7 +466,7 @@ void _parte14() {
 // Testes: follow-form: modos ainda não rodam
 void _parte15() {
   group('follow-form: modos ainda não rodam', () {
-    for (final mode in ['intro-outro', 'break', 'trading']) {
+    for (final mode in ['intro-outro']) {
       test('`mode: $mode` é recusado', () async {
         final result = await _read('''
 ```zywny-exercise
@@ -496,5 +498,120 @@ pass: {accuracy: 70}
 ''');
       expect(_messages(result), contains('você quis dizer `where`'));
     });
+  });
+}
+
+String _pause(String mode, String extra, {String accuracy = 'accuracy: 70'}) =>
+    '''
+```zywny-exercise
+id: x
+type: follow-form
+title: X
+mode: $mode
+chart: {progression: blues-12, key: F}
+$extra
+pass: {$accuracy}
+```
+''';
+
+// JZ17 — `mode: break`.
+void _parte16() {
+  group('follow-form: break', () {
+    test('os padrões: dois últimos compassos e silêncio', () async {
+      final result = await _read(_pause('break', ''));
+      expect(_messages(result), isEmpty);
+      final spec = _only(result);
+      expect(spec.mode, FollowMode.breakBars);
+      expect(spec.breakBars, isNull);
+      expect(spec.breakTask, BreakTask.silent);
+      expect(spec.choruses, 2);
+    });
+
+    test('a pausa pela execução e o solo', () async {
+      final result = await _read(
+        _pause('break', 'break-bars: 9-24\nbreak-task: solo\nchoruses: 3'),
+      );
+      expect(_messages(result), isEmpty);
+      final spec = _only(result);
+      expect((spec.breakBars!.from, spec.breakBars!.to), (9, 24));
+      expect(spec.breakTask, BreakTask.solo);
+    });
+
+    for (final (name, extra, message) in [
+      ('a pausa sem volta', 'break-bars: 9-24', 'não cabe: a execução tem 24'),
+      ('a pausa além do fim', 'break-bars: 30-31', 'não cabe'),
+      ('sem pausa e uma volta só', 'choruses: 1', 'sem `break-bars`'),
+      ('faixa ao contrário', 'break-bars: "8-4"', 'faixa crescente'),
+      ('tarefa que não existe', 'break-task: cantar', 'silent'),
+      ('split', 'split: C4', '`split` não vale'),
+      ('trade-bars no break', 'trade-bars: 4', 'só vale com `mode: trading`'),
+    ]) {
+      test('erro: $name', () async {
+        final result = await _read(_pause('break', extra));
+        expect(_messages(result), contains(message));
+        expect(result.course, isNull);
+      });
+    }
+
+    for (final key in ['steadiness: 40', 'swing: "55-65"', 'choruses: 2']) {
+      test('erro: o medidor `$key` não se mede aqui', () async {
+        final result = await _read(
+          _pause('break', '', accuracy: 'accuracy: 70, $key'),
+        );
+        expect(_messages(result), contains('não vale com `mode: break`'));
+        expect(result.course, isNull);
+      });
+    }
+
+    test('break-task fora do break', () async {
+      final result = await _read(_pause('where', 'break-task: solo'));
+      expect(_messages(result), contains('só vale com `mode: break`'));
+    });
+  });
+}
+
+// JZ17 — `mode: trading`.
+void _parte17() {
+  group('follow-form: trading', () {
+    test('de 4 por padrão, e de 8', () async {
+      final four = await _read(_pause('trading', 'backing: drums'));
+      expect(_messages(four), isEmpty);
+      expect(_only(four).tradeBars, 4);
+      final eight = await _read(
+        _pause('trading', 'backing: drums\ntrade-bars: 8'),
+      );
+      expect(_messages(eight), isEmpty);
+      expect(_only(eight).tradeBars, 8);
+    });
+
+    for (final (name, extra, message) in [
+      ('sem base', '', 'pede a bateria'),
+      (
+        'base sem bateria',
+        'backing: {drums: false, bass: walking}',
+        'pede a bateria',
+      ),
+      ('troca que não existe', 'backing: drums\ntrade-bars: 6', '`trade-bars`'),
+      (
+        'sem vez da bateria',
+        'backing: drums\ntrade-bars: 8\nchoruses: 1\nchart: "| C | F |"',
+        'não sobra vez',
+      ),
+      ('split', 'backing: drums\nsplit: C4', '`split` não vale'),
+      ('break-bars no trading', 'break-bars: 3-4', 'só vale com `mode: break`'),
+    ]) {
+      test('erro: $name', () async {
+        var body = _pause('trading', extra);
+        if (extra.contains('chart:')) {
+          body = body.replaceFirst(
+            'chart: {progression: blues-12, key: F}\n',
+            '',
+          );
+        }
+        final result = await _read(body);
+        expect(_messages(result), contains(message));
+        expect(result.course, isNull);
+      });
+    }
   });
 }

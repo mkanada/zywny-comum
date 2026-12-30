@@ -2846,9 +2846,8 @@ int _beatsOfTime(String time) {
 }
 
 /// `follow-form` (EX20): a grade (como no `play-chart`), o modo e as chaves de
-/// cada modo. `intro-outro`, `break` e `trading` estão no formato, mas o leitor
-/// os recusa com "ainda não roda" (o passe deles vem depois). `null` com erro (o
-/// erro já saiu).
+/// cada modo. `intro-outro` está no formato, mas o leitor o recusa com "ainda
+/// não roda" (o passe dele vem depois). `null` com erro (o erro já saiu).
 FollowFormSpec? _followForm(Fields f, _Head head, FileIssues issues) {
   var ok = _keyRules(f, issues);
   final time = f.get<String>('time') ?? '4/4';
@@ -2877,6 +2876,9 @@ FollowFormSpec? _followForm(Fields f, _Head head, FileIssues issues) {
   if (mode == FollowMode.cues && (cues == null || pattern == null)) ok = false;
   final backing = _backingOf(f, backingStyleNamed('swing')!, time, issues);
   if (f.has('backing') && backing == null) ok = false;
+  if (mode == FollowMode.breakBars || mode == FollowMode.trading) {
+    if (!_followPauseRules(f, mode, grade, backing, issues)) ok = false;
+  }
   if (!ok) return null;
   return _followSpec(f, head, (
     chart: chart,
@@ -2923,6 +2925,9 @@ FollowFormSpec _followSpec(Fields f, _Head head, _FollowParts p) {
     cues: p.cues ?? const [],
     enter: p.enter,
     pattern: p.pattern,
+    breakBars: f.get<MeasureRange>('break-bars'),
+    breakTask: _choice(f, 'break-task', BreakTask.values, BreakTask.silent),
+    tradeBars: _tradeBarsOf(f),
     keys: _keyChoice(f),
     cycle: _enumOf(KeyCycle.values, f.get<String>('cycle')),
     keyStart: _choice(f, 'key-start', KeyStart.values, KeyStart.written),
@@ -2979,15 +2984,11 @@ _followChartOf(Fields f, FileIssues issues) {
 /// Os modos do `follow-form` que estão no formato mas ainda não rodam (o passe
 /// deles vem depois): erro com o que roda, e `true`.
 bool _unrunnableMode(Fields f, FollowMode mode, FileIssues issues) {
-  if (mode != FollowMode.introOutro &&
-      mode != FollowMode.breakBars &&
-      mode != FollowMode.trading) {
-    return false;
-  }
+  if (mode != FollowMode.introOutro) return false;
   issues.error(
     f.lineOf('mode'),
     '`mode: ${mode.wire}` ainda não roda: o `follow-form` roda `where`, '
-    '`enter` e `cues` (os outros modos estão no formato, sem o passe).',
+    '`enter`, `cues`, `break` e `trading`.',
   );
   return true;
 }
@@ -3035,6 +3036,7 @@ bool _followModeRules(Fields f, FollowMode mode, FileIssues issues) {
     'intro': FollowMode.introOutro,
     'ending': FollowMode.introOutro,
     'break-bars': FollowMode.breakBars,
+    'break-task': FollowMode.breakBars,
     'trade-bars': FollowMode.trading,
   };
   var ok = true;
@@ -3054,6 +3056,85 @@ bool _followModeRules(Fields f, FollowMode mode, FileIssues issues) {
       '`choruses` não vale com `mode: cues`: a forma é a que os sinais pedem.',
     );
     ok = false;
+  }
+  return ok;
+}
+
+int _tradeBarsOf(Fields f) => int.parse(f.get<String>('trade-bars') ?? '4');
+
+/// As regras do `break` e do `trading` (JZ17): a pausa cabe na execução e deixa
+/// um compasso para voltar; as trocas pedem a bateria e uma vez dela; e o que
+/// esses modos não medem nem usam não passa (`split`, os medidores). Falso se
+/// algo está errado.
+bool _followPauseRules(
+  Fields f,
+  FollowMode mode,
+  ChordChart? grade,
+  BackingSpec? backing,
+  FileIssues issues,
+) {
+  var ok = true;
+  void refuse(int line, String message) {
+    issues.error(line, message);
+    ok = false;
+  }
+
+  if (f.has('split')) {
+    refuse(
+      f.lineOf('split'),
+      '`split` não vale com `mode: ${mode.wire}`: as duas mãos contam juntas '
+      '(tire `split`).',
+    );
+  }
+  final pass = f.get<Fields>('pass');
+  for (final key in const ['steadiness', 'swing', 'choruses']) {
+    if (pass != null && pass.has(key)) {
+      refuse(
+        pass.lineOf(key),
+        '`$key` não vale com `mode: ${mode.wire}`: a rodada mede a volta, por '
+        '`accuracy`.',
+      );
+    }
+  }
+  final bars = grade?.expand().length;
+  if (bars == null) return ok;
+  final total = bars * (f.get<int>('choruses') ?? 2);
+  if (mode == FollowMode.trading) {
+    final trade = _tradeBarsOf(f);
+    // O `backing` com erro já saiu; aqui só o que falta ou não tem bateria.
+    if (!f.has('backing') || (backing != null && !backing.drums)) {
+      refuse(
+        f.lineOf(f.has('backing') ? 'backing' : 'mode'),
+        '`mode: trading` pede a bateria: escreva `backing: drums` (ou um mapa '
+        'com a bateria ligada).',
+      );
+    }
+    if (total <= trade) {
+      refuse(
+        f.lineOf(f.has('trade-bars') ? 'trade-bars' : 'mode'),
+        'a forma tem $total compassos e a troca é de $trade: não sobra vez '
+        'para a bateria (aumente `choruses`).',
+      );
+    }
+    return ok;
+  }
+  final range = f.get<MeasureRange>('break-bars');
+  if (f.has('break-bars')) {
+    if (range != null && range.to >= total) {
+      refuse(
+        f.lineOf('break-bars'),
+        '`break-bars: $range` não cabe: a execução tem $total compassos '
+        '($bars por volta) e precisa sobrar um depois da pausa para voltar '
+        '(aumente `choruses`).',
+      );
+    }
+  } else if (total == bars || bars < 3) {
+    refuse(
+      f.lineOf('mode'),
+      'sem `break-bars`, a pausa são os dois últimos compassos de cada volta '
+      'menos a última: pede `choruses: 2` ou mais e uma grade de 3 compassos '
+      'ou mais.',
+    );
   }
   return ok;
 }

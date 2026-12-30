@@ -1311,9 +1311,10 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
   },
   // EX20: a grade e o andamento como no `play-chart`, e o que o aluno faz no
   // modo (`mode`): perguntas (`where`), a entrada (`enter`) ou os sinais
-  // (`cues`, com o molde `pattern`). `intro`, `ending`, `break-bars` e
-  // `trade-bars` são dos modos que o leitor ainda recusa. As chaves de um modo
-  // só são conferidas no leitor, que sabe o modo.
+  // (`cues`, com o molde `pattern`), a pausa da base (`break`) e as trocas com
+  // a bateria (`trading`), do JZ17. `intro` e `ending` são do modo que o leitor
+  // ainda recusa. As chaves de um modo só são conferidas no leitor, que sabe o
+  // modo.
   // EX21: perguntas de teoria geradas. `topics` é a lista dos tópicos (o
   // leitor recusa o da forma, que ainda não roda); `keys` são as tônicas (sem
   // `m`; o leitor confere); `answer` vale só com tópico de nota ou acorde.
@@ -1380,6 +1381,11 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'intro': KeyDef(ValueType.option, values: _wires(FormIntro.values)),
     'ending': KeyDef(ValueType.option, values: _wires(FormEnding.values)),
     'break-bars': const KeyDef(ValueType.measureRange),
+    'break-task': KeyDef(
+      ValueType.option,
+      values: _wires(BreakTask.values),
+      fallback: 'silent',
+    ),
     'trade-bars': const KeyDef(
       ValueType.option,
       values: ['4', '8'],
