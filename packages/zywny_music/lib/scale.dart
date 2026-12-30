@@ -213,6 +213,21 @@ enum ScaleKind {
 
   /// (letra, semitom) de cada nota de uma oitava, a partir da tônica.
   final List<(int, int)> steps;
+
+  /// As quatro notas do acorde da escala, por posição em [steps] (JZ11,
+  /// `start: chord-tone` e `chord-on-beats`): 1 3 5 7 da maioria; 1 3 5 6 nas
+  /// de sexta (bebop maior, sexta diminuta, pentatônica maior, blues maior).
+  List<int> get chordSteps => switch (this) {
+    ScaleKind.majorPentatonic => const [0, 2, 3, 4],
+    ScaleKind.minorPentatonic => const [0, 1, 3, 4],
+    ScaleKind.blues => const [0, 1, 4, 5],
+    ScaleKind.majorBlues => const [0, 3, 4, 5],
+    ScaleKind.wholeTone => const [0, 2, 4, 5],
+    ScaleKind.altered => const [0, 3, 5, 6],
+    ScaleKind.diminishedHw => const [0, 3, 5, 7],
+    ScaleKind.bebopDorian => const [0, 2, 5, 7],
+    _ => const [0, 2, 4, 6],
+  };
 }
 
 /// As notas de uma oitava de [kind] no tom [key], a partir da tônica, com a

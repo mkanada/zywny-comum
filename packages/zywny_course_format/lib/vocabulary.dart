@@ -1053,6 +1053,19 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       values: _wires(PatternSource.values),
       fallback: 'scale',
     ),
+    // JZ11: a nota em que a escala começa, a conferência dos tempos e o bloco
+    // da sexta diminuta.
+    'start': const KeyDef(
+      ValueType.option,
+      values: ['root', 'chord-tone'],
+      fallback: 'root',
+    ),
+    'chord-on-beats': const KeyDef(ValueType.boolean, fallback: 'false'),
+    'voicing': const KeyDef(
+      ValueType.option,
+      values: ['sixth-dim', 'sixth-dim-drop-2'],
+      fallback: 'sixth-dim',
+    ),
     // Os graus do motivo (1 a 7); a faixa é conferida pelo leitor.
     'motif': const KeyDef(ValueType.stringList, minItems: 2),
     // EX05: o tom de um padrão só, ou a lista e o ciclo (não valem juntos).

@@ -179,7 +179,13 @@ enum PatternKind implements WireEnum {
   diatonicChords('diatonic-chords'),
   threeNote('three-note'),
   sequence('sequence'),
-  chromatic('chromatic');
+  chromatic('chromatic'),
+
+  /// Pilhas de três notas a duas notas do modo de distância (JZ11).
+  quartalClimb('quartal-climb'),
+
+  /// A escala de sexta diminuta em blocos (JZ11).
+  sixthDiminished('sixth-diminished');
 
   const PatternKind(this.wire);
 
@@ -327,10 +333,25 @@ class PlayPatternSpec extends ExerciseSpec {
     this.keyStart = KeyStart.written,
     this.bpm,
     this.handSequence = false,
+    this.startOnChordTone = false,
+    this.chordOnBeats = false,
+    this.drop2 = false,
   });
 
   @override
   ExerciseType get type => ExerciseType.playPattern;
+
+  /// `start: chord-tone` (com `scale`, JZ11): a escala começa numa das notas do
+  /// acorde (`ScaleKind.chordSteps`), sorteada pela sessão.
+  final bool startOnChordTone;
+
+  /// `chord-on-beats: true` (com `scale`, JZ11): o leitor conferiu que a nota
+  /// de cada tempo é do acorde.
+  final bool chordOnBeats;
+
+  /// `voicing: sixth-dim-drop-2` (com `sixth-diminished`, JZ11); senão, o
+  /// bloco fechado (`sixth-dim`).
+  final bool drop2;
 
   /// `hand: sequence` (EX22): as rodadas são esquerda, direita e juntas (a 80%
   /// do andamento). O [hand] é `both` nesse caso, e o gerador troca a mão.

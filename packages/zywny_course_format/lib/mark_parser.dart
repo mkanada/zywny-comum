@@ -1293,6 +1293,9 @@ PlayPatternSpec? _playPattern(Fields f, _Head head, FileIssues issues) {
   final motif = _motifOf(f, issues);
   if (!motif.ok) ok = false;
   if (!_chordRange(f, issues)) ok = false;
+  if (!_scaleRules(f, pattern, issues)) ok = false;
+  // Os tempos só se conferem com o resto certo (escala, mão, padrão).
+  if (ok && !_beatsRule(f, issues)) ok = false;
   if (!ok) return null;
 
   _warnFingering(f, issues, pattern);
@@ -1314,7 +1317,10 @@ PlayPatternSpec _playPatternSpec(
     pass: _pass(head.pass),
     line: head.line,
     pattern: pattern,
-    scale: _scaleOf(f.get<String>('scale')),
+    scale: _patternScaleOf(f, pattern),
+    startOnChordTone: _isWire(f, 'start', 'chord-tone'),
+    chordOnBeats: f.get<bool>('chord-on-beats') ?? false,
+    drop2: _isWire(f, 'voicing', 'sixth-dim-drop-2'),
     chord: f.get<String>('chord') ?? 'M',
     chords: _choice(f, 'chords', PatternChords.values, PatternChords.triads),
     style: _choice(f, 'style', PatternStyle.values, PatternStyle.block),
@@ -1339,7 +1345,7 @@ PlayPatternSpec _playPatternSpec(
       PatternDirection.upDown,
     ),
     hand: _patternHandOf(f),
-    handSequence: f.get<String>('hand') == 'sequence',
+    handSequence: _isWire(f, 'hand', 'sequence'),
     fingering: f.get<bool>('fingering') ?? true,
     articulation: _choice(
       f,
@@ -1357,6 +1363,9 @@ PlayPatternSpec _playPatternSpec(
     bpm: f.get<int>('bpm'),
   );
 }
+
+/// Se a chave [key] foi escrita como [wire].
+bool _isWire(Fields f, String key, String wire) => f.get<String>(key) == wire;
 
 /// A mão do molde. `sequence` (EX22) não é um PatternHand: a mão do molde é as
 /// duas, e a rodada troca a mão em cada passo.
@@ -1394,17 +1403,6 @@ bool _patternRules(Fields f, PatternKind pattern, FileIssues issues) {
       );
       ok = false;
     }
-  }
-  final scale = f.get<String>('scale');
-  if (scale != null &&
-      _jazzScales.contains(_scaleOf(scale)) &&
-      !_patternsWithScale.contains(pattern)) {
-    issues.error(
-      f.lineOf('scale'),
-      '`scale: $scale` só vale com `pattern: '
-      '${_patternsWithScale.map((k) => k.wire).join(' ou ')}`.',
-    );
-    ok = false;
   }
   if (pattern == PatternKind.sequence && !f.has('motif')) {
     issues.error(
@@ -1465,6 +1463,9 @@ void _warnFingering(Fields f, FileIssues issues, PatternKind pattern) {
     final gap = f.get<String>('hand') == 'contrary'
         ? 'sem dedilhado na mão contrária: o livro não traz. '
               'Use `fingering: false` para calar o aviso.'
+        : f.get<String>('start') == 'chord-tone'
+        ? 'sem dedilhado fora da tônica: o livro não traz. '
+              'Use `fingering: false` para calar o aviso.'
         : _fingeringGap(pattern, (
             scale: scale,
             chord: f.get<String>('chord') ?? 'M',
@@ -1487,7 +1488,174 @@ const _onlyWithPattern = <String, Set<PatternKind>>{
   'order': {PatternKind.threeNote},
   'source': {PatternKind.threeNote},
   'motif': {PatternKind.sequence},
+  'start': {PatternKind.scale},
+  'chord-on-beats': {PatternKind.scale},
+  'voicing': {PatternKind.sixthDiminished},
 };
+
+/// Os padrões em blocos do JZ11: mínimas, sem `grouping` nem mão contrária.
+const _blockPatterns = {PatternKind.quartalClimb, PatternKind.sixthDiminished};
+
+/// As escalas do `sixth-diminished`.
+const _sixthScales = {
+  ScaleKind.majorSixthDiminished,
+  ScaleKind.minorSixthDiminished,
+};
+
+/// As escalas do padrão: a de [_sixthScales] sem `scale:` é a maior.
+ScaleKind _patternScaleOf(Fields f, PatternKind pattern) {
+  final wire = f.get<String>('scale');
+  if (wire == null && pattern == PatternKind.sixthDiminished) {
+    return ScaleKind.majorSixthDiminished;
+  }
+  return _scaleOf(wire);
+}
+
+/// As regras de `scale:` por padrão e as das chaves do JZ11.
+bool _scaleRules(Fields f, PatternKind pattern, FileIssues issues) {
+  var ok = true;
+  void error(String key, String message) {
+    issues.error(f.lineOf(key), message);
+    ok = false;
+  }
+
+  final wire = f.get<String>('scale');
+  if (wire != null) {
+    final scale = _scaleOf(wire);
+    if (pattern == PatternKind.sixthDiminished) {
+      if (!_sixthScales.contains(scale)) {
+        error(
+          'scale',
+          '`pattern: sixth-diminished` pede `scale: '
+              '${_sixthScales.map((s) => s.wire).join(' ou ')}`.',
+        );
+      }
+    } else if (pattern == PatternKind.quartalClimb) {
+      if (scale.steps.length != 7) {
+        error(
+          'scale',
+          '`pattern: quartal-climb` pede um modo de sete notas (como '
+              '`dorian`); `$wire` tem ${scale.steps.length}.',
+        );
+      }
+    } else if (_jazzScales.contains(scale) &&
+        !_patternsWithScale.contains(pattern)) {
+      error(
+        'scale',
+        '`scale: $wire` só vale com `pattern: '
+            '${_patternsWithScale.map((k) => k.wire).join(' ou ')}`.',
+      );
+    }
+  }
+  if (_blockPatterns.contains(pattern) && f.has('grouping')) {
+    error(
+      'grouping',
+      '`grouping` não vale com `pattern: ${pattern.wire}`: os blocos são em '
+          'mínimas.',
+    );
+  }
+  if (!_contraryRule(f, pattern, issues)) ok = false;
+  return ok;
+}
+
+/// `hand: contrary` não vale com os blocos nem com as chaves do JZ11.
+bool _contraryRule(Fields f, PatternKind pattern, FileIssues issues) {
+  if (f.get<String>('hand') != 'contrary') return true;
+  final why = _blockPatterns.contains(pattern)
+      ? '`pattern: ${pattern.wire}`'
+      : f.get<String>('start') == 'chord-tone'
+      ? '`start: chord-tone`'
+      : (f.get<bool>('chord-on-beats') ?? false)
+      ? '`chord-on-beats`'
+      : null;
+  if (why == null) return true;
+  issues.error(f.lineOf('hand'), '`hand: contrary` não vale com $why.');
+  return false;
+}
+
+/// `chord-on-beats` (JZ11): a nota de cada tempo tem de ser do acorde da
+/// escala, em cada começo que a rodada pode sortear. Senão, o erro explica.
+bool _beatsRule(Fields f, FileIssues issues) {
+  if (!(f.get<bool>('chord-on-beats') ?? false)) return true;
+  final scale = _scaleOf(f.get<String>('scale'));
+  final starts = f.get<String>('start') == 'chord-tone'
+      ? scale.chordSteps
+      : const [0];
+  final grouping = _choice(
+    f,
+    'grouping',
+    PatternGrouping.values,
+    PatternGrouping.two,
+  );
+  final direction = _choice(
+    f,
+    'direction',
+    PatternDirection.values,
+    PatternDirection.upDown,
+  );
+  final run = (
+    octaves: f.get<int>('octaves') ?? 1,
+    direction: direction,
+    grouping: grouping,
+  );
+  for (final start in starts) {
+    final off = _offChordBeat(scale, start, run);
+    if (off == null) continue;
+    issues.error(
+      f.lineOf('chord-on-beats'),
+      '`chord-on-beats` não fecha com `scale: ${scale.wire}`, `direction: '
+      '${direction.wire}` e `grouping: ${grouping.wire}`: começando na '
+      '${start + 1}ª nota da escala, a ${off.degree + 1}ª cai num tempo (o '
+      '${off.beat}º) e não é do acorde. Fecha, por exemplo, com as escalas '
+      'bebop-dominant, bebop-major e de sexta diminuta em `grouping: 2`.',
+    );
+    return false;
+  }
+  return true;
+}
+
+/// O percurso de um `scale`, como o `play-pattern` o escreve.
+typedef _ScaleRun = ({
+  int octaves,
+  PatternDirection direction,
+  PatternGrouping grouping,
+});
+
+/// A primeira nota do percurso que cai num tempo sem ser do acorde de [scale]:
+/// a posição dela na escala (de 0) e o tempo (de 1). `null` se todas são. O
+/// percurso e as figuras são os do gerador (`pattern_score.dart`), que o teste
+/// do app confere contra este.
+({int degree, int beat})? _offChordBeat(
+  ScaleKind scale,
+  int start,
+  _ScaleRun how,
+) {
+  final (:octaves, :direction, :grouping) = how;
+  final notes = scale.steps.length * octaves + 1;
+  final up = [for (var i = 0; i < notes; i++) start + i];
+  final down = up.reversed.toList();
+  final run = switch (direction) {
+    PatternDirection.up => up,
+    PatternDirection.down => down,
+    PatternDirection.upDown => [...up, ...down.skip(1)],
+  };
+  // Em doze avos de semínima (`kPatternDivisions` do app).
+  var at = 0;
+  for (var i = 0; i < run.length; i++) {
+    final degree = run[i] % scale.steps.length;
+    if (at % 12 == 0 && !scale.chordSteps.contains(degree)) {
+      return (degree: degree, beat: at ~/ 12 + 1);
+    }
+    at += switch (grouping) {
+      PatternGrouping.four => 3,
+      PatternGrouping.three => 4,
+      PatternGrouping.two => 6,
+      PatternGrouping.dotted => i.isEven ? 9 : 3,
+      PatternGrouping.swing => i.isEven ? 8 : 4,
+    };
+  }
+  return null;
+}
 
 /// Os padrões que leem o `scale:`.
 const _patternsWithScale = {
