@@ -12,6 +12,7 @@ import 'suggest.dart';
 import 'vocabulary.dart';
 
 final _idPattern = RegExp(kIdPattern);
+final _criterionPattern = RegExp(r'^[1-9]\d*\.[1-9]\d*$');
 final _measurePattern = RegExp(r'^(\d+)(?:-(\d+))?$');
 final _intRangePattern = RegExp(r'^(\d+)-(\d+)$');
 final _letterPattern = RegExp(r'^[A-G]$');
@@ -280,6 +281,7 @@ class FieldReader {
     ValueType.quizQuestions: _readQuizQuestions,
     ValueType.tempoLadder: _readTempoLadder,
     ValueType.click: _readClick,
+    ValueType.criterion: _readCriterion,
     ValueType.passMap: _readPassMap,
   };
 
@@ -715,6 +717,18 @@ class FieldReader {
       '`click` aceita ${kClickWords.join(', ')} ou um mapa como '
       '`{on: 4, off: 4}`${value != null ? '; recebi `$value`' : ''}'
       '${hint != null ? ' — você quis dizer `$hint`?' : '.'}',
+    );
+  }
+
+  /// `criterion:` (JZ14). Só texto: sem aspas o YAML lê um número, e `10.10`
+  /// viraria `10.1`.
+  Object? _readCriterion(_ValueRead v) {
+    final value = v.value;
+    if (value is String && _criterionPattern.hasMatch(value)) return value;
+    return _bad(
+      v,
+      '`${v.key}` é `capítulo.número` entre aspas, como `"10.2"`'
+      '${value != null ? ' (recebi `$value`${value is num ? ' sem aspas' : ''})' : ''}.',
     );
   }
 

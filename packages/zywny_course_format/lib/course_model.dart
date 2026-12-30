@@ -545,9 +545,13 @@ class ChartMark extends LessonBlock {
 }
 
 class ExerciseMark extends LessonBlock {
-  const ExerciseMark(this.spec, super.line);
+  const ExerciseMark(this.spec, super.line, {this.criterion});
 
   final ExerciseSpec spec;
+
+  /// `criterion:` (JZ14): o critério do método que o exercício prova
+  /// (`capítulo.número`), ou `null`.
+  final String? criterion;
 }
 
 /// Critérios de aceite (`pass`), já com os padrões do formato.

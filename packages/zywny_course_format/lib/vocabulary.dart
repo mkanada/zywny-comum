@@ -114,6 +114,10 @@ enum ValueType {
   /// `click:` dos exercícios com tempo (JZ07): `all`, `2-4`, `farol`, `none`
   /// ou o mapa `{on, off}`.
   click,
+
+  /// `criterion:` (JZ14): o texto `capítulo.número`, como `"10.2"`, sempre
+  /// entre aspas.
+  criterion,
 }
 
 /// As palavras de `click:` (JZ07).
@@ -813,6 +817,9 @@ final _commonExerciseKeys = <String, KeyDef>{
   ),
   'title': const KeyDef(ValueType.text, required: true),
   'pass': const KeyDef(ValueType.passMap),
+  // JZ14: o critério do método que o exercício prova ("10.2"). Vários
+  // exercícios podem citar o mesmo.
+  'criterion': const KeyDef(ValueType.criterion),
 };
 
 final _typeKeys = <ExerciseType, Map<String, KeyDef>>{

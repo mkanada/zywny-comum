@@ -47,7 +47,13 @@ LessonBlock? parseMark(
 
   if (mark.name == kExerciseMark) {
     final spec = _parseExercise(map, mark, reader, issues);
-    return spec == null ? null : ExerciseMark(spec, mark.line);
+    if (spec == null) return null;
+    // O leitor já recusou o que não é texto `capítulo.número` (JZ14).
+    return ExerciseMark(
+      spec,
+      mark.line,
+      criterion: map['criterion'] as String?,
+    );
   }
 
   final fields = reader.read(
