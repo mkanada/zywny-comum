@@ -47,6 +47,7 @@ class PassCheck {
   /// `tempo-ladder` (EX22), não vale: o andamento é o da escada.
   static bool speedApplies(ExerciseSpec spec) =>
       spec.pass.tempoLadder == null &&
+      spec.pass.rubato == null &&
       (spec is RhythmSpec ||
           (spec is PlayScoreSpec && spec.mode.hasTempo) ||
           (spec is PlayPatternSpec && spec.mode.hasTempo));
@@ -84,6 +85,7 @@ class PassCheck {
     'together': 'notas juntas',
     'offbeat-accent': 'acento do contratempo',
     'fill': 'preenchimento',
+    'rubato': 'rubato',
   };
 
   /// O nome do medidor [id] em português, para o resumo.
@@ -111,6 +113,7 @@ class PassCheck {
     ...meterTargets(pass).keys,
     if (pass.asksSwing) 'swing',
     if (pass.offbeatAccent != null) 'offbeat-accent',
+    if (pass.rubato != null) 'rubato',
   };
 
   /// As metas dos medidores pedidos, uma por medidor, para a meta do exercício
@@ -134,6 +137,8 @@ class PassCheck {
     if (pass.offbeatAccent case (final from, final to)?)
       'contratempo $from-$to mais forte',
     if (pass.fill case final v?) 'preenchimento ≥$v abaixo',
+    if (pass.rubato case (final from, final to)?)
+      'no seu tempo, cada compasso entre $from% e $to% da média dos outros',
   ];
 
   /// A voz do `balance-voice`, na meta ("equilíbrio ≥10, nota do meio").

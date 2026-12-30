@@ -94,6 +94,8 @@ class MeterInput {
     this.roundDone = false,
     this.balanceVoice,
     this.steadinessStaves,
+    this.measureSpanOf,
+    this.jumps = const [],
   }) : assert(speed > 0);
 
   final PerformanceTrack track;
@@ -138,6 +140,14 @@ class MeterInput {
   /// As pautas da mão que o `steadiness` mede (`hand:`, JZ13): `null` são
   /// todas; vazio, a mão não está na rodada.
   final Set<int>? steadinessStaves;
+
+  /// O começo e o fim escritos de cada compasso (ocorrência), em ms musicais.
+  /// Só o [meterRubato] lê, para dizer quanto durou.
+  final ({double startMs, double endMs}) Function(int measure)? measureSpanOf;
+
+  /// Os saltos do caminho (casas, voltas) dentro do trecho: o [meterRubato]
+  /// não conta o que se pula.
+  final List<({double startMs, double endMs})> jumps;
 }
 
 /// Os medidores, na ordem da tabela do EX07 e depois os do EX24. [targets] dá o alvo de cada
@@ -163,6 +173,102 @@ List<MeterResult> allMeters(
   meterOffbeat(input, range: offbeat),
   meterFill(input, target: targets['fill']),
 ];
+
+/// Quantos compassos o [meterRubato] pede para ter uma média.
+const int kRubatoMinMeasures = 3; // (c) JZ41
+
+/// O andamento flexível (JZ13b, `rubato: 80-130`): o aluno toca no tempo dele,
+/// e cada compasso dura, contra a média dos OUTROS compassos medidos, na
+/// proporção do escrito (o próprio fica de fora, para não puxar a média dele).
+/// Um compasso vai do primeiro ataque dele ao primeiro do seguinte; o último (e
+/// o que não tem ataque no começo) usa os ataques que tiver. Trecho escrito
+/// menor que um tempo não se mede; menos de [kRubatoMinMeasures] compassos
+/// medidos, não mediu. O valor é a % do compasso mais distante da faixa.
+MeterResult meterRubato(MeterInput input, {required (int, int) range}) {
+  const id = 'rubato';
+  double writtenAt(double ms) {
+    var skipped = 0.0;
+    for (final jump in input.jumps) {
+      if (jump.endMs <= ms + kSameInstantMs) {
+        skipped += jump.endMs - jump.startMs;
+      }
+    }
+    return ms - skipped;
+  }
+
+  // Cada ataque escrito e quando o aluno o começou.
+  final played = <double, double>{};
+  for (final m in input.matches) {
+    final at = played[m.written.onMs];
+    if (at == null || m.played.onMs < at) {
+      played[m.written.onMs] = m.played.onMs;
+    }
+  }
+  final onsets = played.keys.toList()..sort();
+  final firsts = <(int, double)>[];
+  final lasts = <int, double>{};
+  for (final on in onsets) {
+    final measure = _measureOf(input, on);
+    if (firsts.isEmpty || firsts.last.$1 != measure) firsts.add((measure, on));
+    lasts[measure] = on;
+  }
+  final beats = input.beatsMs;
+  final minimum = beats.length > 1
+      ? (beats.last - beats.first) / (beats.length - 1) - kSameInstantMs
+      : 0.0;
+  final rates = <int, double>{};
+  for (var i = 0; i < firsts.length; i++) {
+    final (measure, from) = firsts[i];
+    final to = i + 1 < firsts.length ? firsts[i + 1].$2 : lasts[measure]!;
+    final written = writtenAt(to) - writtenAt(from);
+    final took = played[to]! - played[from]!;
+    if (written <= 0 || written < minimum || took <= 0) continue;
+    rates[measure] = took / written;
+  }
+  if (rates.length < kRubatoMinMeasures) return _nothing(id);
+  final sum = rates.values.reduce((a, b) => a + b);
+  final (low, high) = range;
+  double percent(int measure) =>
+      rates[measure]! * 100 * (rates.length - 1) / (sum - rates[measure]!);
+  double outside(int measure) {
+    final p = percent(measure);
+    return p < low
+        ? low - p
+        : p > high
+        ? p - high
+        : 0;
+  }
+
+  var worst = rates.keys.first;
+  for (final measure in rates.keys) {
+    final more = outside(measure) - outside(worst);
+    final farther =
+        (percent(measure) - 100).abs() > (percent(worst) - 100).abs();
+    if (more > 0 || (more == 0 && farther)) worst = measure;
+  }
+  final out = _sorted([
+    for (final measure in rates.keys)
+      if (outside(measure) > 0) measure,
+  ]);
+  final span = input.measureSpanOf?.call(worst);
+  final seconds = span == null
+      ? null
+      : rates[worst]! * (span.endMs - span.startMs) / input.speed / 1000;
+  final lasted = seconds == null
+      ? ''
+      : ' durou ${seconds.toStringAsFixed(1).replaceAll('.', ',')} s,';
+  return MeterResult(
+    id: id,
+    value: percent(worst),
+    range: range,
+    passed: out.isEmpty,
+    measures: out,
+    sentence:
+        'o compasso ${worst + 1}$lasted ${percent(worst).round()}% da média dos outros '
+        '(a faixa é $low-$high%)'
+        '${out.length > 1 ? '; ${out.length} compassos fora' : ''}.',
+  );
+}
 
 /// Legato: a sobreposição `s = off(a) − on(b)` de cada par de notas seguidas
 /// da mesma pauta que a partitura liga. Buraco se `s` passa de −20 ms, borrão

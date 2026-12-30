@@ -32,6 +32,7 @@ import 'practice_session.dart';
 import 'repeat_ladder.dart';
 import 'round_log.dart';
 import 'shift_detector.dart';
+import 'student_follow.dart';
 import 'wrong_mark.dart';
 
 export 'practice_mode.dart';
@@ -48,6 +49,15 @@ export 'repeat_ladder.dart'
 /// Quanto tempo o aviso da escada de repetição ("Errou" ou "Acertou") fica na
 /// tela antes de o compasso repetir (LP25).
 const kRepeatNoticeDuration = Duration(seconds: 2);
+
+/// Com [PracticeCubit.followStudent] (JZ13b), o silêncio que encerra a rodada:
+/// sem nenhuma tecla desde a contagem; no meio da música (ou três vezes o que
+/// falta escrito até a próxima nota, se for mais); e depois da última nota, o
+/// tempo de o pedal ainda trocar.
+const kFollowStartIdle = Duration(seconds: 15); // (c) JZ41
+const kFollowIdle = Duration(seconds: 6); // (c) JZ41
+const int kFollowIdleGaps = 3; // (c) JZ41
+const kFollowTail = Duration(milliseconds: 1500); // (c) JZ41
 
 /// Na escuta do erro: o maior intervalo entre duas teclas (e a maior duração de
 /// uma) no modo espera, onde o aluno pode ter demorado, e a menor duração de uma
@@ -187,6 +197,7 @@ class PracticeCubit extends Cubit<PracticeState> {
     this.holdNotes = false,
     this.sustainGroupOf,
     this.chordDemands = const [],
+    this.followStudent = false,
   }) : _midiInput = midiInput, // ignore: prefer_initializing_formals
        _track = track,
        super(const PracticeState()) {
@@ -196,6 +207,14 @@ class PracticeCubit extends Cubit<PracticeState> {
     assert(
       !holdNotes || mode == PracticeMode.wait,
       'notas com duração pede o modo espera',
+    );
+    assert(
+      !followStudent ||
+          (mode == PracticeMode.realtime &&
+              range != null &&
+              !rewindOnError &&
+              chordDemands.isEmpty),
+      'seguir o aluno pede tempo real com range, sem volta na hora nem acorde',
     );
     assert(
       !rewindOnError ||
@@ -224,6 +243,211 @@ class PracticeCubit extends Cubit<PracticeState> {
           'intervalo=${range == null ? '-' : '${range!.startMs}..${range!.endMs}'} '
           'segura=${holdNotes ? 'sim' : 'não'}',
     );
+  }
+
+  /// O aluno toca no tempo dele (o `rubato`, JZ13b): sessão própria, sem a de
+  /// espera nem a de tempo real. As teclas casam só por ordem e altura
+  /// ([StudentFollower]), o app só toca a contagem, a gravação leva os instantes
+  /// reais (ms de relógio vezes o andamento, para os medidores), a posição
+  /// ([followPositionMs]) anda com quem toca, e a rodada acaba quando as notas
+  /// acabam ou o aluno para. Desligado, nada muda.
+  final bool followStudent;
+
+  StudentFollower? _follower;
+
+  /// Onde o aluno está: o ataque escrito que ele vai tocar (ms musicais).
+  double get followPositionMs {
+    final follower = _follower;
+    if (follower == null || follower.groups.isEmpty) return range?.startMs ?? 0;
+    final last = follower.groups.length - 1;
+    final cursor = follower.cursor;
+    return follower.groups[cursor < last ? cursor : last].onMs;
+  }
+
+  /// O começo da gravação no relógio do motor, o tempo parado em pausa desde
+  /// então e a última vez que o aluno tocou, no relógio do app.
+  double _followStart = 0;
+  double _followPaused = 0;
+  double _pausedAt = 0;
+  double _followActivity = 0;
+
+  /// O índice, na [_capture], de cada tecla que o [_follower] viu.
+  final List<int> _followKeys = [];
+
+  /// A hora da gravação (ms musicais) de um carimbo do teclado.
+  double _captureMs(double atSeconds) {
+    if (!followStudent) {
+      return scheduler.musicalAtDevice(atSeconds - inputLatencyMs / 1000);
+    }
+    final seconds =
+        atSeconds - inputLatencyMs / 1000 - _followStart - _followPaused;
+    return range!.startMs + seconds * 1000 * _baseSpeed;
+  }
+
+  void _startFollow(double startMs) {
+    _followPaused = 0;
+    _followActivity = clock.seconds;
+    // Nada do app soa além da contagem, nem a outra mão.
+    scheduler.countInOnly = true;
+    _tickTimer ??= clock.periodic(
+      const Duration(milliseconds: 30),
+      (_) => _tick(),
+    );
+    _showFollowTarget();
+  }
+
+  /// Uma tecla apertada: casa, conta e anda. Na contagem, só vale a que já é
+  /// o primeiro ataque (quem entrou um pouco antes); o resto é aquecimento.
+  void _followNoteOn(int pitch, int captureIndex) {
+    final follower = _follower!;
+    final before = follower.cursor;
+    final match = follower.add(pitch);
+    _followKeys.add(captureIndex);
+    _followActivity = clock.seconds;
+    if (match == null) {
+      if (!follower.forgives(pitch)) _followWrong(pitch, before);
+    } else {
+      for (final e in follower.groups[match.group].notes) {
+        if (e.pitch != pitch) continue;
+        _onVerdict(
+          NoteVerdict(
+            eventId: e.id,
+            pitch: pitch,
+            kind: PracticeVerdictKind.correct,
+            deltaMs: 0,
+            atMs: e.onMs,
+          ),
+        );
+      }
+    }
+    if (follower.cursor != before) _showFollowTarget();
+  }
+
+  /// A tecla errada tocada quando o ataque esperado era o [cursor].
+  void _followWrong(int pitch, int cursor, {bool paint = true}) {
+    final follower = _follower!;
+    if (follower.groups.isEmpty) return;
+    final at = cursor < follower.groups.length
+        ? cursor
+        : follower.groups.length - 1;
+    _lastPlayedMusicalMs = follower.groups[at].onMs;
+    final verdict = NoteVerdict(
+      pitch: pitch,
+      kind: PracticeVerdictKind.wrong,
+      deltaMs: 0,
+      atMs: _lastPlayedMusicalMs,
+    );
+    if (paint) {
+      _onVerdict(verdict);
+    } else {
+      _record(verdict);
+      _markWrong(pitch);
+    }
+  }
+
+  /// Pinta o que o aluno vai tocar e avisa o host, para a página virar.
+  void _showFollowTarget() {
+    final follower = _follower!;
+    _clearExpected();
+    final cursor = follower.cursor;
+    final notes = cursor < follower.groups.length
+        ? follower.groups[cursor].notes
+        : const <SoundEvent>[];
+    _expectedIds = [for (final e in notes) ..._chainOf(e.id)];
+    controller.setColors({for (final id in _expectedIds) id: pendingColor});
+    ghosts?.setExpected([for (final e in notes) e.id]);
+    onWaitTarget?.call(followPositionMs);
+  }
+
+  /// O silêncio que encerra a rodada: depois da última nota, ou quando o aluno
+  /// para (ou nem começa).
+  void _tickFollow() {
+    final follower = _follower!;
+    if (scheduler.isCountingIn) {
+      _followActivity = clock.seconds;
+      return;
+    }
+    var limit = follower.played == 0 ? kFollowStartIdle : kFollowIdle;
+    if (follower.completeWithoutSkips) {
+      limit = kFollowTail;
+    } else if (follower.cursor > 0 &&
+        follower.cursor < follower.groups.length) {
+      final gap =
+          follower.groups[follower.cursor].onMs -
+          follower.groups[follower.cursor - 1].onMs;
+      final written = Duration(
+        milliseconds: (gap * kFollowIdleGaps / _baseSpeed).round(),
+      );
+      if (written > limit) limit = written;
+    }
+    if (clock.seconds - _followActivity < limit.inMilliseconds / 1000) return;
+    _settleFollow();
+    _finishRange();
+  }
+
+  /// Fecha a avaliação com o alinhamento final: o que foi contado ao vivo se
+  /// refaz (o casamento pode ter mudado de ideia), e o que faltou é perdido.
+  void _settleFollow() {
+    final follower = _follower!;
+    final matches = follower.matches;
+    _entries.clear();
+    _verdictLog.clear();
+    _wrongMarks.clear();
+    _matchedPairs.clear();
+    _emitir(
+      state.copyWith(
+        correctCount: 0,
+        wrongCount: 0,
+        liveScore: (hits: 0, total: 0),
+      ),
+    );
+    final hit = <(int, int)>{};
+    var cursor = 0;
+    var wrong = 0;
+    var right = 0;
+    for (var i = 0; i < matches.length; i++) {
+      final index = _followKeys[i];
+      final pitch = _capture.noteAt(index).pitch;
+      final match = matches[i];
+      if (match == null) {
+        final at = cursor < follower.groups.length ? cursor : cursor - 1;
+        if (at >= 0 && follower.groups[at].free.contains(pitch)) continue;
+        _followWrong(pitch, cursor, paint: false);
+        wrong++;
+        continue;
+      }
+      hit.add((match.group, pitch));
+      cursor = match.group;
+      _lastPlayedIndex[pitch] = index;
+      for (final e in follower.groups[match.group].notes) {
+        if (e.pitch != pitch) continue;
+        final verdict = NoteVerdict(
+          eventId: e.id,
+          pitch: pitch,
+          kind: PracticeVerdictKind.correct,
+          deltaMs: 0,
+          atMs: e.onMs,
+        );
+        _record(verdict);
+        _pair(verdict);
+        right++;
+      }
+    }
+    for (var g = 0; g < follower.groups.length; g++) {
+      for (final e in follower.groups[g].notes) {
+        if (hit.contains((g, e.pitch))) continue;
+        final verdict = NoteVerdict(
+          eventId: e.id,
+          pitch: e.pitch,
+          kind: PracticeVerdictKind.missed,
+          deltaMs: 0,
+          atMs: e.onMs,
+        );
+        _record(verdict);
+        _onMissedVerdict(verdict);
+      }
+    }
+    _emitir(state.copyWith(correctCount: right, wrongCount: wrong));
   }
 
   /// As exigências de acorde que as sessões veem: as que caem no intervalo e
@@ -262,6 +486,10 @@ class PracticeCubit extends Cubit<PracticeState> {
       wait.onStepChanged = _onStepChanged;
       _paintStep();
       _syncGhostExpected();
+    } else if (followStudent) {
+      _follower = StudentFollower(
+        FollowGroup.fromEvents(sessionTrack.events, staves: hand.studentStaves),
+      );
     } else {
       final rt = RealtimeSession.forStaves(
         sessionTrack,
@@ -741,6 +969,8 @@ class PracticeCubit extends Cubit<PracticeState> {
         if (fromMs > 0) wait.resetTo(fromMs);
         _armBrake(wait.state);
       }
+    } else if (followStudent) {
+      _startFollow(range!.startMs);
     } else {
       final startMs = range?.startMs ?? fromMs;
       _resetTimed(startMs, untilMs: _loopEndMs ?? range?.endMs);
@@ -767,6 +997,16 @@ class PracticeCubit extends Cubit<PracticeState> {
       range == null ? fromMs : range.startMs - kRangeBoundaryToleranceMs,
       countIn: countIn,
     );
+    if (followStudent) _followStart = _countInEnd();
+  }
+
+  /// Quando a contagem acaba, no relógio do motor: a gravação de quem segue o
+  /// aluno começa ali, para a primeira nota cair no começo escrito (e o "ouvir
+  /// o que toquei" não abrir em silêncio).
+  double _countInEnd() {
+    final now = scheduler.engine.nowSeconds;
+    final left = range!.startMs - scheduler.musicalAtDevice(now);
+    return now + (left > 0 ? left / 1000 / _baseSpeed : 0);
   }
 
   /// Loop A-B no treino (T04). Espera: ao passar o último passo de
@@ -953,6 +1193,10 @@ class PracticeCubit extends Cubit<PracticeState> {
   void debugTick() => _tick();
 
   void _tick() {
+    if (followStudent) {
+      if (!_paused && !_rangeDone && scheduler.isRunning) _tickFollow();
+      return;
+    }
     if (!_timed || !scheduler.isRunning) return;
     if (_recounting) _clearCountIn();
     final pos = scheduler.positionMs;
@@ -1606,6 +1850,10 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// Fecha a avaliação (o que faltava vira `missed`) — chamar ao terminar ou
   /// parar, antes de ler [report].
   void finish() {
+    if (followStudent) {
+      if (!_rangeDone) _settleFollow();
+      return;
+    }
     if (!_timed) return;
     final end = _loopEndMs ?? range?.endMs ?? _track.durationMs;
     final pos = scheduler.positionMs;
@@ -1679,6 +1927,7 @@ class PracticeCubit extends Cubit<PracticeState> {
   void pause() {
     if (_paused) return;
     _paused = true;
+    _pausedAt = scheduler.engine.nowSeconds;
     scheduler.pause();
   }
 
@@ -1687,6 +1936,10 @@ class PracticeCubit extends Cubit<PracticeState> {
     if (!_paused) return;
     _paused = false;
     if (_rangeDone) return;
+    if (followStudent) {
+      _followPaused += scheduler.engine.nowSeconds - _pausedAt;
+      _followActivity = clock.seconds;
+    }
     // Um degrau da escada que ficou esperando a pausa começa agora.
     final pending = _pendingRung;
     if (pending != null) {
@@ -1720,6 +1973,10 @@ class PracticeCubit extends Cubit<PracticeState> {
     scheduler.clearJumps();
     scheduler.onJump = null;
     scheduler.pause();
+    if (followStudent) {
+      scheduler.countInOnly = false;
+      onWaitTarget?.call(null);
+    }
     controller.releaseAll();
     _clearExpected();
     _paintedStep = null;
@@ -1739,6 +1996,7 @@ class PracticeCubit extends Cubit<PracticeState> {
     );
     // Uma conversão só, no topo: daqui para baixo tudo é altura escrita.
     final pitch = writtenFromReceived(note.pitch);
+    if (followStudent && note.on && _ignoresAtCountIn(pitch)) return;
     // Com notas com duração, o relógio da sessão anda até agora antes de
     // qualquer tecla, solta ou apertada: a soltura cedo mede a cápsula pelo
     // último tique, e sem um tique ele ficaria em -infinito (ND01, pendência 2).
@@ -1762,9 +2020,7 @@ class PracticeCubit extends Cubit<PracticeState> {
       }
     }
     // A mesma hora musical para a gravação e para o tempo real (EX07).
-    final musicalMs = scheduler.musicalAtDevice(
-      note.atSeconds - inputLatencyMs / 1000,
-    );
+    final musicalMs = _captureMs(note.atSeconds);
     final wait = _wait;
     if (note.on) {
       _lastPlayedIndex[pitch] = _capture.noteOn(
@@ -1772,7 +2028,9 @@ class PracticeCubit extends Cubit<PracticeState> {
         note.velocity,
         musicalMs,
       );
-      if (wait != null) {
+      if (followStudent) {
+        if (!_rangeDone) _followNoteOn(pitch, _lastPlayedIndex[pitch]!);
+      } else if (wait != null) {
         wait.noteOn(
           pitch,
           atMs: note.atSeconds * 1000 - inputLatencyMs,
@@ -1868,13 +2126,18 @@ class PracticeCubit extends Cubit<PracticeState> {
     return true;
   }
 
+  /// Seguindo o aluno, a tecla da contagem que não é o primeiro ataque não
+  /// entra na rodada.
+  bool _ignoresAtCountIn(int pitch) {
+    final groups = _follower!.groups;
+    return scheduler.isCountingIn &&
+        (groups.isEmpty || !groups.first.pitches.contains(pitch));
+  }
+
   void _onSustain(SustainChange change) {
     // Pausada, o pedal também não entra na gravação, como as teclas.
     if (_paused || _repeatHold) return;
-    _capture.pedal(
-      change.value,
-      scheduler.musicalAtDevice(change.atSeconds - inputLatencyMs / 1000),
-    );
+    _capture.pedal(change.value, _captureMs(change.atSeconds));
   }
 
   double _lastPlayedMusicalMs = 0;

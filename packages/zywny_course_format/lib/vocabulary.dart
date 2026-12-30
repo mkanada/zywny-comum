@@ -739,6 +739,14 @@ final kPassKeys = <String, PassKey>{
   'fill': PassKey(const KeyDef(ValueType.integer, min: 1, max: 60), {
     ExerciseType.playScore,
   }, note: 'só vale no `play-score`, com `balance-voice: right` ou `left`'),
+  // JZ13b: o aluno toca no tempo dele, e cada compasso dura entre `a` e `b`
+  // por cento da média dos outros compassos.
+  'rubato': PassKey(
+    const KeyDef(ValueType.range, min: 50, max: 200),
+    {ExerciseType.playScore},
+    note: 'só vale no `play-score` com `mode: realtime`',
+    realtimeOnly: true,
+  ),
   'choruses': PassKey(
     const KeyDef(ValueType.integer, min: 1, max: 20),
     _meterTypes,

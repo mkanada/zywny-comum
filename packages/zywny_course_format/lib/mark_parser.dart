@@ -418,6 +418,7 @@ ExerciseSpec? _parseExercise(
     _clickRules(spec, f, issues);
     _clickPassRules(spec, f, issues);
     _meterPassRules(spec, f, issues);
+    _rubatoRules(spec, f, issues);
   }
   return issues.errorCount > before ? null : spec;
 }
@@ -489,6 +490,36 @@ void _clickPassRules(ExerciseSpec spec, Fields f, FileIssues issues) {
       '`click-return` pede `click: {on: 4, off: 4}` (o clique que some e '
       'volta).',
     );
+  }
+}
+
+/// `pass: {rubato}` (JZ13b): o aluno toca no tempo dele, então nada que se meça
+/// contra o relógio vale junto, nem o que o app tocaria no tempo.
+void _rubatoRules(ExerciseSpec spec, Fields f, FileIssues issues) {
+  final pass = f.get<Fields>('pass');
+  if (pass == null || !pass.has('rubato') || spec is! PlayScoreSpec) return;
+  const exercise = {
+    'click': 'o clique marca o relógio, e com `rubato` só há a contagem',
+    'swing': 'o swing põe cada colcheia num instante do relógio',
+    'curtain': 'a cortina anda com o relógio',
+    'student': 'a parte do app tocaria no relógio, e com `rubato` o app cala',
+  };
+  for (final MapEntry(:key, value: why) in exercise.entries) {
+    if (f.has(key)) {
+      issues.error(f.lineOf(key), '`$key` não vale com `rubato`: $why.');
+    }
+  }
+  const measured = {
+    'speed': 'não há andamento a cobrar, o aluno escolhe o dele',
+    'tempo-ladder': 'a escada é de andamento, e o aluno escolhe o dele',
+    'swing': 'mede onde a colcheia cai no tempo do relógio',
+    'steadiness': 'mede o atraso de cada nota contra o relógio',
+    'staccato': 'compara quanto a nota soou com a duração no relógio',
+  };
+  for (final MapEntry(:key, value: why) in measured.entries) {
+    if (pass.has(key)) {
+      issues.error(pass.lineOf(key), '`$key` não vale com `rubato`: $why.');
+    }
   }
 }
 
@@ -709,6 +740,10 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
     _ => null,
   },
   fill: pass?.get<int>('fill'),
+  rubato: switch (pass?.values['rubato']) {
+    final (int, int) range => range,
+    _ => null,
+  },
   swing: _swingRangeOf(pass),
   swingAuto: pass?.values['swing'] == 'auto',
   accents: pass?.get<int>('accents'),

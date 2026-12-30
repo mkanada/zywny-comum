@@ -237,6 +237,10 @@ class ScoreAudioScheduler extends Cubit<SchedulerState> {
   /// (a pauta do aluno nunca é agendada, ele toca fisicamente).
   Set<int>? _staves;
 
+  /// Só a contagem inicial soa: nem nota, nem pedal, nem metrônomo (o aluno que
+  /// toca no tempo dele, `rubato`, JZ13b). Desligado, nada muda.
+  bool countInOnly = false;
+
   /// Teto de passagem única (J04): com [setStopAt], nada com `onMs >=` o teto
   /// é agendado (nem notas do app, nem cliques) e os `offMs` são cortados
   /// nele — mas a posição continua correndo (ao contrário do freio), para o
@@ -704,7 +708,7 @@ class ScoreAudioScheduler extends Cubit<SchedulerState> {
     final floor = _floorMs;
     final noteLo = floor != null && lo < floor ? floor : lo;
     final noteHi = stopAt != null && hi > stopAt ? stopAt : hi;
-    if (noteHi > noteLo) {
+    if (!countInOnly && noteHi > noteLo) {
       final notes = (lo: noteLo, hi: noteHi, earliest: earliest);
       _noteEvents(midi, notes, cutMs);
       _pedalEvents(midi, notes, cutMs);
@@ -714,7 +718,7 @@ class ScoreAudioScheduler extends Cubit<SchedulerState> {
         _click(midi, b, earliest);
       }
     }
-    if (metronomeOn && !metronomeMuted) {
+    if (!countInOnly && metronomeOn && !metronomeMuted) {
       _metronomeClicks(midi, window, stopAt, floor);
     }
   }

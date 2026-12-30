@@ -564,6 +564,7 @@ class PassCriteria {
     this.balance,
     this.pedal,
     this.steadiness,
+    this.rubato,
     this.swing,
     this.swingAuto = false,
     this.accents,
@@ -613,6 +614,10 @@ class PassCriteria {
 
   /// Desvio-padrão máximo dos ataques, em ms.
   final int? steadiness;
+
+  /// `rubato: 80-130` (JZ13b): o aluno toca no tempo dele, e cada compasso dura
+  /// essa % da média; `null` é o relógio de sempre.
+  final (int, int)? rubato;
 
   /// A mão que o [steadiness] mede (`left` ou `right`, JZ13); `null` são as duas.
   final String? steadinessHand;
