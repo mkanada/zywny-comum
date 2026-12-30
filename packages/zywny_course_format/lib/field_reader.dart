@@ -277,6 +277,8 @@ class FieldReader {
     ValueType.backingSpec: _readBackingSpec,
     ValueType.echoSource: _readEchoSource,
     ValueType.melodySpec: _readMelodySpec,
+    ValueType.improviseSections: _readImproviseSections,
+    ValueType.motifSpec: _readMotifSpec,
     ValueType.enterSpec: _readEnterSpec,
     ValueType.improviseRule: _readImproviseRule,
     ValueType.improviseSource: _readImproviseSource,
@@ -649,6 +651,44 @@ class FieldReader {
     );
   }
 
+  Object? _readImproviseSections(_ValueRead v) {
+    // JZ22: `[{bars: 2, notes: inside}, …]`.
+    const example = 'uma lista como `[{bars: 2, notes: inside}]`';
+    final node = v.node;
+    if (node is! YamlList || node.isEmpty) {
+      return _bad(v, '`sections` precisa ser $example.');
+    }
+    final sections = <ImproviseSection>[];
+    for (final item in node.nodes) {
+      if (item is! YamlMap) return _bad(v, '`sections` precisa ser $example.');
+      final map = _readSub(v, item, kImproviseSectionKeys, 'em `sections`');
+      final bars = map.get<int>('bars');
+      final notes = map.get<String>('notes');
+      if (map.failed || bars == null || notes == null) return null;
+      sections.add(
+        ImproviseSection(
+          bars,
+          ImproviseZone.values.firstWhere((z) => z.wire == notes),
+        ),
+      );
+    }
+    return sections;
+  }
+
+  Object? _readMotifSpec(_ValueRead v) {
+    // JZ22: `{score: media/motivo.musicxml, bars: 1-1}`.
+    final node = v.node;
+    if (node is YamlMap) {
+      final map = _readSub(v, node, kImproviseMotifKeys, 'em `motif`');
+      return map.failed ? null : map;
+    }
+    return _bad(
+      v,
+      '`motif` precisa ser um mapa como '
+      '`{score: media/motivo.musicxml, bars: 1-1}`.',
+    );
+  }
+
   Object? _readImproviseSource(_ValueRead v) {
     // JZ20: a fonte das notas, `{scale: blues}`.
     final node = v.node;
@@ -671,7 +711,7 @@ class FieldReader {
     if (node is YamlMap) return _ruleOfMap(v, node);
     final value = v.value;
     if (value == 'motif') {
-      return _bad(v, 'a regra `motif` ainda não roda.');
+      return _bad(v, 'a regra `motif` pede a porcentagem: `{motif: 70}`.');
     }
     return switch (value) {
       'leaps-only' => const LeapsOnlyRule(),
@@ -694,9 +734,6 @@ class FieldReader {
 
   Object? _ruleOfMap(_ValueRead v, YamlMap node) {
     final keys = [for (final key in node.keys) '$key'];
-    if (keys.contains('motif')) {
-      return _bad(v, 'a regra `motif` ainda não roda.');
-    }
     final pair = keys.contains('play') || keys.contains('rest');
     if (keys.isEmpty || keys.length > (pair ? 2 : 1)) {
       return _bad(
@@ -722,6 +759,7 @@ class FieldReader {
       'phrase-end' => _phraseEnd(v, number! as int),
       'phrase-bars' => PhraseBarsRule(number! as int),
       'rest-bars' => RestBarsRule(odd: number == 'odd'),
+      'motif' => MotifRule(number! as int),
       _ => BelowRule(number! as Pitch),
     };
   }

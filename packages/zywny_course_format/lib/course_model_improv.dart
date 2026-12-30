@@ -8,6 +8,7 @@ enum ImproviseMode implements WireEnum {
   chordTones('chord-tones'),
   callResponse('call-response'),
   varyMelody('vary-melody'),
+  inOut('in-out'),
   free('free');
 
   const ImproviseMode(this.wire);
@@ -29,6 +30,49 @@ enum ImproviseSource implements WireEnum {
 
   @override
   final String wire;
+}
+
+/// A coleção de um trecho do `mode: in-out` (J36): a de dentro, a de `mais cor`
+/// (a mesma uma quinta acima) ou a de fora (meio tom acima, ou `shift:`).
+enum ImproviseZone implements WireEnum {
+  inside('inside'),
+  color('color'),
+  outside('outside');
+
+  const ImproviseZone(this.wire);
+
+  @override
+  final String wire;
+}
+
+/// Um item de `sections:`: tantos compassos numa coleção.
+class ImproviseSection {
+  const ImproviseSection(this.bars, this.zone);
+
+  final int bars;
+  final ImproviseZone zone;
+}
+
+/// `formula:` do `mode: in-out`: uma coleção por acorde. `fifth-of-ii` é o
+/// "5º do ii, sobe, sobe" do método (pentatônicas menores: uma quinta acima do
+/// ii, meio tom acima no V, mais meio tom no I).
+enum ImproviseFormula implements WireEnum {
+  fifthOfIi('fifth-of-ii');
+
+  const ImproviseFormula(this.wire);
+
+  @override
+  final String wire;
+}
+
+/// `motif: {score: …, bars: 1-1}`: o motivo escrito pelo autor.
+class ImproviseMotif {
+  const ImproviseMotif({required this.file, this.bars});
+
+  final String file;
+
+  /// Os compassos da partitura que são o motivo; `null` é ela inteira.
+  final MeasureRange? bars;
 }
 
 /// `rule:` do `improvise` (J35): a única regra que o app cobra. [wire] é o
@@ -145,6 +189,16 @@ class BelowRule extends ImproviseRule {
   String get wire => 'below';
 }
 
+/// `{motif: 70}`: tantos por cento das frases ligadas ao motivo.
+class MotifRule extends ImproviseRule {
+  const MotifRule(this.percent);
+
+  final int percent;
+
+  @override
+  String get wire => 'motif';
+}
+
 /// `right-hand-only`: a mão esquerda (abaixo do `split`) calada.
 class RightHandOnlyRule extends ImproviseRule {
   const RightHandOnlyRule();
@@ -187,7 +241,36 @@ class ImproviseSpec extends ExerciseSpec {
     this.minNotes,
     this.record = true,
     this.backing,
+    this.sections = const [],
+    this.formula,
+    this.shift = kImproviseShift,
+    this.motif,
+    this.motifBars = 1,
+    this.keys,
+    this.cycle,
+    this.keyStart = KeyStart.written,
   });
+
+  /// `sections:` do `in-out`, em rodízio.
+  final List<ImproviseSection> sections;
+
+  /// `formula:` do `in-out` (uma coleção por acorde), no lugar de [sections].
+  final ImproviseFormula? formula;
+
+  /// Os semitons de fora em relação a dentro.
+  final int shift;
+
+  /// O motivo escrito; `null` é a primeira frase que o aluno tocar.
+  final ImproviseMotif? motif;
+
+  /// `motif: {bars: N}` sem partitura: em quantos compassos do começo o aluno
+  /// apresenta o motivo dele.
+  final int motifBars;
+
+  /// `keys:` e `cycle:` (EX05), só no `in-out`: um tom por rodada.
+  final KeyChoice? keys;
+  final KeyCycle? cycle;
+  final KeyStart keyStart;
 
   @override
   ExerciseType get type => ExerciseType.improvise;
@@ -251,11 +334,23 @@ class ImproviseSpec extends ExerciseSpec {
   final BackingSpec? backing;
 
   /// A % mínima da regra. `(c)` JZ41.
-  int get ruleGoal => pass.rule ?? kImproviseRuleGoal;
+  int get ruleGoal =>
+      pass.rule ??
+      switch (rule) {
+        MotifRule(:final percent) => percent,
+        _ when mode == ImproviseMode.inOut => kImproviseZoneGoal,
+        _ => kImproviseRuleGoal,
+      };
 }
 
 /// (c) JZ41
 const kImproviseRuleGoal = 90;
+
+/// As notas na coleção, em cada trecho do `in-out`. (c) JZ41
+const kImproviseZoneGoal = 85;
+
+/// O "fora" sem `shift:`: meio tom acima.
+const kImproviseShift = 1;
 
 /// Os compassos de cada escala de `scales:` sem `scale-bars`. (c) JZ41
 const kImproviseScaleBars = 4;

@@ -109,6 +109,12 @@ enum ValueType {
   /// `rule:` do `improvise` (JZ20): uma palavra, ou um mapa de uma regra só.
   improviseRule,
 
+  /// `sections:` do `improvise` no `mode: in-out` (JZ22).
+  improviseSections,
+
+  /// `motif:` do `improvise` (JZ22): o mapa `{score, bars}`.
+  motifSpec,
+
   /// `source:` do `improvise` (JZ20): o mapa `{scale}`.
   improviseSource,
 
@@ -530,6 +536,24 @@ const kImproviseRuleKeys = <String, KeyDef>{
   'play': KeyDef(ValueType.integer, min: 1, max: 8),
   'rest': KeyDef(ValueType.integer, min: 1, max: 8),
   'below': KeyDef(ValueType.note),
+  'motif': KeyDef(ValueType.integer, min: 1, max: 100),
+};
+
+/// Um item de `sections:` do `improvise` (JZ22).
+const kImproviseSectionKeys = <String, KeyDef>{
+  'bars': KeyDef(ValueType.integer, required: true, min: 1, max: 32),
+  'notes': KeyDef(
+    ValueType.option,
+    required: true,
+    values: ['inside', 'color', 'outside'],
+  ),
+};
+
+/// O mapa `motif:` do `improvise` (JZ22). Com `score`, `bars` são os
+/// compassos da partitura; sem, é quantos compassos o aluno tem (1 ou 2).
+const kImproviseMotifKeys = <String, KeyDef>{
+  'score': KeyDef(ValueType.path, extensions: kScoreExtensions),
+  'bars': KeyDef(ValueType.measureRange),
 };
 
 /// O mapa `source: {scale: …}` do `improvise` (JZ20).
@@ -1404,6 +1428,20 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     ),
     'min-notes': const KeyDef(ValueType.integer, min: 1, max: 1000),
     'record': const KeyDef(ValueType.boolean, fallback: 'true'),
+    'keys': const KeyDef(ValueType.keyChoice, minItems: 1),
+    'cycle': KeyDef(ValueType.option, values: _wires(KeyCycle.values)),
+    'key-start': KeyDef(
+      ValueType.option,
+      values: _wires(KeyStart.values),
+      fallback: 'written',
+    ),
+    'sections': const KeyDef(ValueType.improviseSections),
+    'formula': KeyDef(
+      ValueType.option,
+      values: _wires(ImproviseFormula.values),
+    ),
+    'shift': const KeyDef(ValueType.integer, min: 1, max: 11, fallback: '1'),
+    'motif': const KeyDef(ValueType.motifSpec),
     'backing': const KeyDef(ValueType.backingSpec),
   },
   // EX20: a grade e o andamento como no `play-chart`, e o que o aluno faz no

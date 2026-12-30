@@ -62,7 +62,45 @@ const _errors = {
   'rule: {play: 2}': '`play` pede `rest`',
   'rule: [leaps-only, not-on-one]': 'uma regra por exercício',
   'rule: leaps-onyl': 'você quis dizer `leaps-only`',
-  'rule: {motif: 70}': 'ainda não roda',
+  'rule: motif': 'pede a porcentagem',
+  'rule: {motif: 0}': 'motif',
+  'rule: {motif: 70, notes: 3}': 'uma regra só',
+  'rule: {motif: 70}\npass: {rule: 80}': 'a porcentagem é a dela',
+  'mode: chord-tones\nrule: {motif: 70}': 'já tem a sua regra',
+  'mode: call-response\nmotif: {score: media/a.musicxml}': '`motif` não vale',
+  'motif: {bars: 1-1}': 'só vale com `rule: {motif',
+  'rule: {motif: 70}\nmotif: {bars: 3}': 'quantos compassos',
+  'rule: {motif: 70}\nmotif: {bars: 1-2}': 'quantos compassos',
+  'rule: {motif: 70}\nmotif: {bars: 0}': 'compasso',
+  'rule: {motif: 70}\nmotif: {}': 'quantos compassos',
+  'motif: {score: media/nao-existe.musicxml}': 'nao-existe',
+  'motif: {score: media/a.musicxml, bars: 2-1}': 'faixa crescente',
+  'motif: media/a.musicxml': '`motif` precisa ser um mapa',
+  'mode: in-out': '`sections` (os trechos) ou `formula`',
+  'mode: in-out\nformula: fifth-of-ii\nchart: "| Dm7 |"\n'
+          'sections: [{bars: 2, notes: inside}]':
+      'um dos dois',
+  'mode: in-out\nsections: [{bars: 2, notes: inside}]': 'começa com',
+  'mode: in-out\nsections: [{bars: 2, notes: outside}]': 'começa com',
+  'mode: in-out\nsections: [{bars: 2, notes: fora}]': 'notes',
+  'mode: in-out\nsections: [{notes: inside}]': 'bars',
+  'mode: in-out\nsections: 2': '`sections` precisa ser',
+  'mode: in-out\nformula: fifth-of-ii': 'pede `chart`',
+  'mode: in-out\nchart: "| Dm7 |"\nformula: fifth-of-ii\nshift: 2':
+      '`shift` só vale',
+  'mode: in-out\nchart: "| Dm7 |"\nformula: fifth-of-ii\n'
+          'source: {scale: blues}':
+      '`source` não vale com `formula`',
+  'mode: in-out\nchart: "| Dm7 |"\nformula: fifth-of-ii\n'
+          'rule: leaps-only':
+      'já tem a sua regra',
+  'mode: in-out\nchart: "| Dm7 |"\nformula: fifth-of-ii\n'
+          'keys: [C]\ncycle: 4ths':
+      'não valem juntos',
+  'sections: [{bars: 2, notes: inside}]': '`sections` só vale',
+  'formula: fifth-of-ii': '`formula` só vale',
+  'shift: 2': '`shift` só vale',
+  'keys: [C, F]': '`keys` só vale',
   'rule: {phrase-end: 4}': '1, 3, 5, 7 ou 9',
   'rule: {span: 20}': 'span',
   'rule: {rest-bars: all}': 'rest-bars',
@@ -191,6 +229,61 @@ void _reading() {
     expect(spec.ruleGoal, 95);
   });
   _roundKeys();
+  _zonesAndMotif();
+}
+
+/// `mode: in-out`, `motif:` e a regra `{motif: N}` (JZ22).
+void _zonesAndMotif() {
+  test('in-out com trechos', () {
+    final spec = _ok(
+      'mode: in-out\nchart: "| Dm7 |"\nkey: Dm\n'
+      'source: {scale: minor-pentatonic}\nshift: 2\n'
+      'sections: [{bars: 2, notes: inside}, {bars: 1, notes: color}, '
+      '{bars: 2, notes: outside}]',
+    );
+    expect(spec.mode, ImproviseMode.inOut);
+    expect(spec.sections.map((s) => '${s.bars} ${s.zone.wire}'), [
+      '2 inside',
+      '1 color',
+      '2 outside',
+    ]);
+    expect(spec.shift, 2);
+    expect(spec.ruleGoal, kImproviseZoneGoal);
+    expect(spec.showScale, isTrue);
+  });
+
+  test('in-out com a fórmula em vários tons', () {
+    final spec = _ok(
+      'mode: in-out\nchart: "| Dm7 | G7 | Cmaj7 | % |"\n'
+      'formula: fifth-of-ii\nkeys: [C, F, Bb, Eb]\nkey-start: rotate\n'
+      'show-scale: false\npass: {rule: 90}',
+    );
+    expect(spec.formula, ImproviseFormula.fifthOfIi);
+    expect(spec.keys, isA<FixedKeys>());
+    expect(spec.keyStart, KeyStart.rotate);
+    expect(spec.ruleGoal, 90);
+    expect(spec.shift, kImproviseShift);
+  });
+
+  test('a regra do motivo, com e sem partitura', () {
+    final own = _ok('mode: free\nrule: {motif: 70}');
+    expect(own.motif, isNull);
+    expect(own.motifBars, 1);
+    final two = _ok('mode: free\nrule: {motif: 70}\nmotif: {bars: 2}');
+    expect(two.motif, isNull);
+    expect(two.motifBars, 2);
+    expect(own.ruleGoal, 70);
+    final written = _ok(
+      'mode: free\nrule: {motif: 60}\n'
+      'motif: {score: media/a.musicxml, bars: 1-1}',
+    );
+    expect(written.motif!.file, 'media/a.musicxml');
+    expect('${written.motif!.bars!.from}-${written.motif!.bars!.to}', '1-1');
+    // Fora da regra, o motivo é só retorno.
+    final only = _ok('motif: {score: media/a.musicxml}');
+    expect(only.motif!.bars, isNull);
+    expect(only.rule, isNull);
+  });
 }
 
 /// As chaves que a rodada usa (JZ21).

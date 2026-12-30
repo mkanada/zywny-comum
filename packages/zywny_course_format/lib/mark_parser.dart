@@ -2774,6 +2774,8 @@ TargetNotesSpec _targetSpec(Fields f, _Head head, _TargetParts p) {
 ImproviseSpec? _improvise(Fields f, _Head head, FileIssues issues) {
   final mode = _choice(f, 'mode', ImproviseMode.values, ImproviseMode.scale);
   var ok = _improviseModeRules(f, mode, issues);
+  if (!_improviseZoneRules(f, mode, issues)) ok = false;
+  if (!_improviseMotifRules(f, mode, issues)) ok = false;
   if (!_improvisePassRules(f, mode, issues)) ok = false;
   final grade = _improviseGrade(f, issues);
   if (!grade.ok) ok = false;
@@ -2854,7 +2856,145 @@ ImproviseSpec _improviseSpec(
     minNotes: f.get<int>('min-notes'),
     record: f.get<bool>('record') ?? true,
     backing: grade.backing,
+    sections: [...?f.get<List<Object>>('sections')?.cast<ImproviseSection>()],
+    formula: _enumOf(ImproviseFormula.values, f.get<String>('formula')),
+    shift: f.get<int>('shift') ?? kImproviseShift,
+    motif: _improviseMotif(f),
+    motifBars: _ownMotifBars(f) ?? 1,
+    keys: _keyChoice(f),
+    cycle: _enumOf(KeyCycle.values, f.get<String>('cycle')),
+    keyStart: _choice(f, 'key-start', KeyStart.values, KeyStart.written),
   );
+}
+
+ImproviseMotif? _improviseMotif(Fields f) {
+  final map = f.values['motif'] as Fields?;
+  final file = map?.get<String>('score');
+  if (file == null) return null;
+  return ImproviseMotif(file: file, bars: map!.get<MeasureRange>('bars'));
+}
+
+/// O `bars` do `motif:` sem partitura (1 ou 2), ou `null`.
+int? _ownMotifBars(Fields f) {
+  final map = f.values['motif'] as Fields?;
+  if (map == null || map.has('score')) return null;
+  final bars = map.get<MeasureRange>('bars');
+  if (bars == null || bars.from != bars.to || bars.to > 2) return null;
+  return bars.to;
+}
+
+/// As chaves do `mode: in-out` (JZ22): `sections` ou `formula`, `shift` e os
+/// tons, que só valem nele.
+bool _improviseZoneRules(Fields f, ImproviseMode mode, FileIssues issues) {
+  if (mode != ImproviseMode.inOut) {
+    var ok = true;
+    for (final key in const [
+      'sections',
+      'formula',
+      'shift',
+      'keys',
+      'cycle',
+      'key-start',
+    ]) {
+      if (f.has(key)) {
+        ok = _refuse(f, issues, key, '`$key` só vale com `mode: in-out`.');
+      }
+    }
+    return ok;
+  }
+  var ok = _keyRules(f, issues);
+  if (f.has('sections') == f.has('formula')) {
+    ok = _refuse(
+      f,
+      issues,
+      'mode',
+      '`mode: in-out` pede `sections` (os trechos) ou `formula`, um dos dois.',
+    );
+  }
+  if (f.has('shift') && !f.has('sections')) {
+    ok = _refuse(f, issues, 'shift', '`shift` só vale com `sections`.');
+  }
+  if (f.has('formula')) {
+    if (!f.has('chart')) {
+      ok = _refuse(
+        f,
+        issues,
+        'formula',
+        '`formula` pede `chart` (a progressão ii–V–I).',
+      );
+    }
+    if (f.has('source')) {
+      ok = _refuse(
+        f,
+        issues,
+        'source',
+        '`source` não vale com `formula`, que já diz as notas.',
+      );
+    }
+  }
+  final sections = f.get<List<Object>>('sections')?.cast<ImproviseSection>();
+  // `sections` que não se lê já tem o erro dele.
+  if (f.has('sections') && sections == null) ok = false;
+  if (sections != null &&
+      (sections.first.zone != ImproviseZone.inside ||
+          sections.every((s) => s.zone == ImproviseZone.inside))) {
+    ok = _refuse(
+      f,
+      issues,
+      'sections',
+      '`sections` começa com `notes: inside` e tem pelo menos um trecho '
+          '`outside` ou `color`.',
+    );
+  }
+  return ok;
+}
+
+/// `motif:` e a regra `{motif: N}` (JZ22).
+bool _improviseMotifRules(Fields f, ImproviseMode mode, FileIssues issues) {
+  final map = f.values['motif'] as Fields?;
+  // Um `motif` que não se lê (ou com chave que não se lê) já tem o erro dele.
+  var ok = !f.has('motif') || map != null;
+  if (map != null && !map.has('score')) {
+    if (_ownMotifBars(f) == null) {
+      ok = _refuse(
+        f,
+        issues,
+        'motif',
+        'sem `score`, o `motif` diz em quantos compassos o aluno apresenta o '
+            'motivo: `{bars: 1}` ou `{bars: 2}`.',
+      );
+    } else if (f.get<ImproviseRule>('rule') is! MotifRule) {
+      ok = _refuse(
+        f,
+        issues,
+        'motif',
+        '`motif: {bars}` sem `score` só vale com `rule: {motif: …}`.',
+      );
+    }
+  }
+  if (f.has('motif') &&
+      (mode == ImproviseMode.callResponse ||
+          mode == ImproviseMode.varyMelody ||
+          mode == ImproviseMode.inOut)) {
+    ok = _refuse(
+      f,
+      issues,
+      'motif',
+      '`motif` não vale com `mode: ${mode.wire}`.',
+    );
+  }
+  final pass = f.get<Fields>('pass');
+  if (f.get<ImproviseRule>('rule') is MotifRule &&
+      pass != null &&
+      pass.has('rule')) {
+    issues.error(
+      pass.lineOf('rule'),
+      'com a regra `motif`, a porcentagem é a dela (`{motif: 70}`): tire o '
+      '`pass: {rule}`.',
+    );
+    ok = false;
+  }
+  return ok;
 }
 
 /// A escala de um nome de `scales:` (o leitor do campo já recusou o que não
@@ -2871,7 +3011,8 @@ bool _improviseShownScaleRules(
 ) {
   var ok = true;
   for (final key in const ['scales', 'scale-bars', 'show-scale']) {
-    if (f.has(key) && mode != ImproviseMode.scale) {
+    final shown = key == 'show-scale' && mode == ImproviseMode.inOut;
+    if (f.has(key) && mode != ImproviseMode.scale && !shown) {
       ok = _refuse(f, issues, key, '`$key` só vale com `mode: scale`.');
     }
   }
@@ -2967,12 +3108,13 @@ bool _improviseSourceRules(Fields f, ImproviseMode mode, FileIssues issues) {
   }
   if (f.has('source') &&
       mode != ImproviseMode.scale &&
+      mode != ImproviseMode.inOut &&
       mode != ImproviseMode.callResponse) {
     ok = _refuse(
       f,
       issues,
       'source',
-      '`source` só vale com `mode: scale` ou `call-response`.',
+      '`source` só vale com `mode: scale`, `in-out` ou `call-response`.',
     );
   }
   return ok;
