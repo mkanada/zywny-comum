@@ -514,6 +514,9 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// tecla adiantada, dentro da janela da primeira nota, ainda vale.
   bool _countInHold = false;
 
+  /// A contagem de [recount] está correndo.
+  bool _recounting = false;
+
   /// Teclas aceitas na contagem: a soltura delas também segue para a sessão.
   final Set<int> _earlyPitches = {};
 
@@ -951,6 +954,7 @@ class PracticeCubit extends Cubit<PracticeState> {
 
   void _tick() {
     if (!_timed || !scheduler.isRunning) return;
+    if (_recounting) _clearCountIn();
     final pos = scheduler.positionMs;
     final range = this.range;
     if (range != null) {
@@ -1536,6 +1540,7 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// A contagem da escada acabou: a tecla volta a contar.
   void _clearCountIn() {
     if (!_repeatHold || scheduler.isCountingIn) return;
+    _recounting = false;
     _repeatHold = false;
     _publish(notice: RepeatNotice.none);
   }
@@ -1646,6 +1651,29 @@ class PracticeCubit extends Cubit<PracticeState> {
     return null;
   }
 
+  /// Conta de novo e segue de [ms], o começo de um compasso (JZ08, o clique que
+  /// virou): um compasso de cliques, e a avaliação volta a valer dali. O que já
+  /// foi avaliado antes fica. Só no tempo real, fora da escada de repetição e
+  /// com a rodada andando; senão, não faz nada.
+  void recount(double ms) {
+    final rt = _rt;
+    if (rt == null || _wait != null || _ladder != null) return;
+    if (_paused || _rangeDone) return;
+    // O que ficou para trás sem toque é perdido antes de a sessão voltar.
+    _tickTimed(ms + _slackMs - kRangeBoundaryToleranceMs);
+    final startMs = ms - kRangeBoundaryToleranceMs;
+    final measure = _measureAt(ms);
+    rt.resetTo(ms, untilMs: range?.endMs);
+    _dropAfter(measure - 1);
+    _lastPositionMs = ms;
+    _recounting = true;
+    _repeatHold = true;
+    _countInHold = true;
+    _earlyPitches.clear();
+    DiagLog.log('volta', 'contagem de novo em ${ms.toStringAsFixed(1)}ms');
+    scheduler.play(startMs, countIn: scheduler.beats.isNotEmpty);
+  }
+
   /// Para na posição atual, sem encerrar a sessão: o agendador silencia e a
   /// avaliação não anda, e as teclas tocadas até [resume] não contam.
   void pause() {
@@ -1675,6 +1703,7 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// Solta o freio/filtro e para o agendador — volta ao comportamento
   /// normal de playback.
   void stop() {
+    _recounting = false;
     _tickTimer?.cancel();
     _tickTimer = null;
     _noteHoldTimer?.cancel();
@@ -1827,7 +1856,9 @@ class PracticeCubit extends Cubit<PracticeState> {
     if (_paused) return false;
     if (!note.on) return _earlyPitches.remove(pitch);
     final rt = _rt;
-    if (!_countInHold || rt == null || _ladder == null) return false;
+    if (!_countInHold || rt == null || (_ladder == null && !_recounting)) {
+      return false;
+    }
     final musicalMs = scheduler.musicalAtDevice(
       note.atSeconds - inputLatencyMs / 1000,
     );

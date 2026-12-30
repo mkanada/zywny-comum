@@ -573,6 +573,8 @@ class PassCriteria {
     this.evenness,
     this.together,
     this.balanceVoice,
+    this.clickTurn,
+    this.clickReturn,
   });
 
   /// Porcentagem mínima numa rodada.
@@ -629,6 +631,13 @@ class PassCriteria {
   /// % mínima das notas entre os alvos que saíram da fonte (EX18, com
   /// `between: source` ou `free`).
   final int? source;
+
+  /// Viradas do clique permitidas (JZ08, com `click: 2-4`).
+  final int? clickTurn;
+
+  /// Distância máxima, em ms, entre o 1 do aluno e o 1 real na volta do clique
+  /// (JZ08, com `click: {on, off}`).
+  final int? clickReturn;
 
   /// O andamento que sobe e desce por rodada (EX22). Com ele, [speed] não vale:
   /// o andamento é o da escada.

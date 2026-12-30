@@ -612,6 +612,16 @@ const _tempoNote =
 /// As vozes de `balance-voice` (EX24).
 const kBalanceVoices = ['top', 'middle', 'bottom', 'right', 'left'];
 
+const _clickMeterTypes = {
+  ExerciseType.playScore,
+  ExerciseType.playPattern,
+  ExerciseType.playChart,
+};
+
+const _clickMeterNote =
+    'só vale em `play-score` e `play-pattern` com `mode: realtime`, e em '
+    '`play-chart`';
+
 final kPassKeys = <String, PassKey>{
   'accuracy': PassKey(
     const KeyDef(ValueType.integer, min: 1, max: 100, fallback: '90'),
@@ -708,6 +718,20 @@ final kPassKeys = <String, PassKey>{
   'balance-voice': PassKey(
     const KeyDef(ValueType.option, values: kBalanceVoices),
     _timedTypes,
+  ),
+  // JZ08: o clique que vira (quantas viradas passam) e o que volta (ms entre o
+  // 1 do aluno e o real). O leitor confere o `click` de cada um.
+  'click-turn': PassKey(
+    const KeyDef(ValueType.integer, min: 0, max: 20),
+    _clickMeterTypes,
+    note: _clickMeterNote,
+    realtimeOnly: true,
+  ),
+  'click-return': PassKey(
+    const KeyDef(ValueType.integer, min: 10, max: 500),
+    _clickMeterTypes,
+    note: _clickMeterNote,
+    realtimeOnly: true,
   ),
   // EX18: a % de notas entre os alvos que saíram da fonte. Só vale com
   // `between: source` ou `free` (o leitor confere).

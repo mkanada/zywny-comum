@@ -414,7 +414,10 @@ ExerciseSpec? _parseExercise(
   _checkBalanceVoice(type, f, issues);
   if (f.failed) return null;
   final spec = _buildExercise(type, f, mark, issues);
-  if (spec != null) _clickRules(spec, f, issues);
+  if (spec != null) {
+    _clickRules(spec, f, issues);
+    _clickPassRules(spec, f, issues);
+  }
   return issues.errorCount > before ? null : spec;
 }
 
@@ -457,6 +460,33 @@ void _clickRules(ExerciseSpec spec, Fields f, FileIssues issues) {
       f.lineOf('click'),
       '`click: 2-4` só vale em 4/4, e cada acorde dura $beats tempos: use '
       '`beats: 4`, `all` ou `farol`.',
+    );
+  }
+}
+
+/// `click-turn` e `click-return` (JZ08) só se medem com o `click` que os
+/// explica: a virada com `2-4`, a volta com `{on, off}`.
+void _clickPassRules(ExerciseSpec spec, Fields f, FileIssues issues) {
+  final pass = f.get<Fields>('pass');
+  if (pass == null) return;
+  // O tipo que não aceita a chave já tem o erro dele (`_checkPass`).
+  bool accepts(String key) => kPassKeys[key]!.types.contains(spec.type);
+  if (pass.has('click-turn') &&
+      accepts('click-turn') &&
+      spec.click != const ClickPlan.twoAndFour()) {
+    issues.error(
+      pass.lineOf('click-turn'),
+      '`click-turn` pede `click: 2-4`: sem o clique no 2 e no 4 não há o que '
+      'virar.',
+    );
+  }
+  if (pass.has('click-return') &&
+      accepts('click-return') &&
+      spec.click?.mode != ClickMode.onOff) {
+    issues.error(
+      pass.lineOf('click-return'),
+      '`click-return` pede `click: {on: 4, off: 4}` (o clique que some e '
+      'volta).',
     );
   }
 }
@@ -545,6 +575,8 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   evenness: pass?.get<int>('evenness'),
   together: pass?.get<int>('together'),
   balanceVoice: pass?.get<String>('balance-voice'),
+  clickTurn: pass?.get<int>('click-turn'),
+  clickReturn: pass?.get<int>('click-return'),
 );
 
 /// A faixa de `pass.swing`; `null` sem ela ou com `auto`.

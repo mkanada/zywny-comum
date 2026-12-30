@@ -166,4 +166,82 @@ void main() {
       contains('click'),
     );
   });
+
+  group('JZ08: `click-turn` e `click-return`', _passKeys);
+}
+
+const _meterTypes = ['play-score', 'play-pattern', 'play-chart'];
+
+void _passKeys() {
+  for (final type in _meterTypes) {
+    group(type, () => _passKeysOf(type));
+  }
+  _passKeyErrors();
+}
+
+void _passKeysOf(String type) {
+  test('cada chave com o `click` dela', () async {
+    final turn = await _spec(
+      _exercise(type, 'click: 2-4\npass: {click-turn: 0}\n'),
+    );
+    expect(turn.pass.clickTurn, 0);
+    final back = await _spec(
+      _exercise(type, 'click: {on: 4, off: 4}\npass: {click-return: 75}\n'),
+    );
+    expect(back.pass.clickReturn, 75);
+  });
+
+  test('sem as chaves, `null`', () async {
+    final pass = (await _spec(_exercise(type))).pass;
+    expect((pass.clickTurn, pass.clickReturn), (null, null));
+  });
+
+  test('sem o `click` que explica, ou com outro, é erro', () async {
+    for (final click in ['', 'click: all\n', 'click: {on: 4, off: 4}\n']) {
+      expect(
+        await _errorOf(_exercise(type, '${click}pass: {click-turn: 0}\n')),
+        contains('`click-turn` pede `click: 2-4`'),
+      );
+    }
+    for (final click in ['', 'click: 2-4\n', 'click: all\n']) {
+      expect(
+        await _errorOf(_exercise(type, '${click}pass: {click-return: 75}\n')),
+        contains('click'),
+      );
+    }
+  });
+}
+
+void _passKeyErrors() {
+  test('valor e tipo errados', () async {
+    for (final pass in [
+      '{click-turn: -1}',
+      '{click-turn: sim}',
+      '{click-turn: 21}',
+    ]) {
+      await _errorOf(_exercise('play-chart', 'click: 2-4\npass: $pass\n'));
+    }
+    for (final pass in ['{click-return: 5}', '{click-return: auto}']) {
+      await _errorOf(
+        _exercise('play-chart', 'click: {on: 4, off: 4}\npass: $pass\n'),
+      );
+    }
+  });
+
+  test('não vale no modo espera nem nos outros tipos', () async {
+    expect(
+      await _errorOf(
+        'id: a\ntitle: A\ntype: play-pattern\npattern: scale\n'
+        'click: 2-4\npass: {click-turn: 0}\n',
+      ),
+      contains('modo espera'),
+    );
+    for (final type in _exercises.keys.where((t) => !_meterTypes.contains(t))) {
+      expect(
+        await _errorOf(_exercise(type, 'click: 2-4\npass: {click-turn: 0}\n')),
+        contains('`click-turn` não vale'),
+        reason: type,
+      );
+    }
+  });
 }
