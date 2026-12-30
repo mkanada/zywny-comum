@@ -2846,8 +2846,7 @@ int _beatsOfTime(String time) {
 }
 
 /// `follow-form` (EX20): a grade (como no `play-chart`), o modo e as chaves de
-/// cada modo. `intro-outro` está no formato, mas o leitor o recusa com "ainda
-/// não roda" (o passe dele vem depois). `null` com erro (o erro já saiu).
+/// cada modo. `null` com erro (o erro já saiu).
 FollowFormSpec? _followForm(Fields f, _Head head, FileIssues issues) {
   var ok = _keyRules(f, issues);
   final time = f.get<String>('time') ?? '4/4';
@@ -2856,7 +2855,6 @@ FollowFormSpec? _followForm(Fields f, _Head head, FileIssues issues) {
   if (!chart.ok) ok = false;
   final mode = _enumOf(FollowMode.values, f.get<String>('mode'));
   if (mode == null) return null;
-  if (_unrunnableMode(f, mode, issues)) return null;
   final grade = _gradeQuietly((
     text: chart.text,
     progression: chart.progression,
@@ -2869,15 +2867,18 @@ FollowFormSpec? _followForm(Fields f, _Head head, FileIssues issues) {
       ? _followEnter(f, time, grade, issues)
       : null;
   final cues = mode == FollowMode.cues ? _followCues(f, grade, issues) : null;
-  final pattern = mode == FollowMode.cues
-      ? _cuesPattern(f, time, issues)
-      : null;
+  final needsPattern = mode == FollowMode.cues || mode == FollowMode.introOutro;
+  final pattern = needsPattern ? _cuesPattern(f, mode, time, issues) : null;
   if (mode == FollowMode.enter && enter == null) ok = false;
-  if (mode == FollowMode.cues && (cues == null || pattern == null)) ok = false;
+  if (mode == FollowMode.cues && cues == null) ok = false;
+  if (needsPattern && pattern == null) ok = false;
   final backing = _backingOf(f, backingStyleNamed('swing')!, time, issues);
   if (f.has('backing') && backing == null) ok = false;
   if (mode == FollowMode.breakBars || mode == FollowMode.trading) {
     if (!_followPauseRules(f, mode, grade, backing, issues)) ok = false;
+  }
+  if (mode == FollowMode.introOutro) {
+    if (!_followShowRules(f, chart.key, time, grade, issues)) ok = false;
   }
   if (!ok) return null;
   return _followSpec(f, head, (
@@ -2928,6 +2929,9 @@ FollowFormSpec _followSpec(Fields f, _Head head, _FollowParts p) {
     breakBars: f.get<MeasureRange>('break-bars'),
     breakTask: _choice(f, 'break-task', BreakTask.values, BreakTask.silent),
     tradeBars: _tradeBarsOf(f),
+    intros: _namesOf(f, 'intro', FormIntro.values),
+    endings: _namesOf(f, 'ending', FormEnding.values),
+    countInBy: _choice(f, 'count-in-by', CountInBy.values, CountInBy.app),
     keys: _keyChoice(f),
     cycle: _enumOf(KeyCycle.values, f.get<String>('cycle')),
     keyStart: _choice(f, 'key-start', KeyStart.values, KeyStart.written),
@@ -2981,18 +2985,6 @@ _followChartOf(Fields f, FileIssues issues) {
   );
 }
 
-/// Os modos do `follow-form` que estão no formato mas ainda não rodam (o passe
-/// deles vem depois): erro com o que roda, e `true`.
-bool _unrunnableMode(Fields f, FollowMode mode, FileIssues issues) {
-  if (mode != FollowMode.introOutro) return false;
-  issues.error(
-    f.lineOf('mode'),
-    '`mode: ${mode.wire}` ainda não roda: o `follow-form` roda `where`, '
-    '`enter`, `cues`, `break` e `trading`.',
-  );
-  return true;
-}
-
 /// A grade de um `follow-form` sem erros de texto (para os limites dos modos):
 /// `null` se ela não se lê, o que já saiu como erro.
 ChordChart? _gradeQuietly(
@@ -3028,23 +3020,25 @@ ChordChart? _gradeQuietly(
 /// fora do seu modo é erro, com o modo que ela pede. Falso se algo está errado.
 bool _followModeRules(Fields f, FollowMode mode, FileIssues issues) {
   const modeOf = {
-    'questions': FollowMode.where,
-    'answer-window': FollowMode.where,
-    'enter': FollowMode.enter,
-    'cues': FollowMode.cues,
-    'pattern': FollowMode.cues,
-    'intro': FollowMode.introOutro,
-    'ending': FollowMode.introOutro,
-    'break-bars': FollowMode.breakBars,
-    'break-task': FollowMode.breakBars,
-    'trade-bars': FollowMode.trading,
+    'questions': [FollowMode.where],
+    'answer-window': [FollowMode.where],
+    'enter': [FollowMode.enter],
+    'cues': [FollowMode.cues],
+    'pattern': [FollowMode.cues, FollowMode.introOutro],
+    'intro': [FollowMode.introOutro],
+    'ending': [FollowMode.introOutro],
+    'count-in-by': [FollowMode.introOutro],
+    'break-bars': [FollowMode.breakBars],
+    'break-task': [FollowMode.breakBars],
+    'trade-bars': [FollowMode.trading],
   };
   var ok = true;
   for (final entry in modeOf.entries) {
-    if (f.has(entry.key) && entry.value != mode) {
+    if (f.has(entry.key) && !entry.value.contains(mode)) {
+      final modes = [for (final m in entry.value) '`mode: ${m.wire}`'];
       issues.error(
         f.lineOf(entry.key),
-        '`${entry.key}` só vale com `mode: ${entry.value.wire}`, e este '
+        '`${entry.key}` só vale com ${modes.join(' ou ')}, e este '
         'exercício é `mode: ${mode.wire}`.',
       );
       ok = false;
@@ -3056,6 +3050,79 @@ bool _followModeRules(Fields f, FollowMode mode, FileIssues issues) {
       '`choruses` não vale com `mode: cues`: a forma é a que os sinais pedem.',
     );
     ok = false;
+  }
+  if (f.has('choruses') && mode == FollowMode.introOutro) {
+    issues.error(
+      f.lineOf('choruses'),
+      '`choruses` não vale com `mode: intro-outro`: a apresentação é a '
+      'introdução, um chorus e o final.',
+    );
+    ok = false;
+  }
+  return ok;
+}
+
+/// Os nomes de `intro:` ou `ending:`: um, uma lista, ou `random` (todos).
+List<T> _namesOf<T extends WireEnum>(Fields f, String key, List<T> values) {
+  final raw = f.values[key];
+  if (raw == null) return const [];
+  final names = raw is String ? [raw] : [for (final v in raw as List) '$v'];
+  if (names.contains('random')) return values;
+  return [for (final name in names) _enumOf(values, name)!];
+}
+
+/// As regras do `intro-outro` (JZ18): pelo menos uma das duas partes; as
+/// introduções e os finais são escritos em tom maior e 4/4; `last-8` pede oito
+/// compassos; e o medidor de voltas não tem o que medir. Falso se algo está
+/// errado.
+bool _followShowRules(
+  Fields f,
+  String key,
+  String time,
+  ChordChart? grade,
+  FileIssues issues,
+) {
+  var ok = true;
+  void refuse(int line, String message) {
+    issues.error(line, message);
+    ok = false;
+  }
+
+  if (!f.has('intro') && !f.has('ending')) {
+    refuse(
+      f.lineOf('mode'),
+      '`mode: intro-outro` pede `intro`, `ending` ou os dois (como '
+      '`intro: turnaround-4`).',
+    );
+  }
+  if (time != '4/4') {
+    refuse(f.lineOf('time'), '`mode: intro-outro` só vale em 4/4.');
+  }
+  final choice = _keyChoice(f);
+  final tones = [key, if (choice is FixedKeys) ...choice.keys];
+  if (tones.any((tone) => tone.endsWith('m'))) {
+    refuse(
+      f.lineOf(f.has('keys') ? 'keys' : 'mode'),
+      '`mode: intro-outro` só vale em tom maior: as introduções e os finais '
+      'são escritos em maior.',
+    );
+  }
+  final pass = f.get<Fields>('pass');
+  if (pass != null && pass.has('choruses')) {
+    refuse(
+      pass.lineOf('choruses'),
+      '`choruses` não vale com `mode: intro-outro`: a apresentação toca o tema '
+      'uma vez.',
+    );
+  }
+  final intros = _namesOf(f, 'intro', FormIntro.values);
+  final bars = grade?.expand().length;
+  if (intros.contains(FormIntro.last8) && bars != null && bars < 8) {
+    refuse(
+      f.lineOf('intro'),
+      '`intro: last-8` são os últimos oito compassos do tema, e a grade tem '
+      'só $bars.',
+    );
   }
   return ok;
 }
@@ -3209,11 +3276,16 @@ String? _enterProblem(ChordChart grade, MeasureRange? bars, String? section) {
 
 /// O `pattern:` do `cues`: o molde da biblioteca, como no `play-chart`. Sem a
 /// chave, é erro (o `cues` precisa do que o aluno toca). `null` com erro.
-CompingPattern? _cuesPattern(Fields f, String time, FileIssues issues) {
+CompingPattern? _cuesPattern(
+  Fields f,
+  FollowMode mode,
+  String time,
+  FileIssues issues,
+) {
   if (!f.has('pattern')) {
     issues.error(
       f.lineOf('mode'),
-      '`mode: cues` pede `pattern`, o molde que o aluno segue (como '
+      '`mode: ${mode.wire}` pede `pattern`, o molde que o aluno segue (como '
       '`pattern: straight-beat`).',
     );
     return null;

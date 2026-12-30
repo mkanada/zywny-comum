@@ -342,8 +342,7 @@ class TargetNotesSpec extends ExerciseSpec {
 }
 
 /// `mode:` do `follow-form` (EX20): como o aluno acompanha a forma. `where`,
-/// `enter`, `cues`, `break` e `trading` (JZ17) rodam; `intro-outro` está no
-/// formato e o leitor o recusa até o passe que o traz.
+/// `enter`, `cues`, `break` e `trading` (JZ17) e `intro-outro` (JZ18).
 enum FollowMode implements WireEnum {
   where('where'),
   enter('enter'),
@@ -387,12 +386,16 @@ enum FormSignal implements WireEnum {
   final String wire;
 }
 
-/// `intro:` do `intro-outro` (EX20). Recusado pelo leitor até o passe do modo.
+/// `intro:` do `intro-outro` (EX20, JZ18): a introdução que o aluno toca antes do
+/// tema. `vamp` e `rubato` são as do método (`c28f`, `c28g`); `latin-vamp` é o
+/// `Imaj7–bIImaj7` do EX20.
 enum FormIntro implements WireEnum {
   turnaround4('turnaround-4'),
   last8('last-8'),
   dominantPedal('dominant-pedal'),
-  latinVamp('latin-vamp');
+  vamp('vamp'),
+  latinVamp('latin-vamp'),
+  rubato('rubato');
 
   const FormIntro(this.wire);
 
@@ -400,13 +403,31 @@ enum FormIntro implements WireEnum {
   final String wire;
 }
 
-/// `ending:` do `intro-outro` (EX20). Recusado pelo leitor até o passe do modo.
+/// `ending:` do `intro-outro` (EX20, JZ18): o final tocado depois do tema.
+/// `basie`, `tag`, `ballad`, `ellington` e `chromatic` são os do método (`c28c`,
+/// `c28d`, `c28e`, `c28h`, `c28i`).
 enum FormEnding implements WireEnum {
+  basie('basie'),
   tag('tag'),
+  ballad('ballad'),
+  ellington('ellington'),
+  chromatic('chromatic'),
   tagMinorThird('tag-minor-third'),
   stop('stop');
 
   const FormEnding(this.wire);
+
+  @override
+  final String wire;
+}
+
+/// `count-in-by:` do `intro-outro` (JZ18): quem conta antes de começar. Com
+/// `student`, o aluno marca dois compassos numa tecla.
+enum CountInBy implements WireEnum {
+  app('app'),
+  student('student');
+
+  const CountInBy(this.wire);
 
   @override
   final String wire;
@@ -459,6 +480,9 @@ class FollowFormSpec extends ExerciseSpec {
     this.breakBars,
     this.breakTask = BreakTask.silent,
     this.tradeBars = 4,
+    this.intros = const [],
+    this.endings = const [],
+    this.countInBy = CountInBy.app,
     this.keys,
     this.cycle,
     this.backing,
@@ -511,8 +535,18 @@ class FollowFormSpec extends ExerciseSpec {
   /// `enter`: os compassos (ou a seção) de entrada e o padrão do que se toca.
   final FollowEnter? enter;
 
-  /// `cues`: o molde de comping que o aluno segue, como no `play-chart`.
+  /// `cues` e `intro-outro`: o molde de comping que o aluno segue, como no
+  /// `play-chart`.
   final CompingPattern? pattern;
+
+  /// `intro-outro` (JZ18): as introduções e os finais de que a rodada sorteia um
+  /// (vazia: a apresentação não tem essa parte). `random` já vem expandido em
+  /// todos.
+  final List<FormIntro> intros;
+  final List<FormEnding> endings;
+
+  /// `intro-outro`: quem conta antes de começar.
+  final CountInBy countInBy;
 
   /// `break` (JZ17): os compassos da execução (contando do 1, através das
   /// voltas) em que a base para; `null` são os dois últimos de cada volta menos

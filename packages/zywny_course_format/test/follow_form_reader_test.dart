@@ -1,7 +1,7 @@
 // EX20 — o `follow-form` na leitura: o modo, a grade (como no `play-chart`), as
 // chaves de cada modo (`questions`, `enter`, `cues` com o `pattern`) e os erros
-// de combinação; a pausa e as trocas (JZ17). O modo que ainda não roda
-// (`intro-outro`) é recusado com "ainda não roda".
+// de combinação; a pausa e as trocas (JZ17); a apresentação (`intro-outro`,
+// JZ18).
 import 'package:test/test.dart';
 
 import 'package:zywny_course_format/course_files.dart';
@@ -37,6 +37,8 @@ void main() {
   _parte15();
   _parte16();
   _parte17();
+  _apresentacao();
+  _apresentacaoErros();
 }
 
 void _parte1() {
@@ -463,27 +465,9 @@ void _parte14() {
   });
 }
 
-// Testes: follow-form: modos ainda não rodam
+// Testes: follow-form: o modo que não existe
 void _parte15() {
-  group('follow-form: modos ainda não rodam', () {
-    for (final mode in ['intro-outro']) {
-      test('`mode: $mode` é recusado', () async {
-        final result = await _read('''
-```zywny-exercise
-id: x
-type: follow-form
-title: X
-mode: $mode
-chart: "| C | Am | F | G |"
-key: C
-pass: {accuracy: 70}
-```
-''');
-        expect(_messages(result), contains('ainda não roda'));
-        expect(result.course, isNull, reason: 'o erro impede o curso');
-      });
-    }
-
+  group('follow-form: o modo que não existe', () {
     test('um modo que não existe, com a sugestão', () async {
       final result = await _read('''
 ```zywny-exercise
@@ -613,5 +597,106 @@ void _parte17() {
         expect(result.course, isNull);
       });
     }
+  });
+}
+
+String _show(
+  String extra, {
+  String chart = '{progression: blues-12, key: F}',
+}) =>
+    '''
+```zywny-exercise
+id: x
+type: follow-form
+title: X
+mode: intro-outro
+chart: $chart
+pattern: block
+$extra
+pass: {accuracy: 80}
+```
+''';
+
+void _apresentacao() {
+  group('follow-form: a apresentação (intro-outro)', () {
+    test('um nome, uma lista, `random` e a contagem do aluno', () async {
+      final one = await _read(
+        _show('intro: turnaround-4\nending: [basie, chromatic]'),
+      );
+      expect(_messages(one), isEmpty);
+      final spec = _only(one);
+      expect(spec.mode, FollowMode.introOutro);
+      expect(spec.intros, [FormIntro.turnaround4]);
+      expect(spec.endings, [FormEnding.basie, FormEnding.chromatic]);
+      expect(spec.countInBy, CountInBy.app, reason: 'o padrão');
+      expect(spec.pattern!.name, 'block');
+
+      final random = await _read(_show('intro: random\ncount-in-by: student'));
+      expect(_messages(random), isEmpty);
+      expect(_only(random).intros, FormIntro.values);
+      expect(_only(random).endings, isEmpty);
+      expect(_only(random).countInBy, CountInBy.student);
+    });
+  });
+}
+
+void _apresentacaoErros() {
+  group('follow-form: os erros da apresentação', () {
+    for (final (name, body, message) in [
+      ('sem intro nem ending', _show(''), 'pede `intro`, `ending`'),
+      (
+        'sem pattern',
+        _show('intro: vamp').replaceFirst('pattern: block\n', ''),
+        'pede `pattern`',
+      ),
+      ('introdução que não existe', _show('intro: fanfarra'), 'fanfarra'),
+      ('final do tipo errado', _show('ending: 3'), '`ending`'),
+      ('contagem errada', _show('intro: vamp\ncount-in-by: banda'), 'banda'),
+      ('choruses', _show('intro: vamp\nchoruses: 2'), '`choruses` não vale'),
+      (
+        'tom menor',
+        _show('intro: vamp', chart: '{progression: blues-12, key: Am}'),
+        'só vale em tom maior',
+      ),
+      (
+        'tom menor na lista',
+        _show('intro: vamp\nkeys: [F, Gm]'),
+        'só vale em tom maior',
+      ),
+      ('3/4', _show('intro: vamp\ntime: 3/4'), 'só vale em 4/4'),
+      (
+        'last-8 numa grade curta',
+        _show('intro: last-8', chart: '"| C | F |"\nkey: C'),
+        'últimos oito compassos',
+      ),
+      (
+        'medidor de voltas',
+        _show('intro: vamp')
+            .replaceFirst('{accuracy: 80}', '{accuracy: 80, choruses: 1}'),
+        '`choruses` não vale',
+      ),
+    ]) {
+      test('erro: $name', () async {
+        final result = await _read(body);
+        expect(_messages(result), contains(message));
+        expect(result.course, isNull);
+      });
+    }
+
+    test('`count-in-by` e `intro` só com `intro-outro`', () async {
+      final result = await _read('''
+```zywny-exercise
+id: x
+type: follow-form
+title: X
+mode: where
+chart: "| C | Am | F | G |"
+key: C
+count-in-by: student
+pass: {accuracy: 70}
+```
+''');
+      expect(_messages(result), contains('só vale com `mode: intro-outro`'));
+    });
   });
 }

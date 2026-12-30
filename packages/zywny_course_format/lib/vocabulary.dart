@@ -1310,11 +1310,11 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'backing': const KeyDef(ValueType.backingSpec),
   },
   // EX20: a grade e o andamento como no `play-chart`, e o que o aluno faz no
-  // modo (`mode`): perguntas (`where`), a entrada (`enter`) ou os sinais
+  // modo (`mode`): perguntas (`where`), a entrada (`enter`), os sinais
   // (`cues`, com o molde `pattern`), a pausa da base (`break`) e as trocas com
-  // a bateria (`trading`), do JZ17. `intro` e `ending` são do modo que o leitor
-  // ainda recusa. As chaves de um modo só são conferidas no leitor, que sabe o
-  // modo.
+  // a bateria (`trading`), do JZ17, e a apresentação (`intro-outro`, JZ18, com
+  // `pattern`, `intro`, `ending` e `count-in-by`). As chaves de um modo só são
+  // conferidas no leitor, que sabe o modo.
   // EX21: perguntas de teoria geradas. `topics` é a lista dos tópicos (o
   // leitor recusa o da forma, que ainda não roda); `keys` são as tônicas (sem
   // `m`; o leitor confere); `answer` vale só com tópico de nota ou acorde.
@@ -1378,8 +1378,21 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       fallback: 'again, next, end',
     ),
     'pattern': const KeyDef(ValueType.patternSpec),
-    'intro': KeyDef(ValueType.option, values: _wires(FormIntro.values)),
-    'ending': KeyDef(ValueType.option, values: _wires(FormEnding.values)),
+    'intro': KeyDef(
+      ValueType.optionOrList,
+      values: [..._wires(FormIntro.values), 'random'],
+      minItems: 1,
+    ),
+    'ending': KeyDef(
+      ValueType.optionOrList,
+      values: [..._wires(FormEnding.values), 'random'],
+      minItems: 1,
+    ),
+    'count-in-by': KeyDef(
+      ValueType.option,
+      values: _wires(CountInBy.values),
+      fallback: 'app',
+    ),
     'break-bars': const KeyDef(ValueType.measureRange),
     'break-task': KeyDef(
       ValueType.option,
