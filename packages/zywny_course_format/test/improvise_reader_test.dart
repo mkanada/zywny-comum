@@ -1,5 +1,5 @@
 // JZ20 — o `improvise` na leitura: os modos, a regra (uma por exercício), o
-// `pass` e a recusa "ainda não roda" (a rodada é do JZ21).
+// `pass` e as chaves da rodada (JZ21).
 import 'package:test/test.dart';
 
 import 'package:zywny_course_format/course_files.dart';
@@ -8,6 +8,8 @@ import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_course_format/course_reader.dart';
 import 'package:zywny_course_format/lesson_scanner.dart';
 import 'package:zywny_course_format/mark_parser.dart';
+import 'package:zywny_music/click_plan.dart';
+import 'package:zywny_music/scale.dart';
 
 const _course = '''---
 format: 1
@@ -77,6 +79,15 @@ const _errors = {
   'mode: chord-tones\ncharacteristic: true': 'parte da regra',
   'avoid: true\nrule: leaps-only': 'parte da regra',
   'characteristic: true': 'by-chord',
+  'mode: free\nscales: [dorian]': '`scales` só vale',
+  'mode: chord-tones\nshow-scale: false': '`show-scale` só vale',
+  'scales: [doriana]': 'você quis dizer `dorian`',
+  'scales: [dorian]\nsource: {scale: blues}': 'não valem juntos',
+  'scale-bars: 2': '`scale-bars` pede `scales`',
+  'scales: [dorian]\nscale-bars: 0': 'scale-bars',
+  'show-scale: talvez': 'show-scale',
+  'click: 2-4\ntime: 3/4': 'só vale em 4/4',
+  'mode: call-response\ntime: 3/4': 'é em 4/4',
   'rule: right-hand-only\nleft: charleston': 'left: none',
   'mode: free\npass: {rule: 90}': 'não há regra',
   'pass: {accuracy: 90}': 'mão esquerda',
@@ -91,15 +102,18 @@ void main() {
 }
 
 void _reading() {
-  test('o curso recusa o improvise certo: ainda não roda', () async {
+  test('o curso aceita o improvise certo (JZ21)', () async {
     final result = await readCourse(
       MemoryCourseFiles({
         'course.md': _course,
         'lessons/01-um.md': _lesson(_exercise('bpm: 90')),
       }),
     );
-    expect(result.course, isNull);
-    expect(result.issues.single.toString(), contains('ainda não roda'));
+    expect(result.issues, isEmpty);
+    expect(
+      result.course!.lessons.single.exercises.single,
+      isA<ImproviseSpec>(),
+    );
   });
 
   test('o exemplo das cinco notas', () {
@@ -175,6 +189,33 @@ void _reading() {
     expect(spec.left, 'charleston');
     expect(spec.pass.accuracy, 80);
     expect(spec.ruleGoal, 95);
+  });
+  _roundKeys();
+}
+
+/// As chaves que a rodada usa (JZ21).
+void _roundKeys() {
+  test('as escalas do J37, o teclado desligado e o clique (JZ21)', () {
+    final spec = _ok(
+      'chart: "| G7 |"\nscales: [mixolydian, lydian-dominant, altered]\n'
+      'scale-bars: 2\nshow-scale: false\nclick: 2-4\ncharacteristic: true',
+    );
+    expect(spec.scales, [
+      ScaleKind.mixolydian,
+      ScaleKind.lydianDominant,
+      ScaleKind.altered,
+    ]);
+    expect(spec.scaleBars, 2);
+    expect(spec.showScale, isFalse);
+    expect(spec.click, const ClickPlan.twoAndFour());
+  });
+
+  test('uma escala só em `scales` e os padrões das chaves novas', () {
+    expect(_ok('scales: dorian').scales, [ScaleKind.dorian]);
+    final spec = _ok('bpm: 90');
+    expect(spec.scales, isEmpty);
+    expect(spec.scaleBars, kImproviseScaleBars);
+    expect(spec.showScale, isTrue);
   });
 }
 

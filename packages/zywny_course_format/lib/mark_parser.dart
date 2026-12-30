@@ -461,6 +461,7 @@ void _clickRules(ExerciseSpec spec, Fields f, FileIssues issues) {
     PlayChartSpec(:final time) => time,
     TargetNotesSpec(:final time) => time,
     FollowFormSpec(:final time) => time,
+    ImproviseSpec(:final time) => time,
     _ => null,
   };
   if (time != null && time != '4/4' && time != 'C') {
@@ -2769,13 +2770,14 @@ TargetNotesSpec _targetSpec(Fields f, _Head head, _TargetParts p) {
 
 /// `improvise` (JZ20, o EX19): o modo, a regra (a do modo, ou a do `rule:`),
 /// a grade (opcional) e a base. O que a regra mede é do app. `null` com erro (o
-/// erro já saiu). A rodada ainda não roda: quem recusa é o `readCourse`.
+/// erro já saiu).
 ImproviseSpec? _improvise(Fields f, _Head head, FileIssues issues) {
   final mode = _choice(f, 'mode', ImproviseMode.values, ImproviseMode.scale);
   var ok = _improviseModeRules(f, mode, issues);
   if (!_improvisePassRules(f, mode, issues)) ok = false;
   final grade = _improviseGrade(f, issues);
   if (!grade.ok) ok = false;
+  if (!_improviseCallRules(f, mode, grade.time, issues)) ok = false;
   if (!ok) return null;
   return _improviseSpec(f, head, (mode: mode, grade: grade));
 }
@@ -2819,6 +2821,13 @@ ImproviseSpec _improviseSpec(
 ) {
   final grade = p.grade;
   return ImproviseSpec(
+    click: f.get<ClickPlan>('click'),
+    scales: [
+      for (final name in _stringsOf(f.get<Object>('scales')) ?? const [])
+        _enumScale(name),
+    ],
+    scaleBars: f.get<int>('scale-bars') ?? kImproviseScaleBars,
+    showScale: f.get<bool>('show-scale') ?? true,
     id: head.id,
     title: head.title,
     pass: _pass(head.pass),
@@ -2848,6 +2857,56 @@ ImproviseSpec _improviseSpec(
   );
 }
 
+/// A escala de um nome de `scales:` (o leitor do campo já recusou o que não
+/// existe).
+ScaleKind _enumScale(String wire) =>
+    ScaleKind.values.firstWhere((s) => s.wire == wire);
+
+/// `scales`, `scale-bars` e `show-scale` (JZ21): só no `mode: scale`; com
+/// `scales`, o `source` não vale.
+bool _improviseShownScaleRules(
+  Fields f,
+  ImproviseMode mode,
+  FileIssues issues,
+) {
+  var ok = true;
+  for (final key in const ['scales', 'scale-bars', 'show-scale']) {
+    if (f.has(key) && mode != ImproviseMode.scale) {
+      ok = _refuse(f, issues, key, '`$key` só vale com `mode: scale`.');
+    }
+  }
+  if (f.has('scales') && f.has('source')) {
+    ok = _refuse(
+      f,
+      issues,
+      'source',
+      '`source` e `scales` não valem juntos: os dois dizem a escala.',
+    );
+  }
+  if (f.has('scale-bars') && !f.has('scales')) {
+    ok = _refuse(f, issues, 'scale-bars', '`scale-bars` pede `scales`.');
+  }
+  return ok;
+}
+
+/// A chamada e resposta é em frases de dois compassos 4/4, como o `echo`.
+bool _improviseCallRules(
+  Fields f,
+  ImproviseMode mode,
+  String time,
+  FileIssues issues,
+) {
+  if (mode != ImproviseMode.callResponse || time == '4/4' || time == 'C') {
+    return true;
+  }
+  return _refuse(
+    f,
+    issues,
+    'mode',
+    '`mode: call-response` é em 4/4, e o exercício é em $time.',
+  );
+}
+
 /// Dá o erro na linha de [key]; devolve `false`.
 bool _refuse(Fields f, FileIssues issues, String key, String message) {
   issues.error(f.lineOf(key), message);
@@ -2872,6 +2931,7 @@ bool _improviseModeRules(Fields f, ImproviseMode mode, FileIssues issues) {
   if (!_improviseSourceRules(f, mode, issues)) ok = false;
   if (!_improviseMelodyRules(f, mode, issues)) ok = false;
   if (!_improviseScaleRules(f, mode, issues)) ok = false;
+  if (!_improviseShownScaleRules(f, mode, issues)) ok = false;
   final left = f.get<String>('left') ?? 'none';
   final rule = f.get<ImproviseRule>('rule');
   if (left != 'none' && (rule is RightHandOnlyRule || rule is BelowRule)) {
@@ -2967,6 +3027,7 @@ bool _improviseScaleRules(Fields f, ImproviseMode mode, FileIssues issues) {
   }
   final source = f.get<ImproviseSource>('source');
   if (f.get<bool>('characteristic') == true &&
+      !f.has('scales') &&
       source != ImproviseSource.byChord &&
       source != ImproviseSource.blues) {
     ok = _refuse(

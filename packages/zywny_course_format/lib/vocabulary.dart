@@ -1376,6 +1376,18 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'source': const KeyDef(ValueType.improviseSource),
     'characteristic': const KeyDef(ValueType.boolean, fallback: 'false'),
     'avoid': const KeyDef(ValueType.boolean, fallback: 'false'),
+    'scales': KeyDef(
+      ValueType.optionOrList,
+      values: [for (final scale in ScaleKind.values) scale.wire],
+    ),
+    'scale-bars': const KeyDef(
+      ValueType.integer,
+      min: 1,
+      max: 32,
+      fallback: '4',
+    ),
+    'show-scale': const KeyDef(ValueType.boolean, fallback: 'true'),
+    'click': _click,
     'melody': const KeyDef(ValueType.melodySpec),
     'chart': const KeyDef(ValueType.chartSpec),
     'key': _key,

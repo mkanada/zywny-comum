@@ -157,6 +157,7 @@ class RightHandOnlyRule extends ImproviseRule {
 /// regra (D-EXE-IMPROVISO); o resto é retorno.
 class ImproviseSpec extends ExerciseSpec {
   const ImproviseSpec({
+    super.click,
     required super.id,
     required super.title,
     required super.pass,
@@ -171,6 +172,9 @@ class ImproviseSpec extends ExerciseSpec {
     this.notes,
     this.characteristic = false,
     this.avoid = false,
+    this.scales = const [],
+    this.scaleBars = kImproviseScaleBars,
+    this.showScale = true,
     this.melodyFile,
     this.chartText,
     this.progression,
@@ -203,6 +207,16 @@ class ImproviseSpec extends ExerciseSpec {
 
   /// Com `mode: scale`, a regra também limita a 4ª sobre maj7 e 7 a um tempo.
   final bool avoid;
+
+  /// `scales:` (JZ21, o J37): as escalas, na ordem, sobre o acorde do momento;
+  /// vazia, vale o [source].
+  final List<ScaleKind> scales;
+
+  /// Quantos compassos cada escala de [scales] dura.
+  final int scaleBars;
+
+  /// `show-scale`: a escala do momento desenhada no teclado (`mode: scale`).
+  final bool showScale;
 
   /// A melodia do `vary-melody` (`.musicxml` da pasta).
   final String? melodyFile;
@@ -242,3 +256,6 @@ class ImproviseSpec extends ExerciseSpec {
 
 /// (c) JZ41
 const kImproviseRuleGoal = 90;
+
+/// Os compassos de cada escala de `scales:` sem `scale-bars`. (c) JZ41
+const kImproviseScaleBars = 4;
