@@ -4471,16 +4471,20 @@ bool _theoryAnswerOk(
   if (answer == TheoryAnswer.keyboard && !topics.any(_answersNote)) {
     issues.error(
       f.lineOf('answer'),
-      '`answer: keyboard` pede um tópico de nota ou acorde (`scale-degree`, '
-      '`interval-build`, `chord-tones` ou `black-key-count`).',
+      '`answer: keyboard` pede um tópico de nota ou acorde: '
+      '${[for (final topic in TheoryTopic.values)
+        if (_answersNote(topic)) '`${topic.wire}`'].join(', ')}.',
     );
     ok = false;
   }
-  if (topics.contains(TheoryTopic.intervalBuild) &&
-      answer != TheoryAnswer.keyboard) {
+  for (final topic in const [
+    TheoryTopic.intervalBuild,
+    TheoryTopic.circleRun,
+  ]) {
+    if (!topics.contains(topic) || answer == TheoryAnswer.keyboard) continue;
     issues.error(
       f.lineOf('answer'),
-      '`interval-build` só se responde no teclado: use `answer: keyboard`.',
+      '`${topic.wire}` só se responde no teclado: use `answer: keyboard`.',
     );
     ok = false;
   }
@@ -4568,7 +4572,14 @@ bool _answersNote(TheoryTopic topic) => switch (topic) {
   TheoryTopic.scaleDegree ||
   TheoryTopic.intervalBuild ||
   TheoryTopic.chordTones ||
-  TheoryTopic.blackKeyCount => true,
+  TheoryTopic.blackKeyCount ||
+  TheoryTopic.circleRun ||
+  TheoryTopic.voicingNote ||
+  TheoryTopic.melodicShortcut ||
+  TheoryTopic.tritone ||
+  TheoryTopic.secondaryDominant ||
+  TheoryTopic.diminishedAsDominant ||
+  TheoryTopic.upperTriad => true,
   _ => false,
 };
 

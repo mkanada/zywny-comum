@@ -422,7 +422,18 @@ enum TheoryTopic implements WireEnum {
   blackKeyCount('black-key-count'),
   availableExtensions('available-extensions'),
   romanAnalysis('roman-analysis'),
-  formTemplate('form-template');
+  formTemplate('form-template'),
+
+  // JZ12: as perguntas rápidas do jazz.
+  circleRun('circle-run'),
+  voicingNote('voicing-note'),
+  chordScale('chord-scale'),
+  melodicShortcut('melodic-shortcut'),
+  tritone('tritone'),
+  secondaryDominant('secondary-dominant'),
+  diminishedAsDominant('diminished-as-dominant'),
+  upperTriad('upper-triad'),
+  chordPentatonic('chord-pentatonic');
 
   const TheoryTopic(this.wire);
 

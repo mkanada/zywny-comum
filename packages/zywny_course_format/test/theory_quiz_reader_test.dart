@@ -166,6 +166,68 @@ void _parte4() {
   });
 }
 
+/// JZ12: os tópicos do jazz, com os que respondem com nota ou acorde.
+const _jazzKeyboard = [
+  'circle-run',
+  'voicing-note',
+  'melodic-shortcut',
+  'tritone',
+  'secondary-dominant',
+  'diminished-as-dominant',
+  'upper-triad',
+];
+const _jazzButtonsOnly = ['chord-scale', 'chord-pentatonic'];
+
+void _parte6() {
+  for (final topic in [..._jazzKeyboard, ..._jazzButtonsOnly]) {
+    final buttons = topic != 'circle-run';
+    test('$topic: `keys`, `time-limit` e a resposta', () async {
+      final answer = buttons ? '' : '\nanswer: keyboard';
+      final result = await _read(
+        _exercise(
+          'topics: $topic\nkeys: [Eb, F#]$answer\npass: {time-limit: 2}',
+        ),
+      );
+      expect(_messages(result), isEmpty);
+      expect(_only(result).topics.single.wire, topic);
+      expect(_only(result).keys, ['Eb', 'F#']);
+      expect(_only(result).pass.timeLimit, 2);
+    });
+    test('$topic: `qualities` não vale', () async {
+      final result = await _read(
+        _exercise('topics: $topic\nqualities: [M]\nanswer: keyboard'),
+      );
+      expect(_messages(result), contains('`qualities` só vale'));
+    });
+  }
+  for (final topic in _jazzKeyboard) {
+    test('$topic com `answer: keyboard` passa', () async {
+      final result = await _read(_exercise('topics: $topic\nanswer: keyboard'));
+      expect(_messages(result), isEmpty);
+    });
+  }
+  for (final topic in _jazzButtonsOnly) {
+    test('$topic só com `answer: keyboard` é erro', () async {
+      final result = await _read(_exercise('topics: $topic\nanswer: keyboard'));
+      expect(_messages(result), contains('`answer: keyboard` pede'));
+    });
+    test('$topic junto de um tópico de nota aceita o teclado', () async {
+      final result = await _read(
+        _exercise('topics: [$topic, tritone]\nanswer: keyboard'),
+      );
+      expect(_messages(result), isEmpty);
+    });
+  }
+  test('`circle-run` com botões', () async {
+    final result = await _read(_exercise('topics: circle-run'));
+    expect(_messages(result), contains('`circle-run` só se responde'));
+  });
+  test('um tópico do jazz escrito errado, com a sugestão', () async {
+    final result = await _read(_exercise('topics: [tritono]'));
+    expect(_messages(result), contains('tritone'));
+  });
+}
+
 // Testes: theory-quiz: o básico · theory-quiz: os erros
 void _parte5() {
   group('theory-quiz: o básico', () {
@@ -176,4 +238,5 @@ void _parte5() {
     _parte3();
     _parte4();
   });
+  group('theory-quiz: os tópicos do jazz', _parte6);
 }
