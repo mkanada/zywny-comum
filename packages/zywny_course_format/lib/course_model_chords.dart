@@ -155,7 +155,19 @@ class PlayChordSpec extends ExerciseSpec {
 /// `show:` do `play-chart` (EX11): a grade mostra as cifras ou os graus.
 enum ChartShow implements WireEnum {
   chords,
-  degrees;
+  degrees,
+
+  /// A cifra toda (o mesmo que [chords]; o nome do JZ09).
+  chart,
+
+  /// Só o nome do tom (com `continuous`).
+  key,
+
+  /// Só o aviso do próximo tom (com `continuous`).
+  next;
+
+  /// A grade fica escondida até o fim da rodada.
+  bool get hidesChart => this == key || this == next;
 
   @override
   String get wire => name;
@@ -232,6 +244,8 @@ class PlayChartSpec extends ExerciseSpec {
     this.keys,
     this.cycle,
     this.backing,
+    this.continuous = false,
+    this.alternateForms = false,
   }) : assert((chartText == null) != (progression == null));
 
   @override
@@ -292,6 +306,14 @@ class PlayChartSpec extends ExerciseSpec {
   final bool metronome;
 
   final ChartShow show;
+
+  /// `continuous: true` (JZ09): a rodada emenda todos os tons de [keys] ou
+  /// [cycle], sem compasso vazio, em vez de um tom por rodada.
+  final bool continuous;
+
+  /// `forms: alternate` (JZ09): o molde de duas formas tem de alternar a cada
+  /// acorde; o primeiro de cada tom aceita as duas.
+  final bool alternateForms;
 
   /// `keys:` e `cycle:` (EX05): a grade é transposta em cada rodada.
   final KeyChoice? keys;

@@ -577,6 +577,7 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   balanceVoice: pass?.get<String>('balance-voice'),
   clickTurn: pass?.get<int>('click-turn'),
   clickReturn: pass?.get<int>('click-return'),
+  keys: pass?.get<int>('keys'),
 );
 
 /// A faixa de `pass.swing`; `null` sem ela ou com `auto`.
@@ -1943,6 +1944,10 @@ PlayChartSpec? _playChart(Fields f, _Head head, FileIssues issues) {
       !_checkChartVoicing(f, grade, pattern, issues)) {
     ok = false;
   }
+  if (grade.ok && pattern != null) {
+    if (!_continuousRules(f, grade, issues)) ok = false;
+    if (!_formRules(f, grade, pattern, issues)) ok = false;
+  }
   if (!ok || pattern == null) return null;
   return _chartSpec(f, head, (
     text: grade.text,
@@ -2022,15 +2027,7 @@ bool _checkChartVoicing(
 ) {
   final (name: voicing, :degrees) = _moldOf(f);
   if (voicing == null || degrees != null) return true;
-  final key = KeySpec.parse(grade.key)!;
-  final chart = grade.progression != null
-      ? ChordChart.fromProgression(
-          grade.progression!,
-          key: key,
-          time: grade.time,
-          bars: grade.bars,
-        )
-      : ChordChart.parse(grade.text!, key: key, time: grade.time)!;
+  final chart = _chartOfGrade(grade);
   final unfit = _unfitChord(
     kVoicingShapes[voicing]!,
     _attackedChords(chart, pattern),
@@ -2042,6 +2039,151 @@ bool _checkChartVoicing(
     'na grade: troque o molde ou a cifra.',
   );
   return false;
+}
+
+/// A grade lida, para as regras que olham as cifras e os compassos.
+ChordChart _chartOfGrade(_ChartGrade grade) {
+  final key = KeySpec.parse(grade.key)!;
+  return grade.progression != null
+      ? ChordChart.fromProgression(
+          grade.progression!,
+          key: key,
+          time: grade.time,
+          bars: grade.bars,
+        )
+      : ChordChart.parse(grade.text!, key: key, time: grade.time)!;
+}
+
+/// O máximo de compassos de uma rodada contínua (JZ09).
+const _maxContinuousBars = 192;
+
+/// Quantos tons a rodada contínua emenda: os 12 do ciclo, de `all`, ou os da
+/// lista.
+int _toneCount(Fields f) => switch (_keyChoice(f)) {
+  FixedKeys(:final keys) => keys.length,
+  _ => 12,
+};
+
+/// O que só vale com `continuous` (JZ09), quando ele não está.
+bool _withoutContinuous(Fields f, FileIssues issues) {
+  var ok = true;
+  final show = f.get<String>('show');
+  if (show == 'key' || show == 'next') {
+    issues.error(
+      f.lineOf('show'),
+      '`show: $show` pede `continuous: true` (os tons emendados).',
+    );
+    ok = false;
+  }
+  final pass = f.get<Fields>('pass');
+  final keys = pass?.get<int>('keys');
+  if (keys != null) {
+    issues.error(
+      pass!.lineOf('keys'),
+      '`pass: {keys: $keys}` pede `continuous: true`: sem os tons emendados '
+      'há um tom só por rodada (use `rounds`).',
+    );
+    ok = false;
+  }
+  return ok;
+}
+
+/// `continuous`, `show: key` e `next`, e o `pass.keys` (JZ09). `false`, com os
+/// erros dados.
+bool _continuousRules(Fields f, _ChartGrade grade, FileIssues issues) {
+  final continuous = f.get<bool>('continuous') ?? false;
+  final keys = f.get<Fields>('pass')?.get<int>('keys');
+  var ok = true;
+  if (!continuous) return _withoutContinuous(f, issues);
+  if (!f.has('keys') && !f.has('cycle')) {
+    issues.error(
+      f.lineOf('continuous'),
+      '`continuous: true` pede os tons: ponha `keys` (uma lista, ou `all`) ou '
+      '`cycle`.',
+    );
+    return false;
+  }
+  if (f.get<Object>('keys') == 'random') {
+    issues.error(
+      f.lineOf('keys'),
+      '`keys: random` sorteia um tom por rodada: com `continuous`, use `all` '
+      '(os 12, em ordem sorteada).',
+    );
+    return false;
+  }
+  final tones = _toneCount(f);
+  final form = _chartOfGrade(grade).expand().length;
+  final choruses = f.get<int>('choruses') ?? 1;
+  final bars = tones * form * choruses;
+  if (bars > _maxContinuousBars) {
+    issues.error(
+      f.lineOf('continuous'),
+      'a rodada teria $bars compassos ($tones tons × $form × $choruses '
+      '${choruses == 1 ? 'volta' : 'voltas'}); o máximo é '
+      '$_maxContinuousBars: encurte a grade, tire tons ou voltas.',
+    );
+    ok = false;
+  }
+  if (keys != null && keys > tones) {
+    issues.error(
+      f.get<Fields>('pass')!.lineOf('keys'),
+      '`keys: $keys` pede mais tons limpos do que a rodada tem ($tones).',
+    );
+    ok = false;
+  }
+  return ok;
+}
+
+/// `forms: alternate` (JZ09): pede um molde com as formas A e B, a ordem das
+/// vozes cobrada, um molde de acompanhamento que toque o acorde e cifras que
+/// formem as duas. `false`, com o erro dado.
+bool _formRules(
+  Fields f,
+  _ChartGrade grade,
+  CompingPattern pattern,
+  FileIssues issues,
+) {
+  if (!f.has('forms')) return true;
+  final (name: voicing, :degrees) = _moldOf(f);
+  final shapes = degrees == null ? kFormShapes[voicing] : null;
+  if (shapes == null) {
+    issues.error(
+      f.lineOf('forms'),
+      '`forms: alternate` pede um `voicing` com formas A e B: '
+      '${kFormShapes.keys.map((v) => '`$v`').join(', ')}.',
+    );
+    return false;
+  }
+  if (f.get<bool>('voice-order') == false) {
+    issues.error(
+      f.lineOf('voice-order'),
+      '`forms: alternate` não vale com `voice-order: false`: sem a ordem não '
+      'dá para saber a forma.',
+    );
+    return false;
+  }
+  final chords = _attackedChords(_chartOfGrade(grade), pattern).toList();
+  if (chords.isEmpty) {
+    issues.error(
+      f.lineOf('forms'),
+      '`forms: alternate` não tem o que conferir: o `pattern` não toca o acorde '
+      '(`C`) em nenhum compasso.',
+    );
+    return false;
+  }
+  for (final shape in [shapes.$1, shapes.$2]) {
+    final unfit = _unfitChord(shape, chords);
+    if (unfit != null) {
+      issues.error(
+        f.lineOf('forms'),
+        'uma das formas de `$voicing` não cabe em '
+        '`${unfit.label(ChordNotation.american)}`, que está na grade: troque o '
+        'molde ou a cifra.',
+      );
+      return false;
+    }
+  }
+  return true;
 }
 
 /// As cifras que recebem um ataque de acorde: as que cobrem o tempo de um `C`
@@ -2144,6 +2286,8 @@ PlayChartSpec _chartSpec(Fields f, _Head head, _ChartParts p) {
     cycle: _enumOf(KeyCycle.values, f.get<String>('cycle')),
     keyStart: _choice(f, 'key-start', KeyStart.values, KeyStart.written),
     backing: p.backing,
+    continuous: f.get<bool>('continuous') ?? false,
+    alternateForms: f.get<String>('forms') == 'alternate',
   );
 }
 

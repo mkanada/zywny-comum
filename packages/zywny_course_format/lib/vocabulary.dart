@@ -370,6 +370,19 @@ const kChordQualities = <String, String>{
 };
 
 /// Os moldes de `voicing:` (EX00, "Voicing") e o [VoicingShape] de cada um.
+/// Os moldes com formas A e B (JZ09, `forms: alternate`): o nome no `voicing:`
+/// para as formas (A, B). Nos shells, A é o 1-3 e B o 1-7; no `rootless-3`, o
+/// molde é um só e a forma é a nota de baixo (A a 3ª, B a 7ª).
+const kFormShapes = <String, (VoicingShape, VoicingShape)>{
+  'rootless-a': (VoicingShape.rootlessA, VoicingShape.rootlessB),
+  'rootless-b': (VoicingShape.rootlessA, VoicingShape.rootlessB),
+  'rootless-3': (VoicingShape.rootless3, VoicingShape.rootless3),
+  'two-hand-a': (VoicingShape.twoHandA, VoicingShape.twoHandB),
+  'two-hand-b': (VoicingShape.twoHandA, VoicingShape.twoHandB),
+  'shell-13': (VoicingShape.shell13, VoicingShape.shell17),
+  'shell-17': (VoicingShape.shell13, VoicingShape.shell17),
+};
+
 const kVoicingShapes = <String, VoicingShape>{
   'close': VoicingShape.close,
   'shell-17': VoicingShape.shell17,
@@ -733,6 +746,10 @@ final kPassKeys = <String, PassKey>{
     note: _clickMeterNote,
     realtimeOnly: true,
   ),
+  // JZ09: tons limpos na rodada contínua (o leitor confere o `continuous`).
+  'keys': PassKey(const KeyDef(ValueType.integer, min: 1, max: 24), {
+    ExerciseType.playChart,
+  }, note: 'só vale no `play-chart` com `continuous: true`'),
   // EX18: a % de notas entre os alvos que saíram da fonte. Só vale com
   // `between: source` ou `free` (o leitor confere).
   'source': PassKey(const KeyDef(ValueType.integer, min: 1, max: 100), {
@@ -990,6 +1007,9 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       values: _wires(ChartShow.values),
       fallback: 'chords',
     ),
+    // JZ09: os tons emendados e as formas alternadas (o leitor confere).
+    'continuous': const KeyDef(ValueType.boolean, fallback: 'false'),
+    'forms': const KeyDef(ValueType.option, values: ['alternate']),
   },
   ExerciseType.playPattern: {
     'click': _click,
