@@ -286,6 +286,13 @@ Future<_ParsedLesson?> _readLesson(
       case MarkSegment():
         final block = parseMark(segment, issues, existing);
         if (block != null) blocks.add(block);
+        // JZ20: o `improvise` já se lê, e só roda no JZ21.
+        if (block case ExerciseMark(spec: ImproviseSpec())) {
+          issues.error(
+            segment.line,
+            '`type: improvise` ainda não roda: a rodada dele vem depois.',
+          );
+        }
     }
   }
   if (fields.failed) return null;

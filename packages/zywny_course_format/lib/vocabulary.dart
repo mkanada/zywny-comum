@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 import 'package:zywny_music/backing_styles.dart';
 import 'package:zywny_music/chord_voicing.dart';
+import 'package:zywny_music/comping_patterns.dart';
 import 'package:zywny_music/rhythm_grooves.dart';
 import 'package:zywny_music/scale.dart';
 
@@ -104,6 +105,12 @@ enum ValueType {
   /// `enter:` do `follow-form` (EX20): o mapa `{bars, pattern}` ou `{section,
   /// pattern}`.
   enterSpec,
+
+  /// `rule:` do `improvise` (JZ20): uma palavra, ou um mapa de uma regra só.
+  improviseRule,
+
+  /// `source:` do `improvise` (JZ20): o mapa `{scale}`.
+  improviseSource,
 
   /// `questions:` do `quiz` (EX23): uma lista de mapas ([kQuizQuestionKeys]).
   quizQuestions,
@@ -503,6 +510,43 @@ const kFollowEnterKeys = <String, KeyDef>{
   'pattern': KeyDef(ValueType.text, required: true),
 };
 
+/// As regras do `improvise` que são só uma palavra (JZ20).
+const kImproviseRuleWords = [
+  'leaps-only',
+  'quarters-only',
+  'not-on-one',
+  'right-hand-only',
+];
+
+/// O mapa `rule:` do `improvise` (JZ20). Uma regra por exercício: uma chave só,
+/// menos o par `play` e `rest`, que é uma regra.
+const kImproviseRuleKeys = <String, KeyDef>{
+  'notes': KeyDef(ValueType.integer, min: 1, max: 11),
+  'span': KeyDef(ValueType.integer, min: 2, max: 8),
+  'max-stepwise-run': KeyDef(ValueType.integer, min: 2, max: 16),
+  'phrase-end': KeyDef(ValueType.integer, min: 1, max: 9),
+  'phrase-bars': KeyDef(ValueType.integer, min: 1, max: 16),
+  'rest-bars': KeyDef(ValueType.option, values: ['even', 'odd']),
+  'play': KeyDef(ValueType.integer, min: 1, max: 8),
+  'rest': KeyDef(ValueType.integer, min: 1, max: 8),
+  'below': KeyDef(ValueType.note),
+};
+
+/// O mapa `source: {scale: …}` do `improvise` (JZ20).
+const kImproviseSourceKeys = <String, KeyDef>{
+  'scale': KeyDef(
+    ValueType.option,
+    required: true,
+    values: [
+      'blues',
+      'minor-pentatonic',
+      'major-pentatonic',
+      'key-scale',
+      'by-chord',
+    ],
+  ),
+};
+
 /// O mapa `tempo-ladder:` do `pass` (EX22): andamento inicial, meta, passo para
 /// cima e para baixo, todos em bpm. Os quatro são obrigatórios.
 const kTempoLadderKeys = <String, KeyDef>{
@@ -814,6 +858,10 @@ final kPassKeys = <String, PassKey>{
   'source': PassKey(const KeyDef(ValueType.integer, min: 1, max: 100), {
     ExerciseType.targetNotes,
   }, note: '`between: source` ou `free`'),
+  // JZ20: a % na regra do `improvise` (a do modo, ou a do `rule:`).
+  'rule': PassKey(const KeyDef(ValueType.integer, min: 1, max: 100), {
+    ExerciseType.improvise,
+  }, note: 'só vale no `improvise`'),
   // EX22: o andamento sobe e desce por rodada, até a meta. Substitui o `speed`
   // (o leitor recusa os dois juntos). Vale onde há tempo real e a grade.
   'tempo-ladder': PassKey(
@@ -1313,6 +1361,37 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     ),
     'voice-order': const KeyDef(ValueType.boolean, fallback: 'true'),
     'register': const KeyDef(ValueType.text),
+    'backing': const KeyDef(ValueType.backingSpec),
+  },
+  // JZ20: o improviso com regra (EX19). A grade é opcional (sem ela, o acorde
+  // da tônica por `bars` compassos).
+  ExerciseType.improvise: {
+    'mode': KeyDef(
+      ValueType.option,
+      values: _wires(ImproviseMode.values),
+      fallback: 'scale',
+    ),
+    'rule': const KeyDef(ValueType.improviseRule),
+    'notes': const KeyDef(ValueType.noteList, minItems: 1),
+    'source': const KeyDef(ValueType.improviseSource),
+    'characteristic': const KeyDef(ValueType.boolean, fallback: 'false'),
+    'avoid': const KeyDef(ValueType.boolean, fallback: 'false'),
+    'melody': const KeyDef(ValueType.melodySpec),
+    'chart': const KeyDef(ValueType.chartSpec),
+    'key': _key,
+    'time': _time,
+    'bars': const KeyDef(ValueType.integer, min: 1, max: 192),
+    'bpm': const KeyDef(ValueType.integer, min: 30, max: 240, fallback: '80'),
+    'swing': const KeyDef(ValueType.swing, min: 50, max: 75),
+    'choruses': const KeyDef(ValueType.integer, min: 1, max: 48, fallback: '1'),
+    'split': const KeyDef(ValueType.note, fallback: 'C4'),
+    'left': KeyDef(
+      ValueType.option,
+      values: ['none', ...compingPatternNames],
+      fallback: 'none',
+    ),
+    'min-notes': const KeyDef(ValueType.integer, min: 1, max: 1000),
+    'record': const KeyDef(ValueType.boolean, fallback: 'true'),
     'backing': const KeyDef(ValueType.backingSpec),
   },
   // EX20: a grade e o andamento como no `play-chart`, e o que o aluno faz no

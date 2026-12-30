@@ -717,6 +717,7 @@ bool _isRealtime(ExerciseType type, Fields f) =>
     type == ExerciseType.rhythm ||
     type == ExerciseType.playChart ||
     type == ExerciseType.playLeadSheet ||
+    type == ExerciseType.improvise ||
     ((type == ExerciseType.playScore || type == ExerciseType.playPattern) &&
         f.get<String>('mode') == 'realtime');
 
@@ -762,6 +763,7 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   accents: pass?.get<int>('accents'),
   choruses: pass?.get<int>('choruses'),
   source: pass?.get<int>('source'),
+  rule: pass?.get<int>('rule'),
   tempoLadder: _ladderOf(pass?.get<Fields>('tempo-ladder')),
   evenness: pass?.get<int>('evenness'),
   together: pass?.get<int>('together'),
@@ -1079,6 +1081,7 @@ ExerciseSpec? _buildExercise(
     ExerciseType.harmonize => _harmonize(f, head, issues),
     ExerciseType.playLeadSheet => _playLeadSheet(f, head, issues),
     ExerciseType.targetNotes => _targetNotes(f, head, issues),
+    ExerciseType.improvise => _improvise(f, head, issues),
     ExerciseType.followForm => _followForm(f, head, issues),
     ExerciseType.theoryQuiz => _theoryQuiz(f, head, issues),
     ExerciseType.quiz => _quiz(f, head, issues),
@@ -2762,6 +2765,243 @@ TargetNotesSpec _targetSpec(Fields f, _Head head, _TargetParts p) {
     keyStart: _choice(f, 'key-start', KeyStart.values, KeyStart.written),
     backing: p.backing,
   );
+}
+
+/// `improvise` (JZ20, o EX19): o modo, a regra (a do modo, ou a do `rule:`),
+/// a grade (opcional) e a base. O que a regra mede é do app. `null` com erro (o
+/// erro já saiu). A rodada ainda não roda: quem recusa é o `readCourse`.
+ImproviseSpec? _improvise(Fields f, _Head head, FileIssues issues) {
+  final mode = _choice(f, 'mode', ImproviseMode.values, ImproviseMode.scale);
+  var ok = _improviseModeRules(f, mode, issues);
+  if (!_improvisePassRules(f, mode, issues)) ok = false;
+  final grade = _improviseGrade(f, issues);
+  if (!grade.ok) ok = false;
+  if (!ok) return null;
+  return _improviseSpec(f, head, (mode: mode, grade: grade));
+}
+
+/// A grade (opcional) do `improvise`, o compasso e a base.
+typedef _ImproviseGrade = ({
+  bool ok,
+  String time,
+  String key,
+  _ChartGrade? chart,
+  BackingSpec? backing,
+});
+
+_ImproviseGrade _improviseGrade(Fields f, FileIssues issues) {
+  final chart = f.has('chart') ? _chartGrade(f, issues) : null;
+  var ok = chart?.ok ?? true;
+  final time = chart?.time ?? f.get<String>('time') ?? '4/4';
+  final backing = _backingOf(f, backingStyleNamed('swing')!, time, issues);
+  if (f.has('backing') && backing == null) ok = false;
+  if (f.has('bars') && f.has('choruses')) {
+    issues.error(
+      f.lineOf('bars'),
+      '`bars` e `choruses` não valem juntos: os dois dizem quanto dura o '
+      'improviso.',
+    );
+    ok = false;
+  }
+  return (
+    ok: ok,
+    time: time,
+    key: chart?.key ?? f.get<String>('key') ?? 'C',
+    chart: chart,
+    backing: backing,
+  );
+}
+
+ImproviseSpec _improviseSpec(
+  Fields f,
+  _Head head,
+  ({ImproviseMode mode, _ImproviseGrade grade}) p,
+) {
+  final grade = p.grade;
+  return ImproviseSpec(
+    id: head.id,
+    title: head.title,
+    pass: _pass(head.pass),
+    line: head.line,
+    mode: p.mode,
+    rule: f.get<ImproviseRule>('rule'),
+    notes: f.get<List<Object>>('notes')?.cast<Pitch>(),
+    source: f.get<ImproviseSource>('source') ?? ImproviseSource.keyScale,
+    characteristic: f.get<bool>('characteristic') ?? false,
+    avoid: f.get<bool>('avoid') ?? false,
+    melodyFile: (f.values['melody'] as Fields?)?.get<String>('file'),
+    chartText: grade.chart?.text,
+    progression: grade.chart?.progression,
+    progressionBars: grade.chart?.bars,
+    key: grade.key,
+    time: grade.time,
+    bars: f.get<int>('bars'),
+    bpm: f.get<int>('bpm') ?? 80,
+    swing: _swingOf(f),
+    swingAuto: _swingAutoOf(f),
+    choruses: f.get<int>('choruses') ?? 1,
+    split: _splitOf(f),
+    left: f.get<String>('left') ?? 'none',
+    minNotes: f.get<int>('min-notes'),
+    record: f.get<bool>('record') ?? true,
+    backing: grade.backing,
+  );
+}
+
+/// Dá o erro na linha de [key]; devolve `false`.
+bool _refuse(Fields f, FileIssues issues, String key, String message) {
+  issues.error(f.lineOf(key), message);
+  return false;
+}
+
+/// O que cada modo aceita: uma regra por exercício (o `rule:` só onde o modo
+/// não traz a sua, ou no lugar da do `scale`), e as chaves de um modo só.
+bool _improviseModeRules(Fields f, ImproviseMode mode, FileIssues issues) {
+  var ok = true;
+  if (f.has('rule') &&
+      mode != ImproviseMode.scale &&
+      mode != ImproviseMode.free) {
+    ok = _refuse(
+      f,
+      issues,
+      'rule',
+      '`rule` não vale com `mode: ${mode.wire}`, que já tem a sua regra: use '
+          '`mode: free` ou `mode: scale`.',
+    );
+  }
+  if (!_improviseSourceRules(f, mode, issues)) ok = false;
+  if (!_improviseMelodyRules(f, mode, issues)) ok = false;
+  if (!_improviseScaleRules(f, mode, issues)) ok = false;
+  final left = f.get<String>('left') ?? 'none';
+  final rule = f.get<ImproviseRule>('rule');
+  if (left != 'none' && (rule is RightHandOnlyRule || rule is BelowRule)) {
+    ok = _refuse(
+      f,
+      issues,
+      'left',
+      '`left` não vale com a regra `${rule!.wire}`: deixe `left: none`.',
+    );
+  }
+  return ok;
+}
+
+/// `notes` (do `fixed-notes`) e `source` (do `scale` e do `call-response`).
+bool _improviseSourceRules(Fields f, ImproviseMode mode, FileIssues issues) {
+  var ok = true;
+  final fixed = mode == ImproviseMode.fixedNotes;
+  if (fixed && !f.has('notes')) {
+    ok = _refuse(
+      f,
+      issues,
+      'mode',
+      '`mode: fixed-notes` pede `notes` (as notas permitidas).',
+    );
+  }
+  if (!fixed && f.has('notes')) {
+    ok = _refuse(
+      f,
+      issues,
+      'notes',
+      '`notes` só vale com `mode: fixed-notes`.',
+    );
+  }
+  if (f.has('source') &&
+      mode != ImproviseMode.scale &&
+      mode != ImproviseMode.callResponse) {
+    ok = _refuse(
+      f,
+      issues,
+      'source',
+      '`source` só vale com `mode: scale` ou `call-response`.',
+    );
+  }
+  return ok;
+}
+
+/// `melody`: obrigatória no `vary-melody` (só `{file}`), e só nele.
+bool _improviseMelodyRules(Fields f, ImproviseMode mode, FileIssues issues) {
+  if (mode != ImproviseMode.varyMelody) {
+    if (!f.has('melody')) return true;
+    return _refuse(
+      f,
+      issues,
+      'melody',
+      '`melody` só vale com `mode: vary-melody`.',
+    );
+  }
+  if (!f.has('melody')) {
+    return _refuse(
+      f,
+      issues,
+      'mode',
+      '`mode: vary-melody` pede `melody: {file: …}`.',
+    );
+  }
+  // `melody` que não é um mapa já tem o erro dele.
+  final melody = f.values['melody'] as Fields?;
+  if (melody == null) return false;
+  final onlyFile =
+      melody.has('file') && !melody.has('step') && !melody.has('key');
+  if (onlyFile) return true;
+  return _refuse(
+    f,
+    issues,
+    'melody',
+    '`melody` do `improvise` é só `{file: …}`.',
+  );
+}
+
+/// `characteristic` e `avoid`: partes da regra do `scale`.
+bool _improviseScaleRules(Fields f, ImproviseMode mode, FileIssues issues) {
+  var ok = true;
+  for (final key in const ['characteristic', 'avoid']) {
+    if (f.has(key) && (mode != ImproviseMode.scale || f.has('rule'))) {
+      ok = _refuse(
+        f,
+        issues,
+        key,
+        '`$key` é parte da regra do `mode: scale`: não vale com outro modo nem '
+        'com `rule` (uma regra por exercício).',
+      );
+    }
+  }
+  final source = f.get<ImproviseSource>('source');
+  if (f.get<bool>('characteristic') == true &&
+      source != ImproviseSource.byChord &&
+      source != ImproviseSource.blues) {
+    ok = _refuse(
+      f,
+      issues,
+      'characteristic',
+      '`characteristic` pede `source: {scale: by-chord}` (ou `blues`): as '
+          'outras escalas não têm nota característica.',
+    );
+  }
+  return ok;
+}
+
+/// `pass.rule` pede uma regra (o `free` sem `rule:` não tem), e `accuracy` é
+/// só da mão esquerda.
+bool _improvisePassRules(Fields f, ImproviseMode mode, FileIssues issues) {
+  final pass = f.get<Fields>('pass');
+  if (pass == null) return true;
+  var ok = true;
+  if (pass.has('rule') && mode == ImproviseMode.free && !f.has('rule')) {
+    issues.error(
+      pass.lineOf('rule'),
+      '`pass: {rule}` não vale com `mode: free` sem `rule:`: não há regra.',
+    );
+    ok = false;
+  }
+  if (pass.has('accuracy') && (f.get<String>('left') ?? 'none') == 'none') {
+    issues.error(
+      pass.lineOf('accuracy'),
+      'no `improvise`, `accuracy` é só da mão esquerda (`left:`); a regra se '
+      'cobra em `pass: {rule: …}`.',
+    );
+    ok = false;
+  }
+  return ok;
 }
 
 /// A faixa da mão direita (`register`, da mais grave à mais aguda). Ela não

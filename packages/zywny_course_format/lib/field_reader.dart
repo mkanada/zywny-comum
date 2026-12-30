@@ -278,6 +278,8 @@ class FieldReader {
     ValueType.echoSource: _readEchoSource,
     ValueType.melodySpec: _readMelodySpec,
     ValueType.enterSpec: _readEnterSpec,
+    ValueType.improviseRule: _readImproviseRule,
+    ValueType.improviseSource: _readImproviseSource,
     ValueType.quizQuestions: _readQuizQuestions,
     ValueType.tempoLadder: _readTempoLadder,
     ValueType.click: _readClick,
@@ -645,6 +647,88 @@ class FieldReader {
       '`melody` precisa ser um mapa como `{step: 7b, key: G}` ou '
       '`{file: media/folclore.musicxml}`.',
     );
+  }
+
+  Object? _readImproviseSource(_ValueRead v) {
+    // JZ20: a fonte das notas, `{scale: blues}`.
+    final node = v.node;
+    if (node is YamlMap) {
+      final map = _readSub(v, node, kImproviseSourceKeys, 'em `source`');
+      final scale = map.get<String>('scale');
+      if (map.failed || scale == null) return null;
+      return ImproviseSource.values.firstWhere((s) => s.wire == scale);
+    }
+    return _bad(v, '`source` precisa ser um mapa como `{scale: blues}`.');
+  }
+
+  Object? _readImproviseRule(_ValueRead v) {
+    // JZ20: uma regra só, uma palavra ou um mapa.
+    const example = 'como `leaps-only` ou `{max-stepwise-run: 4}`';
+    final node = v.node;
+    if (node is YamlList) {
+      return _bad(v, '`rule` é uma regra por exercício, $example.');
+    }
+    if (node is YamlMap) return _ruleOfMap(v, node);
+    final value = v.value;
+    if (value == 'motif') {
+      return _bad(v, 'a regra `motif` ainda não roda.');
+    }
+    return switch (value) {
+      'leaps-only' => const LeapsOnlyRule(),
+      'quarters-only' => const QuartersOnlyRule(),
+      'not-on-one' => const NotOnOneRule(),
+      'right-hand-only' => const RightHandOnlyRule(),
+      _ => _badRuleWord(v, value, example),
+    };
+  }
+
+  Object? _badRuleWord(_ValueRead v, Object? value, String example) {
+    final words = [...kImproviseRuleWords, ...kImproviseRuleKeys.keys];
+    final hint = value is String ? suggestFor(value, words) : null;
+    return _bad(
+      v,
+      'regra desconhecida `$value`'
+      '${hint != null ? ' — você quis dizer `$hint`?' : ''}; escreva $example.',
+    );
+  }
+
+  Object? _ruleOfMap(_ValueRead v, YamlMap node) {
+    final keys = [for (final key in node.keys) '$key'];
+    if (keys.contains('motif')) {
+      return _bad(v, 'a regra `motif` ainda não roda.');
+    }
+    final pair = keys.contains('play') || keys.contains('rest');
+    if (keys.isEmpty || keys.length > (pair ? 2 : 1)) {
+      return _bad(
+        v,
+        '`rule` é uma regra só por exercício (veio '
+        '${keys.map((k) => '`$k`').join(' e ')}): faça dois exercícios.',
+      );
+    }
+    final map = _readSub(v, node, kImproviseRuleKeys, 'em `rule`');
+    if (map.failed) return null;
+    if (pair) {
+      final play = map.get<int>('play'), rest = map.get<int>('rest');
+      if (play == null || rest == null) {
+        return _bad(v, '`rule` com `play` pede `rest`, e o contrário.');
+      }
+      return PlayRestRule(play, rest);
+    }
+    final number = map.values[keys.single];
+    return switch (keys.single) {
+      'notes' => NoteCountRule(number! as int),
+      'span' => SpanRule(number! as int),
+      'max-stepwise-run' => StepwiseRunRule(number! as int),
+      'phrase-end' => _phraseEnd(v, number! as int),
+      'phrase-bars' => PhraseBarsRule(number! as int),
+      'rest-bars' => RestBarsRule(odd: number == 'odd'),
+      _ => BelowRule(number! as Pitch),
+    };
+  }
+
+  Object? _phraseEnd(_ValueRead v, int degree) {
+    if (const {1, 3, 5, 7, 9}.contains(degree)) return PhraseEndRule(degree);
+    return _bad(v, '`phrase-end` é o grau do acorde: 1, 3, 5, 7 ou 9.');
   }
 
   Object? _readEnterSpec(_ValueRead v) {

@@ -14,6 +14,7 @@ part 'course_model_score.dart';
 part 'course_model_chords.dart';
 part 'course_model_melody.dart';
 part 'course_model_echo.dart';
+part 'course_model_improv.dart';
 
 /// Valor do formato como aparece no arquivo (`type: play-notes`).
 abstract interface class WireEnum {
@@ -357,6 +358,7 @@ enum ExerciseType implements WireEnum {
   harmonize('harmonize'),
   playLeadSheet('play-lead-sheet'),
   targetNotes('target-notes'),
+  improvise('improvise'),
   followForm('follow-form'),
   theoryQuiz('theory-quiz'),
   quiz('quiz');
@@ -601,6 +603,7 @@ class PassCriteria {
     this.accents,
     this.choruses,
     this.source,
+    this.rule,
     this.tempoLadder,
     this.evenness,
     this.together,
@@ -681,6 +684,10 @@ class PassCriteria {
   /// % mínima das notas entre os alvos que saíram da fonte (EX18, com
   /// `between: source` ou `free`).
   final int? source;
+
+  /// % mínima na regra do `improvise` (JZ20); `null` é o padrão do tipo
+  /// ([ImproviseSpec.ruleGoal]).
+  final int? rule;
 
   /// Viradas do clique permitidas (JZ08, com `click: 2-4`).
   final int? clickTurn;
