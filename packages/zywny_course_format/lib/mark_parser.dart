@@ -769,6 +769,7 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   clickTurn: pass?.get<int>('click-turn'),
   clickReturn: pass?.get<int>('click-return'),
   keys: pass?.get<int>('keys'),
+  form: pass?.get<int>('form'),
 );
 
 /// A faixa de `pass.swing`; `null` sem ela ou com `auto`.
@@ -2880,6 +2881,10 @@ FollowFormSpec? _followForm(Fields f, _Head head, FileIssues issues) {
   if (mode == FollowMode.introOutro) {
     if (!_followShowRules(f, chart.key, time, grade, issues)) ok = false;
   }
+  if (mode == FollowMode.jump) {
+    if (!_followJumpRules(f, grade, backing, issues)) ok = false;
+  }
+  if (!_followFormPassRules(f, mode, issues)) ok = false;
   if (!ok) return null;
   return _followSpec(f, head, (
     chart: chart,
@@ -3204,6 +3209,100 @@ bool _followPauseRules(
     );
   }
   return ok;
+}
+
+/// `pass.form` (JZ19) só mede onde o aluno toca a forma toda: `cues` e
+/// `intro-outro`. Falso se algo está errado.
+bool _followFormPassRules(Fields f, FollowMode mode, FileIssues issues) {
+  final pass = f.get<Fields>('pass');
+  if (pass == null || !pass.has('form')) return true;
+  if (mode == FollowMode.cues || mode == FollowMode.introOutro) return true;
+  issues.error(
+    pass.lineOf('form'),
+    '`form` não vale com `mode: ${mode.wire}`: a saída da forma só se mede onde '
+    'o aluno toca a forma toda (`mode: cues` ou `mode: intro-outro`, e no '
+    '`play-chart`).',
+  );
+  return false;
+}
+
+/// As regras do `jump` (JZ19): pede a base com o baixo (é por ele que se ouve o
+/// salto), uma grade de 4 compassos ou mais com acordes diferentes, e nada do
+/// que o modo não mede. Falso se algo está errado.
+bool _followJumpRules(
+  Fields f,
+  ChordChart? grade,
+  BackingSpec? backing,
+  FileIssues issues,
+) {
+  var ok = true;
+  void refuse(int line, String message) {
+    issues.error(line, message);
+    ok = false;
+  }
+
+  if (f.has('split')) {
+    refuse(
+      f.lineOf('split'),
+      '`split` não vale com `mode: jump`: as duas mãos contam juntas (tire '
+      '`split`).',
+    );
+  }
+  // O `backing` com erro já saiu; aqui só o que falta ou não tem baixo.
+  if (!f.has('backing') ||
+      (backing != null && backing.bass == BackingBass.none)) {
+    refuse(
+      f.lineOf(f.has('backing') ? 'backing' : 'mode'),
+      '`mode: jump` pede a base com o baixo (como `backing: {style: swing, '
+      'bass: walking}`): é por ele que o aluno ouve o salto.',
+    );
+  }
+  final pass = f.get<Fields>('pass');
+  for (final key in const ['steadiness', 'swing', 'choruses']) {
+    if (pass != null && pass.has(key)) {
+      refuse(
+        pass.lineOf(key),
+        '`$key` não vale com `mode: jump`: a rodada mede a volta, por '
+        '`accuracy`.',
+      );
+    }
+  }
+  final problem = grade == null ? null : _jumpGradeProblem(grade);
+  if (problem != null) refuse(f.lineOf(problem.key), problem.message);
+  return ok;
+}
+
+/// O que falta à grade para o `jump`, e em que chave apontar; `null` se serve.
+({String key, String message})? _jumpGradeProblem(ChordChart grade) {
+  final chords = [
+    for (final bar in grade.expand())
+      grade.bars[bar.writtenBar].chords.first.chord,
+  ];
+  if (chords.length < 4) {
+    return (
+      key: 'mode',
+      message: '`mode: jump` pede uma grade de 4 compassos ou mais.',
+    );
+  }
+  final change = chords.indexWhere((chord) => chord != chords.first);
+  if (change < 0) {
+    return (
+      key: 'chart',
+      message:
+          '`mode: jump` pede uma grade com mais de um acorde: com um só, não '
+          'há como ouvir onde se está.',
+    );
+  }
+  if (change > chords.length - 3) {
+    return (
+      key: 'chart',
+      message:
+          '`mode: jump` pede que o acorde mude logo depois do 1 (até o '
+          'antepenúltimo compasso da volta): é a troca que mostra quem achou '
+          'o lugar.',
+    );
+  }
+  return null;
 }
 
 /// O `enter:` do modo `enter`: os compassos (`bars`, contando do 1) ou a seção,

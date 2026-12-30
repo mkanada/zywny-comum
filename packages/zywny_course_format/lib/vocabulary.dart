@@ -763,6 +763,12 @@ final kPassKeys = <String, PassKey>{
     note: 'só vale no `play-score` com `mode: realtime`',
     realtimeOnly: true,
   ),
+  // JZ19: os compassos tocados sem sair da forma, em % (o leitor confere o
+  // modo do `follow-form`).
+  'form': PassKey(const KeyDef(ValueType.integer, min: 1, max: 100), {
+    ExerciseType.playChart,
+    ExerciseType.followForm,
+  }, note: 'só vale no `play-chart` e no `follow-form`'),
   'choruses': PassKey(
     const KeyDef(ValueType.integer, min: 1, max: 20),
     _meterTypes,

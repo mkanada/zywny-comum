@@ -342,14 +342,16 @@ class TargetNotesSpec extends ExerciseSpec {
 }
 
 /// `mode:` do `follow-form` (EX20): como o aluno acompanha a forma. `where`,
-/// `enter`, `cues`, `break` e `trading` (JZ17) e `intro-outro` (JZ18).
+/// `enter`, `cues`, `break` e `trading` (JZ17), `intro-outro` (JZ18) e `jump`
+/// (JZ19).
 enum FollowMode implements WireEnum {
   where('where'),
   enter('enter'),
   cues('cues'),
   introOutro('intro-outro'),
   breakBars('break'),
-  trading('trading');
+  trading('trading'),
+  jump('jump');
 
   const FollowMode(this.wire);
 
@@ -518,7 +520,8 @@ class FollowFormSpec extends ExerciseSpec {
   /// O que o autor escreveu em `swing:` (ou `null`); é o que a rodada usa.
   SwingValue? get swingValue => SwingValue.of(swing, auto: swingAuto);
 
-  /// Quantas voltas da forma (com `where`, `enter`, `break` e `trading`).
+  /// Quantas voltas da forma (com `where`, `enter`, `break` e `trading`); com
+  /// `jump`, quantos saltos (um por chorus).
   final int choruses;
 
   /// A altura que separa as mãos (D-EXE-MAOS).

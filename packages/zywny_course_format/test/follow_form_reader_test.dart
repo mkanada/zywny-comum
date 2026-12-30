@@ -39,6 +39,7 @@ void main() {
   _parte17();
   _apresentacao();
   _apresentacaoErros();
+  _pulo();
 }
 
 void _parte1() {
@@ -697,6 +698,119 @@ pass: {accuracy: 70}
 ```
 ''');
       expect(_messages(result), contains('só vale com `mode: intro-outro`'));
+    });
+  });
+}
+
+String _jump(
+  String extra, {
+  String backing = '{style: swing, bass: walking}',
+}) =>
+    '''
+```zywny-exercise
+id: pulo
+type: follow-form
+title: Ache o 1
+mode: jump
+chart: {progression: blues-12, key: F}
+backing: $backing
+$extra
+```
+''';
+
+void _pulo() {
+  group('jump e pass.form (JZ19)', () {
+    test('o jump lê, com dois saltos por padrão', () async {
+      final result = await _read(_jump('pass: {accuracy: 60}'));
+      expect(_messages(result), isEmpty);
+      final spec = _only(result);
+      expect(spec.mode, FollowMode.jump);
+      expect(spec.choruses, 2);
+      expect(spec.pass.form, isNull);
+    });
+
+    test('pass.form vale no cues', () async {
+      final result = await _read('''
+```zywny-exercise
+id: sinais
+type: follow-form
+title: Siga
+mode: cues
+chart: |
+  A: | C | F | C | G |
+  B: | Am | F | G | G |
+pattern: block
+pass: {form: 100}
+```
+''');
+      expect(_messages(result), isEmpty);
+      expect(_only(result).pass.form, 100);
+    });
+
+    Future<void> refused(String body, String text) async =>
+        expect(_messages(await _read(body)), contains(text));
+
+    test('o jump pede a base com o baixo', () async {
+      await refused(
+        _jump('bpm: 100', backing: 'drums'),
+        'pede a base com o baixo',
+      );
+    });
+
+    test('o jump recusa split, medidores, form e grade de um acorde', () async {
+      await refused(_jump('split: C4'), '`split` não vale com `mode: jump`');
+      await refused(
+        _jump('pass: {swing: auto}'),
+        '`swing` não vale com `mode: jump`',
+      );
+      await refused(_jump('pass: {form: 100}'), '`form` não vale com');
+      await refused('''
+```zywny-exercise
+id: um
+type: follow-form
+title: Um
+mode: jump
+chart: "| Dm7 | % | % | % |"
+backing: {style: swing, bass: walking}
+```
+''', 'mais de um acorde');
+      await refused('''
+```zywny-exercise
+id: curta
+type: follow-form
+title: Curta
+mode: jump
+chart: "| C | F | G |"
+backing: {style: swing, bass: walking}
+```
+''', '4 compassos ou mais');
+      await refused('''
+```zywny-exercise
+id: tarde
+type: follow-form
+title: Tarde
+mode: jump
+chart: "| C | % | % | F |"
+backing: {style: swing, bass: walking}
+```
+''', 'mude logo depois do 1');
+    });
+
+    test('pass.form com valor, tipo e exercício errados', () async {
+      for (final value in ['0', '101', 'sim']) {
+        final result = await _read(_jump('pass: {form: $value}'));
+        expect(result.issues, isNotEmpty, reason: value);
+      }
+      await refused('''
+```zywny-exercise
+id: onde
+type: follow-form
+title: Onde
+mode: where
+chart: {progression: blues-12, key: F}
+pass: {form: 100}
+```
+''', '`form` não vale com `mode: where`');
     });
   });
 }

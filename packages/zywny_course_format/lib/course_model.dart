@@ -611,6 +611,7 @@ class PassCriteria {
     this.steadinessHand,
     this.offbeatAccent,
     this.fill,
+    this.form,
   });
 
   /// Porcentagem mínima numa rodada.
@@ -703,6 +704,9 @@ class PassCriteria {
 
   /// A voz que o [balance] destaca, uma de `kBalanceVoices` (EX24).
   final String? balanceVoice;
+
+  /// % mínima dos compassos sem sair da forma (JZ19); `100` é nenhuma saída.
+  final int? form;
 }
 
 /// Quais notas um exercício usa: lista fixa ou sorteio numa faixa.
