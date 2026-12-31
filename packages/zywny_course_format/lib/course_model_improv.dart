@@ -249,6 +249,7 @@ class ImproviseSpec extends ExerciseSpec {
     this.keys,
     this.cycle,
     this.keyStart = KeyStart.written,
+    this.chartScore,
   });
 
   /// `sections:` do `in-out`, em rodízio.
@@ -271,6 +272,50 @@ class ImproviseSpec extends ExerciseSpec {
   final KeyChoice? keys;
   final KeyCycle? cycle;
   final KeyStart keyStart;
+
+  /// `chart: {score}` (JZ23): a grade vem das cifras desta partitura, lida pelo
+  /// Verovio na hora da rodada.
+  final String? chartScore;
+
+  /// A mesma coisa com a grade [text], no tom [gradeKey] (o da partitura).
+  ImproviseSpec withGrade(String text, String gradeKey) => ImproviseSpec(
+    click: click,
+    id: id,
+    title: title,
+    pass: pass,
+    line: line,
+    mode: mode,
+    source: source,
+    key: gradeKey,
+    time: time,
+    bpm: bpm,
+    split: split,
+    rule: rule,
+    notes: notes,
+    characteristic: characteristic,
+    avoid: avoid,
+    scales: scales,
+    scaleBars: scaleBars,
+    showScale: showScale,
+    melodyFile: melodyFile,
+    chartText: text,
+    bars: bars,
+    swing: swing,
+    swingAuto: swingAuto,
+    choruses: choruses,
+    left: left,
+    minNotes: minNotes,
+    record: record,
+    backing: backing,
+    sections: sections,
+    formula: formula,
+    shift: shift,
+    motif: motif,
+    motifBars: motifBars,
+    keys: keys,
+    cycle: cycle,
+    keyStart: keyStart,
+  );
 
   @override
   ExerciseType get type => ExerciseType.improvise;

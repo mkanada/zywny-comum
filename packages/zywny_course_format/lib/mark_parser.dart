@@ -2322,6 +2322,7 @@ typedef _ChartParts = ({
   String time,
   CompingPattern pattern,
   BackingSpec? backing,
+  String? score,
 });
 
 PlayChartSpec? _playChart(Fields f, _Head head, FileIssues issues) {
@@ -2337,6 +2338,7 @@ PlayChartSpec? _playChart(Fields f, _Head head, FileIssues issues) {
   if (f.has('backing') && backing == null) ok = false;
   if (!_checkVoiceOrder(f, issues, 'voicing', _moldOf(f).name)) ok = false;
   if (grade.ok &&
+      grade.score == null &&
       pattern != null &&
       !_checkChartVoicing(f, grade, pattern, issues)) {
     ok = false;
@@ -2354,6 +2356,7 @@ PlayChartSpec? _playChart(Fields f, _Head head, FileIssues issues) {
     time: grade.time,
     pattern: pattern,
     backing: backing,
+    score: grade.score,
   ));
 }
 
@@ -2367,15 +2370,55 @@ typedef _ChartGrade = ({
   String? progression,
   int? bars,
   String key,
+  String? score,
 });
+
+/// `chart: {score}` (JZ23): as cifras vêm da partitura, lida pelo app com o
+/// Verovio. O tom é o dela (não se escreve), e `progression` e `bars` não valem
+/// junto. `false`, com o erro dado.
+bool _scoreChartRules(Fields f, Fields map, FileIssues issues) {
+  var ok = true;
+  for (final key in const ['progression', 'key', 'bars']) {
+    if (!map.has(key)) continue;
+    issues.error(
+      map.lineOf(key),
+      '`$key` não vale com `chart: {score}`: a grade é a das cifras da '
+      'partitura, no tom dela.',
+    );
+    ok = false;
+  }
+  if (f.has('key')) {
+    issues.error(
+      f.lineOf('key'),
+      '`key` não vale com `chart: {score}`: o tom é o da partitura.',
+    );
+    ok = false;
+  }
+  return ok;
+}
+
+/// Um `chart:` em mapa sem `score` pede a progressão. `false` (com o erro dado)
+/// quando não há grade a ler.
+bool _libraryChartRules(Fields f, Fields map, FileIssues issues) {
+  if (map.has('progression')) return true;
+  // O arquivo que não existe, ou outro erro de forma, já saiu.
+  if (map.failed) return false;
+  issues.error(
+    f.lineOf('chart'),
+    '`chart` em mapa pede `progression` (um nome da biblioteca) ou `score` (uma '
+    'partitura com cifras).',
+  );
+  return false;
+}
 
 _ChartGrade? _chartGrade(Fields f, FileIssues issues) {
   var ok = _keyRules(f, issues);
   final time = f.get<String>('time') ?? '4/4';
   final chart = f.values['chart'];
   final map = chart is Fields ? chart : null;
+  final score = map?.get<String>('score');
   // Com a progressão, o tom vai dentro do `chart`; em texto, é o `key:`.
-  if (map != null && f.has('key')) {
+  if (map != null && score == null && f.has('key')) {
     issues.error(
       f.lineOf('key'),
       '`key` fica dentro de `chart` quando a grade vem da biblioteca: '
@@ -2389,7 +2432,11 @@ _ChartGrade? _chartGrade(Fields f, FileIssues issues) {
   if (chart == null) return null;
   final text = map == null ? chart as String : null;
   final progression = map?.get<String>('progression');
-  if (!_gradeOf(
+  if (map != null && score != null) {
+    if (!_scoreChartRules(f, map, issues)) ok = false;
+  } else if (map != null && !_libraryChartRules(f, map, issues)) {
+    ok = false;
+  } else if (!_gradeOf(
     issues: issues,
     reading: (
       text: text,
@@ -2409,6 +2456,7 @@ _ChartGrade? _chartGrade(Fields f, FileIssues issues) {
     progression: progression,
     bars: map?.get<int>('bars'),
     key: key,
+    score: score,
   );
 }
 
@@ -2449,6 +2497,108 @@ ChordChart _chartOfGrade(_ChartGrade grade) {
           bars: grade.bars,
         )
       : ChordChart.parse(grade.text!, key: key, time: grade.time)!;
+}
+
+/// O que as cifras de uma grade lida de partitura (`chart: {score}`, JZ23) não
+/// deixam fazer no exercício [spec], ou `null` se serve. O leitor do curso não
+/// abre a partitura: quem a lê (o app e o validador, com o Verovio) pergunta
+/// aqui o que, com a grade escrita, já sairia como erro da leitura.
+String? scoreGradeProblem(ExerciseSpec spec, ChordChart grade) =>
+    switch (spec) {
+      PlayChartSpec() => _playChartGradeProblem(spec, grade),
+      FollowFormSpec() => _followGradeProblem(spec, grade),
+      _ => null,
+    };
+
+String? _playChartGradeProblem(PlayChartSpec spec, ChordChart grade) {
+  final form = grade.expand().length;
+  if (spec.continuous) {
+    final tones = switch (spec.keys) {
+      FixedKeys(:final keys) => keys.length,
+      _ => 12,
+    };
+    final bars = tones * form * spec.choruses;
+    if (bars > _maxContinuousBars) {
+      return 'a rodada teria $bars compassos; o máximo é $_maxContinuousBars: '
+          'tire tons ou voltas';
+    }
+  }
+  final voicing = spec.voicing;
+  if (voicing == null || spec.voicingDegrees != null) return null;
+  final chords = _attackedChords(grade, spec.pattern).toList();
+  if (spec.alternateForms) {
+    if (chords.isEmpty) {
+      return '`forms: alternate` não tem o que conferir: o `pattern` não toca '
+          'o acorde';
+    }
+    for (final shape in [kFormShapes[voicing]!.$1, kFormShapes[voicing]!.$2]) {
+      final unfit = _unfitChord(shape, chords);
+      if (unfit != null) {
+        return 'uma das formas de `$voicing` não cabe em '
+            '`${unfit.label(ChordNotation.american)}`, que está na grade';
+      }
+    }
+    return null;
+  }
+  final unfit = _unfitChord(kVoicingShapes[voicing]!, chords);
+  return unfit == null
+      ? null
+      : '`$voicing` não cabe em `${unfit.label(ChordNotation.american)}`, que '
+            'está na grade';
+}
+
+String? _followGradeProblem(FollowFormSpec spec, ChordChart grade) {
+  final bars = grade.expand().length;
+  final total = bars * spec.choruses;
+  switch (spec.mode) {
+    case FollowMode.enter:
+      final enter = spec.enter;
+      return enter == null
+          ? null
+          : _enterProblem(grade, enter.bars, enter.section);
+    case FollowMode.jump:
+      return _jumpGradeProblem(grade)?.message;
+    case FollowMode.trading:
+      return total > spec.tradeBars
+          ? null
+          : 'a forma tem $total compassos e a troca é de ${spec.tradeBars}';
+    case FollowMode.breakBars:
+      final range = spec.breakBars;
+      if (range != null) {
+        return range.to < total
+            ? null
+            : '`break-bars: $range` não cabe nos $total compassos';
+      }
+      return total == bars || bars < 3
+          ? 'sem `break-bars`, a pausa pede duas voltas e 3 compassos ou mais'
+          : null;
+    case FollowMode.introOutro:
+      if (grade.key.minor) {
+        return '`mode: intro-outro` só vale em tom maior';
+      }
+      return spec.intros.contains(FormIntro.last8) && bars < 8
+          ? '`intro: last-8` pede oito compassos, e a grade tem $bars'
+          : null;
+    case FollowMode.cues:
+      final sections = grade.sections.length;
+      for (final signal in spec.cues) {
+        final missing = switch (signal) {
+          FormSignal.bridge when !grade.sections.any((s) => s.label == 'B') =>
+            true,
+          FormSignal.next ||
+          FormSignal.backToA ||
+          FormSignal.bridge when sections < 2 => true,
+          FormSignal.tag when grade.bars.length < 4 => true,
+          _ => false,
+        };
+        if (missing) {
+          return 'a grade da partitura não serve ao `${signal.wire}`';
+        }
+      }
+      return null;
+    case FollowMode.where:
+      return null;
+  }
 }
 
 /// O máximo de compassos de uma rodada contínua (JZ09).
@@ -2509,7 +2659,8 @@ bool _continuousRules(Fields f, _ChartGrade grade, FileIssues issues) {
     return false;
   }
   final tones = _toneCount(f);
-  final form = _chartOfGrade(grade).expand().length;
+  // Com `score`, o app confere quando lê a partitura ([scoreGradeProblem]).
+  final form = grade.score == null ? _chartOfGrade(grade).expand().length : 0;
   final choruses = f.get<int>('choruses') ?? 1;
   final bars = tones * form * choruses;
   if (bars > _maxContinuousBars) {
@@ -2559,6 +2710,7 @@ bool _formRules(
     );
     return false;
   }
+  if (grade.score != null) return true;
   final chords = _attackedChords(_chartOfGrade(grade), pattern).toList();
   if (chords.isEmpty) {
     issues.error(
@@ -2662,6 +2814,7 @@ PlayChartSpec _chartSpec(Fields f, _Head head, _ChartParts p) {
     chartText: p.text,
     progression: p.progression,
     progressionBars: p.bars,
+    chartScore: p.score,
     key: p.key,
     time: p.time,
     pattern: p.pattern,
@@ -2747,6 +2900,7 @@ TargetNotesSpec _targetSpec(Fields f, _Head head, _TargetParts p) {
     chartText: p.grade.text,
     progression: p.grade.progression,
     progressionBars: p.grade.bars,
+    chartScore: p.grade.score,
     key: p.grade.key,
     time: p.grade.time,
     bpm: f.get<int>('bpm') ?? 80,
@@ -2844,6 +2998,7 @@ ImproviseSpec _improviseSpec(
     chartText: grade.chart?.text,
     progression: grade.chart?.progression,
     progressionBars: grade.chart?.bars,
+    chartScore: grade.chart?.score,
     key: grade.key,
     time: grade.time,
     bars: f.get<int>('bars'),
@@ -3299,13 +3454,16 @@ FollowFormSpec? _followForm(Fields f, _Head head, FileIssues issues) {
   if (!chart.ok) ok = false;
   final mode = _enumOf(FollowMode.values, f.get<String>('mode'));
   if (mode == null) return null;
-  final grade = _gradeQuietly((
-    text: chart.text,
-    progression: chart.progression,
-    progressionBars: chart.bars,
-    key: chart.key,
-    time: time,
-  ));
+  // Com `score`, os limites da grade se conferem no app ([scoreGradeProblem]).
+  final grade = chart.score != null
+      ? null
+      : _gradeQuietly((
+          text: chart.text,
+          progression: chart.progression,
+          progressionBars: chart.bars,
+          key: chart.key,
+          time: time,
+        ));
   if (!_followModeRules(f, mode, issues)) ok = false;
   final enter = mode == FollowMode.enter
       ? _followEnter(f, time, grade, issues)
@@ -3342,7 +3500,15 @@ FollowFormSpec? _followForm(Fields f, _Head head, FileIssues issues) {
 
 /// O que `follow-form` já conferiu e o spec leva.
 typedef _FollowParts = ({
-  ({String? text, String? progression, String key, int? bars, bool ok}) chart,
+  ({
+    String? text,
+    String? progression,
+    String key,
+    int? bars,
+    String? score,
+    bool ok,
+  })
+  chart,
   FollowMode mode,
   String time,
   FollowEnter? enter,
@@ -3362,6 +3528,7 @@ FollowFormSpec _followSpec(Fields f, _Head head, _FollowParts p) {
     chartText: p.chart.text,
     progression: p.chart.progression,
     progressionBars: p.chart.bars,
+    chartScore: p.chart.score,
     key: p.chart.key,
     time: p.time,
     bpm: f.get<int>('bpm') ?? 80,
@@ -3390,14 +3557,22 @@ FollowFormSpec _followSpec(Fields f, _Head head, _FollowParts p) {
 /// A grade do `follow-form` (`chart:`, o texto ou a progressão da biblioteca):
 /// o tom (dentro do `chart`, com a progressão; em texto, é o `key:`) e os
 /// compassos. `null` se não há `chart:`; `ok` diz se ela se lê.
-({String? text, String? progression, String key, int? bars, bool ok})?
+({
+  String? text,
+  String? progression,
+  String key,
+  int? bars,
+  String? score,
+  bool ok,
+})?
 _followChartOf(Fields f, FileIssues issues) {
   var ok = true;
   final time = f.get<String>('time') ?? '4/4';
   final chart = f.values['chart'];
   final map = chart is Fields ? chart : null;
+  final score = map?.get<String>('score');
   // Com a progressão, o tom vai dentro do `chart`; em texto, é o `key:`.
-  if (map != null && f.has('key')) {
+  if (map != null && score == null && f.has('key')) {
     issues.error(
       f.lineOf('key'),
       '`key` fica dentro de `chart` quando a grade vem da biblioteca: '
@@ -3411,7 +3586,11 @@ _followChartOf(Fields f, FileIssues issues) {
   if (chart == null) return null;
   final text = map == null ? chart as String : null;
   final progression = map?.get<String>('progression');
-  if (!_gradeOf(
+  if (map != null && score != null) {
+    if (!_scoreChartRules(f, map, issues)) ok = false;
+  } else if (map != null && !_libraryChartRules(f, map, issues)) {
+    ok = false;
+  } else if (!_gradeOf(
     issues: issues,
     reading: (
       text: text,
@@ -3429,6 +3608,7 @@ _followChartOf(Fields f, FileIssues issues) {
     progression: progression,
     key: key,
     bars: map?.get<int>('bars'),
+    score: score,
     ok: ok,
   );
 }
@@ -3451,7 +3631,7 @@ ChordChart? _gradeQuietly(
   final key = reading.key;
   final time = reading.time;
   final parsedKey = KeySpec.parse(key);
-  if (parsedKey == null) return null;
+  if (parsedKey == null || (text == null && progression == null)) return null;
   if (progression != null) {
     if (progressionNamed(progression) == null) return null;
     return ChordChart.fromProgression(
@@ -5147,6 +5327,8 @@ EchoSpec? _echo(Fields f, _Head head, FileIssues issues) {
     progression: chart.progression,
     progressionBars: chart.progressionBars,
     chartKey: chart.chartKey,
+    chartScore: chart.chartScore,
+    countFromScore: src.source is EchoScoreSource && !f.has('count'),
   );
 }
 
@@ -5173,16 +5355,28 @@ _echoSourceOf(Fields f, FileIssues issues) {
   final scale = map.get<String>('scale');
   final chordTones = map.get<bool>('chord-tones') ?? false;
   final licks = map.get<String>('licks');
-  final forms = [scale, if (chordTones) 'chord-tones', licks].nonNulls.length;
+  final score = map.get<String>('score');
+  final forms = [
+    scale,
+    if (chordTones) 'chord-tones',
+    licks,
+    score,
+  ].nonNulls.length;
   if (forms != 1) {
     issues.error(
       f.lineOf('source'),
-      '`source` pede uma das três formas: `{scale, key, range}`, '
-      '`{chord-tones: true}` ou `{licks: <biblioteca>}`.',
+      '`source` pede uma das quatro formas: `{scale, key, range}`, '
+      '`{chord-tones: true}`, `{licks: <biblioteca>}` ou `{score: <arquivo>, '
+      'every: 2}`.',
     );
     return null;
   }
-  final rangeText = map.get<String>('range') ?? 'C4-C6';
+  // Com a partitura, a mão esquerda responde no registro dela, e a direita
+  // tem três oitavas: uma frase escrita passa de uma e meia, e em alguns tons
+  // não caberia em duas.
+  final left = f.get<String>('hand') == 'left';
+  final wide = left ? 'A1-B3' : 'C4-C7';
+  final rangeText = map.get<String>('range') ?? (score == null ? 'C4-C6' : wide);
   final range = NoteRange.tryParse(rangeText);
   if (range == null) {
     issues.error(
@@ -5191,8 +5385,16 @@ _echoSourceOf(Fields f, FileIssues issues) {
     );
     ok = false;
   }
+  if (!_echoScoreKeys(f, map, score, issues)) ok = false;
+  // Sem `scale`, o tom é o da grade (ou dó): um `key:` na fonte não faria efeito.
   final EchoSource source;
-  if (scale != null) {
+  if (score != null) {
+    final bars = map.get<MeasureRange>('bars');
+    final every = map.get<int>('every');
+    // Sem uma das duas (ou com as duas) o erro já saiu, e nada se monta.
+    if ((bars == null) == (every == null)) return null;
+    source = EchoScoreSource(score, bars: bars, every: every);
+  } else if (scale != null) {
     source = EchoScaleSource(
       scale: ScaleKind.values.firstWhere((s) => s.wire == scale),
       key: map.get<String>('key') ?? 'C',
@@ -5203,8 +5405,7 @@ _echoSourceOf(Fields f, FileIssues issues) {
     source = EchoLickSource(licks!);
   }
 
-  // Sem `scale`, o tom é o da grade (ou dó): um `key:` na fonte não faria efeito.
-  if (scale == null && map.has('key')) {
+  if (scale == null && score == null && map.has('key')) {
     issues.error(
       map.lineOf('key'),
       '`key` só vale com `scale`: com `licks` ou `chord-tones`, o tom é o da '
@@ -5215,6 +5416,61 @@ _echoSourceOf(Fields f, FileIssues issues) {
   // Com `licks`, a frase vem da biblioteca: estas chaves não fazem efeito.
   if (licks != null && !_lickKeysFit(f, issues)) ok = false;
   return (source: source, range: range, chordTones: chordTones, ok: ok);
+}
+
+/// As chaves do `source: {score}` (JZ23): um de `bars` (até quatro compassos) ou
+/// `every`, e nada do que sorteia a frase nem da grade escrita (a harmonia é a
+/// da partitura). Sem `score`, `bars` e `every` não valem. `false`, com o erro
+/// dado.
+bool _echoScoreKeys(Fields f, Fields map, String? score, FileIssues issues) {
+  var ok = true;
+  void refuse(int line, String message) {
+    issues.error(line, message);
+    ok = false;
+  }
+
+  if (score == null) {
+    for (final key in const ['bars', 'every']) {
+      if (map.has(key)) {
+        refuse(map.lineOf(key), '`$key` só vale com `score`.');
+      }
+    }
+    return ok;
+  }
+  if (map.has('bars') == map.has('every')) {
+    refuse(
+      f.lineOf('source'),
+      '`source: {score}` pede um de `bars` (um trecho, como `1-2`) ou `every` '
+      '(uma frase a cada tantos compassos).',
+    );
+  }
+  final bars = map.get<MeasureRange>('bars');
+  if (bars != null && bars.to - bars.from >= 4) {
+    refuse(
+      map.lineOf('bars'),
+      '`bars: $bars` tem mais de quatro compassos, o máximo de uma frase.',
+    );
+  }
+  if (map.has('key')) {
+    refuse(map.lineOf('key'), '`key` não vale com `score`: o tom é o dela.');
+  }
+  for (final key in const [
+    'notes',
+    'figures',
+    'leaps',
+    'start',
+    'measures',
+    'chart',
+  ]) {
+    if (f.has(key)) {
+      refuse(
+        f.lineOf(key),
+        '`$key` não vale com `source: {score}`: a frase e a cifra são as da '
+        'partitura.',
+      );
+    }
+  }
+  return ok;
 }
 
 /// Com `licks`, as chaves da frase (`notes`, `figures`, `leaps`, `start`) não
@@ -5239,6 +5495,7 @@ bool _lickKeysFit(Fields f, FileIssues issues) {
   String? progression,
   String chartKey,
   int? progressionBars,
+  String? chartScore,
   bool ok,
 })
 _echoChartOf(Fields f, FileIssues issues, {required bool chordTones}) {
@@ -5248,6 +5505,7 @@ _echoChartOf(Fields f, FileIssues issues, {required bool chordTones}) {
   final chartText = chartMap == null ? chart as String? : null;
   final progression = chartMap?.get<String>('progression');
   final chartKey = chartMap?.get<String>('key') ?? 'C';
+  final chartScore = chartMap?.get<String>('score');
   if (chordTones && chart == null) {
     issues.error(
       f.lineOf('source'),
@@ -5255,7 +5513,11 @@ _echoChartOf(Fields f, FileIssues issues, {required bool chordTones}) {
     );
     ok = false;
   }
-  if (chart != null &&
+  if (chartMap != null && chartScore != null) {
+    if (!_scoreChartRules(f, chartMap, issues)) ok = false;
+  } else if (chartMap != null && !_libraryChartRules(f, chartMap, issues)) {
+    ok = false;
+  } else if (chart != null &&
       !_gradeOf(
         issues: issues,
         reading: (
@@ -5274,6 +5536,7 @@ _echoChartOf(Fields f, FileIssues issues, {required bool chordTones}) {
     progression: progression,
     chartKey: chartKey,
     progressionBars: chartMap?.get<int>('bars'),
+    chartScore: chartScore,
     ok: ok,
   );
 }

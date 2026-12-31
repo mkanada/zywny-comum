@@ -592,7 +592,7 @@ class FieldReader {
     return _bad(
       v,
       '`chart` precisa ser a grade escrita (texto) ou um mapa como '
-      '`{progression: I-IV-V-I, key: C}`.',
+      '`{progression: I-IV-V-I, key: C}` ou `{score: media/peca.musicxml}`.',
     );
   }
 
@@ -634,7 +634,8 @@ class FieldReader {
     return _bad(
       v,
       '`source` precisa ser um mapa como `{scale: major, key: C, '
-      'range: C4-G5}`, `{chord-tones: true}` ou `{licks: blues-basic}`.',
+      'range: C4-G5}`, `{chord-tones: true}`, `{licks: blues-basic}` ou '
+      '`{score: media/peca.musicxml, every: 2}`.',
     );
   }
 

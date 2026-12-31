@@ -281,7 +281,42 @@ class TargetNotesSpec extends ExerciseSpec {
     this.keys,
     this.cycle,
     this.backing,
-  }) : assert((chartText == null) != (progression == null));
+    this.chartScore,
+  }) : assert(
+         chartScore != null || (chartText == null) != (progression == null),
+       );
+
+  /// `chart: {score}` (JZ23): a grade vem das cifras desta partitura, lida pelo
+  /// Verovio na hora da rodada.
+  final String? chartScore;
+
+  /// A mesma coisa com a grade [text], no tom [gradeKey] (o da partitura).
+  TargetNotesSpec withGrade(String text, String gradeKey) => TargetNotesSpec(
+    click: click,
+    id: id,
+    title: title,
+    pass: pass,
+    line: line,
+    key: gradeKey,
+    time: time,
+    bpm: bpm,
+    target: target,
+    when: when,
+    between: between,
+    source: source,
+    left: left,
+    voiceOrder: voiceOrder,
+    registerFrom: registerFrom,
+    registerTo: registerTo,
+    split: split,
+    keyStart: keyStart,
+    chartText: text,
+    swing: swing,
+    swingAuto: swingAuto,
+    keys: keys,
+    cycle: cycle,
+    backing: backing,
+  );
 
   @override
   ExerciseType get type => ExerciseType.targetNotes;
@@ -488,7 +523,47 @@ class FollowFormSpec extends ExerciseSpec {
     this.keys,
     this.cycle,
     this.backing,
-  }) : assert((chartText == null) != (progression == null));
+    this.chartScore,
+  }) : assert(
+         chartScore != null || (chartText == null) != (progression == null),
+       );
+
+  /// `chart: {score}` (JZ23): a grade vem das cifras desta partitura, lida pelo
+  /// Verovio na hora da rodada.
+  final String? chartScore;
+
+  /// A mesma coisa com a grade [text], no tom [gradeKey] (o da partitura).
+  FollowFormSpec withGrade(String text, String gradeKey) => FollowFormSpec(
+    click: click,
+    id: id,
+    title: title,
+    pass: pass,
+    line: line,
+    mode: mode,
+    key: gradeKey,
+    time: time,
+    bpm: bpm,
+    choruses: choruses,
+    split: split,
+    questions: questions,
+    answerWindow: answerWindow,
+    cues: cues,
+    keyStart: keyStart,
+    chartText: text,
+    swing: swing,
+    swingAuto: swingAuto,
+    enter: enter,
+    pattern: pattern,
+    breakBars: breakBars,
+    breakTask: breakTask,
+    tradeBars: tradeBars,
+    intros: intros,
+    endings: endings,
+    countInBy: countInBy,
+    keys: keys,
+    cycle: cycle,
+    backing: backing,
+  );
 
   @override
   ExerciseType get type => ExerciseType.followForm;

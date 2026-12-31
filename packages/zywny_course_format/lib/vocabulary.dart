@@ -470,7 +470,10 @@ const kChordSequences = [
 /// as que valem nos dois.
 /// O mapa `chart:` do `play-chart` (EX11), quando a grade vem da biblioteca.
 const kChartMapKeys = <String, KeyDef>{
-  'progression': KeyDef(ValueType.text, required: true),
+  // Um dos dois: a progressão da biblioteca, ou as cifras de uma partitura
+  // (JZ23, `{score: media/peca.musicxml}`).
+  'progression': KeyDef(ValueType.text),
+  'score': KeyDef(ValueType.path, extensions: kScoreExtensions),
   'key': _key,
   'bars': KeyDef(ValueType.integer, min: 1, max: 40),
 };
@@ -620,6 +623,11 @@ final kEchoSourceKeys = <String, KeyDef>{
   'chord-tones': KeyDef(ValueType.boolean),
   'licks': KeyDef(ValueType.option, values: kLickLibraryNames),
   'range': KeyDef(ValueType.text),
+  // JZ23: frases de uma partitura (`bars`, um trecho, ou `every`, uma frase a
+  // cada tantos compassos).
+  'score': KeyDef(ValueType.path, extensions: kScoreExtensions),
+  'bars': KeyDef(ValueType.measureRange),
+  'every': KeyDef(ValueType.integer, min: 1, max: 4),
 };
 
 final kChordRandomKeys = <String, KeyDef>{
@@ -1296,7 +1304,7 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       minItems: 1,
       fallback: '[quarter]',
     ),
-    'measures': const KeyDef(ValueType.integer, min: 1, max: 2, fallback: '1'),
+    'measures': const KeyDef(ValueType.integer, min: 1, max: 4, fallback: '1'),
     'leaps': const KeyDef(ValueType.integer, min: 1, max: 7, fallback: '3'),
     'start': KeyDef(
       ValueType.option,

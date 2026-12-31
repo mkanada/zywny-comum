@@ -246,7 +246,46 @@ class PlayChartSpec extends ExerciseSpec {
     this.backing,
     this.continuous = false,
     this.alternateForms = false,
-  }) : assert((chartText == null) != (progression == null));
+    this.chartScore,
+  }) : assert(
+         chartScore != null || (chartText == null) != (progression == null),
+       );
+
+  /// `chart: {score}` (JZ23): a grade vem das cifras desta partitura, lida pelo
+  /// Verovio na hora da rodada.
+  final String? chartScore;
+
+  /// A mesma coisa com a grade [text], no tom [gradeKey] (o da partitura).
+  PlayChartSpec withGrade(String text, String gradeKey) => PlayChartSpec(
+    click: click,
+    id: id,
+    title: title,
+    pass: pass,
+    line: line,
+    key: gradeKey,
+    time: time,
+    pattern: pattern,
+    bpm: bpm,
+    choruses: choruses,
+    split: split,
+    strict: strict,
+    omit5: omit5,
+    strictRhythm: strictRhythm,
+    metronome: metronome,
+    show: show,
+    keyStart: keyStart,
+    chartText: text,
+    swing: swing,
+    swingAuto: swingAuto,
+    voicing: voicing,
+    voicingDegrees: voicingDegrees,
+    voiceOrder: voiceOrder,
+    keys: keys,
+    cycle: cycle,
+    backing: backing,
+    continuous: continuous,
+    alternateForms: alternateForms,
+  );
 
   @override
   ExerciseType get type => ExerciseType.playChart;

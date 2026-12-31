@@ -199,7 +199,7 @@ source: {scale: major, key: C, licks: blues-basic}
 pass: {accuracy: 70}
 ```
 ''');
-    expect(_messages(result), contains('pede uma das três formas'));
+    expect(_messages(result), contains('pede uma das quatro formas'));
   });
   test('chord-tones sem grade é erro', () async {
     final result = await _read('''

@@ -81,7 +81,18 @@ class MelodyScore {
     required this.fifths,
     required this.minor,
     this.harmonies = const [],
+    this.played = const [],
+    this.polyphonic = const {},
   });
+
+  /// A ordem em que o Verovio toca os compassos (índices em [measures]), com as
+  /// repetições e as casas desdobradas (JZ23). Vazia: a ordem escrita.
+  final List<int> played;
+
+  /// Os compassos (índices em [measures]) com mais de uma voz na pauta da
+  /// melodia: outra camada ou duas notas no mesmo instante (JZ23, a frase do
+  /// `echo`). A mão esquerda, noutra pauta, não conta.
+  final Set<int> polyphonic;
 
   /// As cifras da partitura, em ordem de hora (EX17).
   final List<MelodyHarmony> harmonies;

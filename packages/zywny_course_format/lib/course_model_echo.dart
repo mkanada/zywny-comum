@@ -28,6 +28,22 @@ class EchoLickSource extends EchoSource {
   final String library;
 }
 
+/// `{score, bars}` ou `{score, every}` (JZ23): as frases são trechos de uma
+/// partitura da pasta, com as cifras dela; o app a lê pelo Verovio.
+class EchoScoreSource extends EchoSource {
+  const EchoScoreSource(this.file, {this.bars, this.every})
+    : assert((bars == null) != (every == null));
+
+  /// O `.musicxml`, caminho na pasta do curso.
+  final String file;
+
+  /// Uma frase só: estes compassos (contando do 1), até quatro.
+  final MeasureRange? bars;
+
+  /// Uma frase a cada tantos compassos, da peça inteira.
+  final int? every;
+}
+
 /// `transpose:` do `echo` (EX14): em que tom cada frase vem.
 enum EchoTranspose implements WireEnum {
   none('none'),
@@ -109,6 +125,8 @@ class EchoSpec extends ExerciseSpec {
     this.progression,
     this.progressionBars,
     this.chartKey = 'C',
+    this.chartScore,
+    this.countFromScore = false,
   });
 
   @override
@@ -125,7 +143,7 @@ class EchoSpec extends ExerciseSpec {
   /// As figuras que a frase pode ter. Não vale com `licks`.
   final List<Figure> figures;
 
-  /// Compassos por frase (1 ou 2).
+  /// Compassos por frase (1 a 4). Com [EchoScoreSource], vem da partitura.
   final int measures;
 
   /// O maior salto, em graus da escala. Não vale com `licks`.
@@ -156,8 +174,45 @@ class EchoSpec extends ExerciseSpec {
   final int? progressionBars;
   final String chartKey;
 
-  /// Quantas frases (1 a 40).
+  /// Quantas frases (1 a 40). Com [countFromScore], vale o número de frases da
+  /// partitura.
   final int count;
+
+  /// `source: {score}` sem `count:` (JZ23): a rodada toca cada frase da
+  /// partitura uma vez.
+  final bool countFromScore;
+
+  /// `chart: {score}` (JZ23): a grade vem das cifras desta partitura.
+  final String? chartScore;
+
+  /// A mesma coisa com a grade [text], no tom [key] (a que a partitura deu).
+  EchoSpec withGrade(String text, String key) => EchoSpec(
+    click: click,
+    id: id,
+    title: title,
+    pass: pass,
+    line: line,
+    source: source,
+    range: range,
+    notes: notes,
+    figures: figures,
+    measures: measures,
+    leaps: leaps,
+    start: start,
+    bpm: bpm,
+    swing: swing,
+    swingAuto: swingAuto,
+    count: count,
+    countFromScore: countFromScore,
+    octave: octave,
+    transpose: transpose,
+    rhythm: rhythm,
+    split: split,
+    hand: hand,
+    backing: backing,
+    chartText: text,
+    chartKey: key,
+  );
 
   final EchoOctave octave;
   final EchoTranspose transpose;
