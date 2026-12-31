@@ -110,6 +110,9 @@ pass: {accuracy: 80}
       LeadStyle.blockUnderMelody,
       LeadStyle.offBeatFill,
       LeadStyle.ballad,
+      LeadStyle.lockedHands,
+      LeadStyle.drop2Melody,
+      LeadStyle.redGarland,
       LeadStyle.stride,
     });
   });
@@ -190,11 +193,50 @@ id: n2-estilo
 type: play-lead-sheet
 title: Locked
 file: media/canção.musicxml
-style: locked-hands
+style: ballad-rawlins
 pass: {accuracy: 80}
 ```
 ''');
-    expect(text, contains('`style: locked-hands` ainda não roda'));
+    expect(text, contains('`style: ballad-rawlins` ainda não roda'));
+  });
+
+  test('locked-hands, drop-2-melody e red-garland rodam', () async {
+    for (final style in ['locked-hands', 'drop-2-melody', 'red-garland']) {
+      final result = await _read('''
+```zywny-exercise
+id: n2-$style
+type: play-lead-sheet
+title: Blocos
+file: media/canção.musicxml
+style: $style
+pass: {accuracy: 80}
+```
+''');
+      expect(
+        result.issues.where((i) => i.isError),
+        isEmpty,
+        reason: _messages(result),
+      );
+      expect(_spec(result).style?.wire, style, reason: style);
+    }
+  });
+
+  test('melody: free não vale com os estilos de bloco', () async {
+    for (final style in ['locked-hands', 'drop-2-melody', 'red-garland']) {
+      final text = await errorsOf('''
+```zywny-exercise
+id: n2-$style-livre
+type: play-lead-sheet
+title: Blocos
+file: media/canção.musicxml
+style: $style
+melody: free
+pass: {accuracy: 80}
+```
+''');
+      expect(text, contains('`melody: free` não vale com `style: $style`'));
+      expect(text, contains('os estilos de bloco precisam da melodia escrita'));
+    }
   });
 }
 

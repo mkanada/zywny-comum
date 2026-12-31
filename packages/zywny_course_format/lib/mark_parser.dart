@@ -589,6 +589,16 @@ void _meterPassRules(ExerciseSpec spec, Fields f, FileIssues issues) {
       }
     }
   }
+  if (spec case PlayLeadSheetSpec(:final style)) {
+    if (wants('together') && !LeadStyle.blockStyles.contains(style)) {
+      refuse(
+        'together',
+        '`together` no `play-lead-sheet` só vale nos estilos de bloco '
+            '(${[for (final s in LeadStyle.blockStyles) s.wire].join(', ')}): '
+            'sem blocos não há o que medir.',
+      );
+    }
+  }
   if (spec case PlayLeadSheetSpec(melody: LeadMelody.free)) {
     if (wants('accents')) {
       refuse(
@@ -5458,6 +5468,17 @@ bool _leadStyleRules(Fields f, FileIssues issues) {
     issues.error(
       f.lineOf('pattern'),
       '`pattern` não vale com `style`: o estilo é o que a mão esquerda faz.',
+    );
+    ok = false;
+  }
+  if (style != null &&
+      LeadStyle.blockStyles.contains(style) &&
+      f.get<String>('melody') == 'free') {
+    issues.error(
+      f.lineOf('melody'),
+      '`melody: free` não vale com `style: $styleName`: os estilos de bloco '
+      'precisam da melodia escrita para pôr o bloco em cada nota. Use '
+      '`melody: check` (ou um estilo sem blocos).',
     );
     ok = false;
   }

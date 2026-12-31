@@ -167,6 +167,38 @@ void main() {
     expect(await _error('lead-free', '{accents: 8}'), contains('melody: free'));
   });
 
+  test('`together` vale na partitura e nos blocos da lead sheet', () async {
+    for (final type in ['rhythm', 'duo', 'play-score', 'play-pattern']) {
+      final pass = await _pass(type, '{together: 40}');
+      expect(pass.together, 40);
+    }
+    for (final style in ['locked-hands', 'drop-2-melody', 'red-garland']) {
+      final result = await _read(
+        'id: a\ntitle: A\ntype: play-lead-sheet\nfile: media/m.musicxml\n'
+        'style: $style\npass: {together: 40}\n',
+      );
+      expect(
+        result.issues.where((i) => i.isError),
+        isEmpty,
+        reason: '$style: ${result.issues.join('\n')}',
+      );
+      expect(result.course!.lessons.single.exercises.single.pass.together, 40);
+    }
+    for (final style in [null, 'ballad', 'stride']) {
+      final result = await _read(
+        'id: a\ntitle: A\ntype: play-lead-sheet\nfile: media/m.musicxml\n'
+        '${style == null ? '' : 'style: $style\n'}pass: {together: 40}\n',
+      );
+      expect(
+        result.issues.where((i) => i.isError).map((i) => i.message).join('\n'),
+        contains(
+          '`together` no `play-lead-sheet` só vale nos estilos de bloco',
+        ),
+      );
+    }
+    await _error('follow-where', '{together: 40}');
+  });
+
   test('`fill` pede `balance-voice` de mão, no `play-score`', () async {
     final pass = await _pass('play-score', '{fill: 8, balance-voice: right}');
     expect((pass.fill, pass.balanceVoice), (8, 'right'));

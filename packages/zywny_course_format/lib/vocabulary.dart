@@ -871,8 +871,8 @@ final kPassKeys = <String, PassKey>{
   ),
   'together': PassKey(
     const KeyDef(ValueType.integer, min: 10, max: 150),
-    _timedTypes,
-    note: _realtimeNote,
+    {..._timedTypes, ExerciseType.playLeadSheet},
+    note: '$_realtimeNote; no `play-lead-sheet`, nos blocos',
     realtimeOnly: true,
   ),
   'balance-voice': PassKey(

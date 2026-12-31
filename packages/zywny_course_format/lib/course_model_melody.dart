@@ -108,12 +108,22 @@ enum LeadStyle implements WireEnum {
   latinComping('latin-comping'),
   lockedHands('locked-hands'),
   drop2Melody('drop-2-melody'),
+  redGarland('red-garland'),
   stride('stride');
 
   const LeadStyle(this.wire);
 
   @override
   final String wire;
+
+  /// Os estilos de bloco em toda a melodia (JZ27): a melodia no topo de um
+  /// bloco em cada nota. `melody: free` não vale com eles, e `together`,
+  /// `steadiness` e as outras metas dos blocos são lidas por eles.
+  static const blockStyles = {
+    LeadStyle.lockedHands,
+    LeadStyle.drop2Melody,
+    LeadStyle.redGarland,
+  };
 
   /// Os estilos que o app já confere (EX17). Os outros esperam o passo que os
   /// traz (ver o `EX17`, "Notas de execução").
@@ -122,6 +132,9 @@ enum LeadStyle implements WireEnum {
     LeadStyle.blockUnderMelody,
     LeadStyle.offBeatFill,
     LeadStyle.ballad,
+    LeadStyle.lockedHands,
+    LeadStyle.drop2Melody,
+    LeadStyle.redGarland,
     LeadStyle.stride,
   };
 }
