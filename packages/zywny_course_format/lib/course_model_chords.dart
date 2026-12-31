@@ -211,6 +211,56 @@ class BackingSpec {
   final int intro;
 }
 
+/// Como o molde é deslocado em colcheias (JZ25): fixo, em ciclo pelas oito
+/// posições ou sorteado.
+enum ChartShiftMode { fixed, cycle, random }
+
+/// O `shift:` do `play-chart` (JZ25): a posição em colcheias em que o molde
+/// começa.
+@immutable
+class ChartShift {
+  const ChartShift.fixed(this.eighths) : mode = ChartShiftMode.fixed;
+  const ChartShift.cycle() : mode = ChartShiftMode.cycle, eighths = 0;
+  const ChartShift.random() : mode = ChartShiftMode.random, eighths = 0;
+
+  final ChartShiftMode mode;
+
+  /// 0 a 7; só vale em [ChartShiftMode.fixed].
+  final int eighths;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChartShift && other.mode == mode && other.eighths == eighths;
+
+  @override
+  int get hashCode => Object.hash(mode, eighths);
+}
+
+/// O `top-voice:` do `play-chart` (JZ25): `step` (a voz de cima anda por grau)
+/// ou a linha escrita, em graus de cada acorde.
+@immutable
+class ChartTopVoice {
+  const ChartTopVoice.step() : mode = TopVoiceMode.step, degrees = const [];
+
+  const ChartTopVoice.line(this.degrees) : mode = TopVoiceMode.line;
+
+  final TopVoiceMode mode;
+
+  /// Um grau de [kVoicingDegrees] por ataque de acorde, em ciclo.
+  final List<String> degrees;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChartTopVoice &&
+      other.mode == mode &&
+      _listEquals(other.degrees, degrees);
+
+  @override
+  int get hashCode => Object.hash(mode, Object.hashAll(degrees));
+}
+
+enum TopVoiceMode { step, line }
+
 /// `play-chart` (EX11): uma grade de acordes tocada no andamento, com um
 /// padrão rítmico aplicado a cada acorde. A grade vem como texto (`chart`) ou
 /// da biblioteca (`progression`); o molde, da biblioteca ou escrito (`pattern`).
@@ -247,6 +297,12 @@ class PlayChartSpec extends ExerciseSpec {
     this.continuous = false,
     this.alternateForms = false,
     this.chartScore,
+    this.shift,
+    this.shiftEvery = kChartShiftEvery,
+    this.topVoice,
+    this.approachStep = false,
+    this.walkingReport = false,
+    this.beats,
   }) : assert(
          chartScore != null || (chartText == null) != (progression == null),
        );
@@ -285,6 +341,12 @@ class PlayChartSpec extends ExerciseSpec {
     backing: backing,
     continuous: continuous,
     alternateForms: alternateForms,
+    shift: shift,
+    shiftEvery: shiftEvery,
+    topVoice: topVoice,
+    approachStep: approachStep,
+    walkingReport: walkingReport,
+    beats: beats,
   );
 
   @override
@@ -361,6 +423,37 @@ class PlayChartSpec extends ExerciseSpec {
 
   /// A base gerada (EX12), ou `null` para só o metrônomo.
   final BackingSpec? backing;
+
+  /// `shift:` (JZ25): o molde deslocado em colcheias, ou `null`.
+  final ChartShift? shift;
+
+  /// `shift-every:` (JZ25): de quantos em quantos compassos a posição muda.
+  final int shiftEvery;
+
+  /// `top-voice:` (JZ25): a regra da voz de cima, ou `null`.
+  final ChartTopVoice? topVoice;
+
+  /// `approach: step` (JZ25): o tempo 4 só por meio tom ou um tom.
+  final bool approachStep;
+
+  /// `walking-report: true` (JZ25): a regra por tempo do J21 e o retorno por
+  /// tempo.
+  final bool walkingReport;
+
+  /// `beats:` (JZ25): os tempos (1 em diante) que o aluno toca; o app toca os
+  /// outros da linha.
+  final List<int>? beats;
+}
+
+/// De quantos em quantos compassos o `shift:` muda de posição (JZ25).
+const kChartShiftEvery = 4;
+
+bool _listEquals(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 /// `listen-chord` (EX04): o zywny toca um acorde e o aluno diz a qualidade

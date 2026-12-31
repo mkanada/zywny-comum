@@ -83,6 +83,15 @@ enum ValueType {
   /// baixo para cima (`[b7, b9, 3, b13]`).
   voicingSpec,
 
+  /// `shift:` do `play-chart` (JZ25): 0 a 7, `cycle` ou `random`.
+  chartShift,
+
+  /// `top-voice:` do `play-chart` (JZ25): `step` ou a lista de graus.
+  chartTopVoice,
+
+  /// Uma lista de inteiros (`beats:` do `play-chart`, JZ25).
+  intList,
+
   /// `chart:` do `play-chart` (EX11): a grade escrita (texto) ou o mapa
   /// `{progression, key, bars}`.
   chartSpec,
@@ -1159,6 +1168,19 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     // JZ09: os tons emendados e as formas alternadas (o leitor confere).
     'continuous': const KeyDef(ValueType.boolean, fallback: 'false'),
     'forms': const KeyDef(ValueType.option, values: ['alternate']),
+    // JZ25: o molde deslocado, a voz de cima, a linha de baixo e os tempos
+    // que o aluno completa.
+    'shift': const KeyDef(ValueType.chartShift),
+    'shift-every': const KeyDef(
+      ValueType.integer,
+      min: 1,
+      max: 32,
+      fallback: '4',
+    ),
+    'top-voice': const KeyDef(ValueType.chartTopVoice, minItems: 1),
+    'approach': const KeyDef(ValueType.option, values: ['step']),
+    'walking-report': const KeyDef(ValueType.boolean, fallback: 'false'),
+    'beats': const KeyDef(ValueType.intList, min: 1, max: 8, minItems: 1),
   },
   ExerciseType.playPattern: {
     'click': _click,

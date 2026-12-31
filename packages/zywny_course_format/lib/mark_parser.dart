@@ -2770,7 +2770,7 @@ Iterable<ChordSymbol> _attackedChords(
 }
 
 /// O compasso do molde (tem de ser o da grade), o `swing` (pede colcheias no
-/// molde) e o `beats` (não vale no `play-chart`).
+/// molde), e as chaves do JZ25 (deslocamento, voz de cima, walking e tempos).
 bool _chartRules(
   Fields f,
   CompingPattern? pattern,
@@ -2798,11 +2798,100 @@ bool _chartRules(
     );
     ok = false;
   }
-  if (f.get<int>('bpm') == null && f.has('beats')) {
-    issues.error(f.lineOf('beats'), '`beats` não vale no `play-chart`.');
+  if (!_chartAccompanimentRules(f, pattern, time, issues)) ok = false;
+  return ok;
+}
+
+/// As chaves do acompanhamento (JZ25): `shift`, `approach`, `walking-report`,
+/// `beats` e `top-voice`, e as combinações que o molde não aceita.
+bool _chartAccompanimentRules(
+  Fields f,
+  CompingPattern? pattern,
+  String time,
+  FileIssues issues,
+) {
+  var ok = true;
+  final shift = f.get<ChartShift>('shift');
+  if (f.has('shift-every') &&
+      (shift == null ||
+          (shift.mode != ChartShiftMode.cycle &&
+              shift.mode != ChartShiftMode.random))) {
+    issues.error(
+      f.lineOf('shift-every'),
+      '`shift-every` só vale com `shift: cycle` ou `shift: random`: com uma '
+      'posição fixa não há o que trocar.',
+    );
+    ok = false;
+  }
+  final walking = pattern != null && _patternHasApproach(pattern);
+  if (f.has('approach') && pattern != null && !walking) {
+    issues.error(
+      f.lineOf('approach'),
+      '`approach: step` pede um molde com `A` na esquerda (a nota que leva ao '
+      'acorde seguinte), como `walking-bass`.',
+    );
+    ok = false;
+  }
+  if ((f.get<bool>('walking-report') ?? false) && pattern != null && !walking) {
+    issues.error(
+      f.lineOf('walking-report'),
+      '`walking-report: true` pede um molde de walking com `A` na esquerda, '
+      'como `walking-bass`.',
+    );
+    ok = false;
+  }
+  if (f.has('beats')) {
+    if (pattern != null && !walking) {
+      issues.error(
+        f.lineOf('beats'),
+        '`beats` pede um molde de walking com `A` na esquerda, como '
+        '`walking-bass`.',
+      );
+      ok = false;
+    }
+    final maxBeat = _chartBeatsPerBar(time);
+    for (final beat in f.get<List<int>>('beats') ?? const <int>[]) {
+      if (beat > maxBeat) {
+        issues.error(
+          f.lineOf('beats'),
+          '`beats: $beat` sai do compasso $time (tempos 1 a $maxBeat).',
+        );
+        ok = false;
+      }
+    }
+  }
+  if (f.has('top-voice') && pattern != null && !_patternHasChord(pattern)) {
+    issues.error(
+      f.lineOf('top-voice'),
+      '`top-voice` pede um molde que toca o acorde (`C`), como `charleston`.',
+    );
     ok = false;
   }
   return ok;
+}
+
+/// Se o molde tem um `A` na esquerda (a linha de walking, JZ25).
+bool _patternHasApproach(CompingPattern pattern) =>
+    pattern.name != 'any' &&
+    pattern.leftBars.any(
+      (bar) => bar.any((symbol) => symbol.kind == CompingKind.approach),
+    );
+
+/// Se o molde ataca o acorde (`C`) em alguma mão; o `any` ataca na direita.
+bool _patternHasChord(CompingPattern pattern) {
+  if (pattern.name == 'any') return true;
+  return [
+    ...pattern.leftBars,
+    ...pattern.rightBars,
+  ].any((bar) => bar.any((s) => s.kind == CompingKind.chord));
+}
+
+/// Os tempos por compasso da fórmula [time], como no `ChordChart`.
+int _chartBeatsPerBar(String time) {
+  if (time == 'C') return 4;
+  final parts = time.split('/');
+  final top = int.parse(parts[0]);
+  return parts[1] == '8' && top % 3 == 0 ? top ~/ 3 : top;
 }
 
 PlayChartSpec _chartSpec(Fields f, _Head head, _ChartParts p) {
@@ -2839,6 +2928,12 @@ PlayChartSpec _chartSpec(Fields f, _Head head, _ChartParts p) {
     backing: p.backing,
     continuous: f.get<bool>('continuous') ?? false,
     alternateForms: f.get<String>('forms') == 'alternate',
+    shift: f.get<ChartShift>('shift'),
+    shiftEvery: f.get<int>('shift-every') ?? kChartShiftEvery,
+    topVoice: f.get<ChartTopVoice>('top-voice'),
+    approachStep: f.get<String>('approach') == 'step',
+    walkingReport: f.get<bool>('walking-report') ?? false,
+    beats: f.get<List<int>>('beats'),
   );
 }
 

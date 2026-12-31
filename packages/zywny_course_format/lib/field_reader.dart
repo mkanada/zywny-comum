@@ -272,6 +272,9 @@ class FieldReader {
     ValueType.chordsSpec: _readChordsSpec,
     ValueType.optionOrList: _readOptionOrList,
     ValueType.voicingSpec: _readVoicingSpec,
+    ValueType.chartShift: _readChartShift,
+    ValueType.chartTopVoice: _readChartTopVoice,
+    ValueType.intList: _readIntList,
     ValueType.chartSpec: _readChartSpec,
     ValueType.patternSpec: _readPatternSpec,
     ValueType.backingSpec: _readBackingSpec,
@@ -538,6 +541,83 @@ class FieldReader {
       return _bad(v, '`${v.key}` em graus precisa de pelo menos dois.');
     }
     return degrees.cast<String>();
+  }
+
+  /// `shift:` do `play-chart` (JZ25): 0 a 7 colcheias, `cycle` ou `random`.
+  Object? _readChartShift(_ValueRead v) {
+    final value = v.value;
+    if (value is int && value >= 0 && value <= 7) {
+      return ChartShift.fixed(value);
+    }
+    if (value == 'cycle') return const ChartShift.cycle();
+    if (value == 'random') return const ChartShift.random();
+    final hint = value is String
+        ? suggestFor(value, const ['cycle', 'random'])
+        : null;
+    return _bad(
+      v,
+      '`${v.key}` aceita um número de 0 a 7 (colcheias), `cycle` ou '
+      '`random`'
+      '${value != null ? '; recebi `$value`' : ''}'
+      '${hint != null ? ' — você quis dizer `$hint`?' : '.'}',
+    );
+  }
+
+  /// `top-voice:` do `play-chart` (JZ25): `step` ou a lista de graus do
+  /// acorde, um por ataque (`[3, 2, 1]`).
+  Object? _readChartTopVoice(_ValueRead v) {
+    final node = v.node;
+    if (node is YamlList) {
+      final degrees = _list(v, (item, line) {
+        final value = item.value is int ? '${item.value}' : item.value;
+        if (value is String && kVoicingDegrees.containsKey(value)) {
+          return value;
+        }
+        issues.error(
+          line,
+          'grau que não existe em `${v.key}`: `$value` (graus: '
+          '${kVoicingDegrees.keys.join(', ')}).',
+        );
+        return null;
+      });
+      return degrees == null
+          ? null
+          : ChartTopVoice.line(degrees.cast<String>());
+    }
+    if (v.value == 'step') return const ChartTopVoice.step();
+    final hint = v.value is String
+        ? suggestFor('${v.value}', const ['step'])
+        : null;
+    return _bad(
+      v,
+      '`${v.key}` aceita `step` ou uma lista de graus, como `[3, 2, 1]`'
+      '${v.value != null ? '; recebi `${v.value}`' : ''}'
+      '${hint != null ? ' — você quis dizer `$hint`?' : '.'}',
+    );
+  }
+
+  /// Uma lista de inteiros ([KeyDef.min] a [KeyDef.max]), sem repetir.
+  Object? _readIntList(_ValueRead v) {
+    return _list(v, (item, line) {
+      final value = item.value;
+      final def = v.def;
+      if (value is! int) {
+        issues.error(
+          line,
+          '`${v.key}` pede números inteiros (recebi `$value`).',
+        );
+        return null;
+      }
+      if ((def.min != null && value < def.min!) ||
+          (def.max != null && value > def.max!)) {
+        issues.error(
+          line,
+          '`${v.key}` aceita de ${def.min} a ${def.max} (recebi $value).',
+        );
+        return null;
+      }
+      return value;
+    }, unique: true)?.cast<int>();
   }
 
   // --- Listas ----------------------------------------------------------------
