@@ -44,6 +44,16 @@ class EchoScoreSource extends EchoSource {
   final int? every;
 }
 
+/// `{mine: true}` (JZ24): a frase é a que o aluno gravou ("minhas frases"),
+/// transposta pela harmonia de cada rodada. Com `record-over:`, a rodada grava
+/// a primeira frase sobre a harmonia pedida; depois, cobra a frase guardada.
+class EchoMineSource extends EchoSource {
+  const EchoMineSource({this.key = 'C'});
+
+  /// O tom em que a frase é gravada (`key:` dentro de `source:`).
+  final String key;
+}
+
 /// `transpose:` do `echo` (EX14): em que tom cada frase vem.
 enum EchoTranspose implements WireEnum {
   none('none'),
@@ -127,6 +137,7 @@ class EchoSpec extends ExerciseSpec {
     this.chartKey = 'C',
     this.chartScore,
     this.countFromScore = false,
+    this.recordOver,
   });
 
   @override
@@ -185,6 +196,10 @@ class EchoSpec extends ExerciseSpec {
   /// `chart: {score}` (JZ23): a grade vem das cifras desta partitura.
   final String? chartScore;
 
+  /// `record-over:` (JZ24): a harmonia sobre a qual a frase do aluno é gravada
+  /// (uma progressão da biblioteca, como `ii-V-I`, ou uma grade escrita).
+  final String? recordOver;
+
   /// A mesma coisa com a grade [text], no tom [key] (a que a partitura deu).
   EchoSpec withGrade(String text, String key) => EchoSpec(
     click: click,
@@ -212,6 +227,7 @@ class EchoSpec extends ExerciseSpec {
     backing: backing,
     chartText: text,
     chartKey: key,
+    recordOver: recordOver,
   );
 
   final EchoOctave octave;

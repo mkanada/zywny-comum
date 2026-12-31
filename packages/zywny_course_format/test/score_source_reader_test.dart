@@ -101,7 +101,7 @@ void main() {
       'source: {score: $file, every: 2}\nmeasures: 2': '`measures` não vale',
       'source: {score: $file, every: 2}\nchart: "| C |"': '`chart` não vale',
       'source: {scale: major, every: 2}': '`every` só vale com `score`',
-      'source: {score: $file, licks: blues-basic}': 'quatro formas',
+      'source: {score: $file, licks: blues-basic}': 'cinco formas',
       'source: {score: media/nao.musicxml, every: 2}': 'nao.musicxml',
     };
     for (final MapEntry(key: keys, value: message) in cases.entries) {

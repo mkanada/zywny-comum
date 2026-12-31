@@ -773,6 +773,7 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   clickReturn: pass?.get<int>('click-return'),
   keys: pass?.get<int>('keys'),
   form: pass?.get<int>('form'),
+  uses: pass?.get<int>('uses'),
 );
 
 /// A faixa de `pass.swing`; `null` sem ela ou com `auto`.
@@ -5286,13 +5287,18 @@ PlayLeadSheetSpec _leadSheetSpec(Fields f, _Head head) {
 EchoSpec? _echo(Fields f, _Head head, FileIssues issues) {
   final src = _echoSourceOf(f, issues);
   if (src == null) return null;
+  final mineOk = _echoMineRules(f, src.source, issues);
   final chart = _echoChartOf(f, issues, chordTones: src.chordTones);
   final backing = _echoBacking(f, issues);
   final figures =
       f.get<List<Object>>('figures')?.cast<Figure>() ?? [Figure.quarter];
   final figuresOk = _echoFigures(f, figures, issues);
   final ok =
-      src.ok && chart.ok && figuresOk && !(f.has('backing') && backing == null);
+      src.ok &&
+      mineOk &&
+      chart.ok &&
+      figuresOk &&
+      !(f.has('backing') && backing == null);
   final range = src.range;
   if (!ok || range == null) return null;
   return EchoSpec(
@@ -5329,7 +5335,69 @@ EchoSpec? _echo(Fields f, _Head head, FileIssues issues) {
     chartKey: chart.chartKey,
     chartScore: chart.chartScore,
     countFromScore: src.source is EchoScoreSource && !f.has('count'),
+    recordOver: f.get<String>('record-over'),
   );
+}
+
+/// `source: {mine: true}` e `record-over:` (JZ24): a frase gravada pelo aluno
+/// pede a harmonia onde gravar; nas outras fontes `record-over` não vale, e na
+/// fonte `mine` a grade escrita, as chaves que sorteiam a frase e `measures`
+/// não fazem efeito.
+bool _echoMineRules(Fields f, EchoSource source, FileIssues issues) {
+  var ok = true;
+  if (source is! EchoMineSource) {
+    if (f.has('record-over')) {
+      issues.error(
+        f.lineOf('record-over'),
+        '`record-over` só vale com `source: {mine: true}`: nas outras fontes a '
+        'frase já vem pronta.',
+      );
+      ok = false;
+    }
+    return ok;
+  }
+  if (!f.has('record-over')) {
+    issues.error(
+      f.lineOf('source'),
+      '`source: {mine: true}` pede `record-over:` (a harmonia sobre a qual a '
+      'frase é gravada, como `ii-V-I`).',
+    );
+    ok = false;
+  } else {
+    final value = f.get<String>('record-over')!;
+    final parseKey = KeySpec.parse(source.key)!;
+    if (progressionNamed(value) == null &&
+        ChordChart.parse(value, key: parseKey, time: '4/4') == null) {
+      final hint = suggestFor(value, [
+        for (final progression in kProgressions) progression.name,
+      ]);
+      issues.error(
+        f.lineOf('record-over'),
+        'não há a progressão `$value` na biblioteca'
+        '${hint != null ? ' — você quis dizer `$hint`?' : ''}, e também não é '
+        'uma grade escrita (como `| Dm7 | G7 | Cmaj7 |`).',
+      );
+      ok = false;
+    }
+  }
+  for (final key in const [
+    'chart',
+    'notes',
+    'figures',
+    'leaps',
+    'start',
+    'measures',
+  ]) {
+    if (f.has(key)) {
+      issues.error(
+        f.lineOf(key),
+        '`$key` não vale com `source: {mine: true}`: a frase é a que o aluno '
+        'grava, sobre a harmonia de `record-over`.',
+      );
+      ok = false;
+    }
+  }
+  return ok;
 }
 
 /// O `echo` não sorteia a semicolcheia nem a tercina.
@@ -5356,27 +5424,30 @@ _echoSourceOf(Fields f, FileIssues issues) {
   final chordTones = map.get<bool>('chord-tones') ?? false;
   final licks = map.get<String>('licks');
   final score = map.get<String>('score');
+  final mine = map.get<bool>('mine') ?? false;
   final forms = [
     scale,
     if (chordTones) 'chord-tones',
     licks,
     score,
+    if (mine) 'mine',
   ].nonNulls.length;
   if (forms != 1) {
     issues.error(
       f.lineOf('source'),
-      '`source` pede uma das quatro formas: `{scale, key, range}`, '
-      '`{chord-tones: true}`, `{licks: <biblioteca>}` ou `{score: <arquivo>, '
-      'every: 2}`.',
+      '`source` pede uma das cinco formas: `{scale, key, range}`, '
+      '`{chord-tones: true}`, `{licks: <biblioteca>}`, '
+      '`{score: <arquivo>, every: 2}` ou `{mine: true}`.',
     );
     return null;
   }
-  // Com a partitura, a mão esquerda responde no registro dela, e a direita
-  // tem três oitavas: uma frase escrita passa de uma e meia, e em alguns tons
-  // não caberia em duas.
+  // Com a partitura e com a frase do aluno, a mão esquerda responde no registro
+  // dela, e a direita tem três oitavas: uma frase escrita passa de uma e meia,
+  // e em alguns tons não caberia em duas.
   final left = f.get<String>('hand') == 'left';
   final wide = left ? 'A1-B3' : 'C4-C7';
-  final rangeText = map.get<String>('range') ?? (score == null ? 'C4-C6' : wide);
+  final rangeText =
+      map.get<String>('range') ?? (score == null && !mine ? 'C4-C6' : wide);
   final range = NoteRange.tryParse(rangeText);
   if (range == null) {
     issues.error(
@@ -5394,6 +5465,13 @@ _echoSourceOf(Fields f, FileIssues issues) {
     // Sem uma das duas (ou com as duas) o erro já saiu, e nada se monta.
     if ((bars == null) == (every == null)) return null;
     source = EchoScoreSource(score, bars: bars, every: every);
+  } else if (mine) {
+    final key = map.get<String>('key') ?? 'C';
+    if (KeySpec.parse(key) == null) {
+      issues.error(map.lineOf('key'), '`key`: `$key` não é um tom.');
+      ok = false;
+    }
+    source = EchoMineSource(key: key);
   } else if (scale != null) {
     source = EchoScaleSource(
       scale: ScaleKind.values.firstWhere((s) => s.wire == scale),
@@ -5405,11 +5483,11 @@ _echoSourceOf(Fields f, FileIssues issues) {
     source = EchoLickSource(licks!);
   }
 
-  if (scale == null && score == null && map.has('key')) {
+  if (scale == null && score == null && !mine && map.has('key')) {
     issues.error(
       map.lineOf('key'),
-      '`key` só vale com `scale`: com `licks` ou `chord-tones`, o tom é o da '
-      'grade (ou dó).',
+      '`key` só vale com `scale` ou `mine`: com `licks` ou `chord-tones`, o '
+      'tom é o da grade (ou dó).',
     );
     ok = false;
   }

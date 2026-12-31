@@ -615,6 +615,7 @@ class PassCriteria {
     this.offbeatAccent,
     this.fill,
     this.form,
+    this.uses,
   });
 
   /// Porcentagem mínima numa rodada.
@@ -714,6 +715,10 @@ class PassCriteria {
 
   /// % mínima dos compassos sem sair da forma (JZ19); `100` é nenhuma saída.
   final int? form;
+
+  /// Quantas vezes a frase gravada pelo aluno ("minhas frases", JZ24) tem de
+  /// ser reconhecida no solo livre do `improvise` ou na linha do `play-chart`.
+  final int? uses;
 }
 
 /// Quais notas um exercício usa: lista fixa ou sorteio numa faixa.

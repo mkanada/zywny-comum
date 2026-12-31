@@ -628,6 +628,8 @@ final kEchoSourceKeys = <String, KeyDef>{
   'score': KeyDef(ValueType.path, extensions: kScoreExtensions),
   'bars': KeyDef(ValueType.measureRange),
   'every': KeyDef(ValueType.integer, min: 1, max: 4),
+  // JZ24: a frase gravada pelo aluno ("minhas frases"), no tom `key`.
+  'mine': KeyDef(ValueType.boolean),
 };
 
 final kChordRandomKeys = <String, KeyDef>{
@@ -894,6 +896,11 @@ final kPassKeys = <String, PassKey>{
   'rule': PassKey(const KeyDef(ValueType.integer, min: 1, max: 100), {
     ExerciseType.improvise,
   }, note: 'só vale no `improvise`'),
+  // JZ24: quantas vezes a frase gravada pelo aluno é reconhecida no tema.
+  'uses': PassKey(const KeyDef(ValueType.integer, min: 1, max: 20), {
+    ExerciseType.improvise,
+    ExerciseType.playChart,
+  }, note: 'só vale no `improvise` e no `play-chart`'),
   // EX22: o andamento sobe e desce por rodada, até a meta. Substitui o `speed`
   // (o leitor recusa os dois juntos). Vale onde há tempo real e a grade.
   'tempo-ladder': PassKey(
@@ -1337,6 +1344,8 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       values: ['right', 'left'],
       fallback: 'right',
     ),
+    // JZ24: a harmonia sobre a qual a frase do aluno é gravada.
+    'record-over': const KeyDef(ValueType.text),
   },
   // EX15: as progressões (nomes da biblioteca ou grades escritas), a resposta
   // (botões com os graus, ou o baixo no teclado), o tom (ou `random`), a base
