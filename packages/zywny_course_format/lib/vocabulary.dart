@@ -2,6 +2,7 @@ import 'package:meta/meta.dart';
 import 'package:zywny_music/backing_styles.dart';
 import 'package:zywny_music/chord_voicing.dart';
 import 'package:zywny_music/comping_patterns.dart';
+import 'package:zywny_music/rhythm_cells.dart';
 import 'package:zywny_music/rhythm_grooves.dart';
 import 'package:zywny_music/scale.dart';
 
@@ -981,6 +982,12 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'right': const KeyDef(ValueType.text),
     'left': const KeyDef(ValueType.text),
     'split': const KeyDef(ValueType.note, fallback: 'C4'),
+    // JZ26 (J15): as células com nome, o sorteio de uma sequência, o modo de
+    // cor e o swing.
+    'cells': KeyDef(ValueType.option, values: rhythmCellChoices),
+    'count': const KeyDef(ValueType.integer, min: 1, max: 40, fallback: '1'),
+    'show': KeyDef(ValueType.option, values: const ['name']),
+    'swing': const KeyDef(ValueType.swing, min: 50, max: 75),
   },
   ExerciseType.countBeats: {
     'time': _figureTime,
@@ -1181,6 +1188,20 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     'approach': const KeyDef(ValueType.option, values: ['step']),
     'walking-report': const KeyDef(ValueType.boolean, fallback: 'false'),
     'beats': const KeyDef(ValueType.intList, min: 1, max: 8, minItems: 1),
+    // JZ26: a mão que aprova, as tarefas da direita e o salto silencioso do
+    // stride (J20 e J22).
+    'judge-hand': KeyDef(
+      ValueType.option,
+      values: _wires(ChartJudgeHand.values),
+    ),
+    'right-tasks': const KeyDef(ValueType.stringList, minItems: 1),
+    'task-every': const KeyDef(
+      ValueType.integer,
+      min: 1,
+      max: 32,
+      fallback: '4',
+    ),
+    'leap': KeyDef(ValueType.option, values: _wires(ChartLeap.values)),
   },
   ExerciseType.playPattern: {
     'click': _click,

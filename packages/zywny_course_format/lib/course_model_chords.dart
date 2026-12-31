@@ -261,6 +261,36 @@ class ChartTopVoice {
 
 enum TopVoiceMode { step, line }
 
+/// `judge-hand:` do `play-chart` (JZ26, J20): só a mão apontada aprova; a
+/// outra é ouvida e nunca reprova.
+enum ChartJudgeHand implements WireEnum {
+  left;
+
+  @override
+  String get wire => name;
+}
+
+/// As tarefas da mão direita do `right-tasks:` (JZ26, J20), uma a cada
+/// `task-every` compassos.
+enum RightTask implements WireEnum {
+  none,
+  long,
+  offbeat,
+  melody,
+  free;
+
+  @override
+  String get wire => name;
+}
+
+/// O `leap:` do `play-chart` (JZ26, J22): o salto silencioso do stride.
+enum ChartLeap implements WireEnum {
+  silent;
+
+  @override
+  String get wire => name;
+}
+
 /// `play-chart` (EX11): uma grade de acordes tocada no andamento, com um
 /// padrão rítmico aplicado a cada acorde. A grade vem como texto (`chart`) ou
 /// da biblioteca (`progression`); o molde, da biblioteca ou escrito (`pattern`).
@@ -303,6 +333,10 @@ class PlayChartSpec extends ExerciseSpec {
     this.approachStep = false,
     this.walkingReport = false,
     this.beats,
+    this.judgeHand,
+    this.rightTasks,
+    this.taskEvery = kChartTaskEvery,
+    this.leap,
   }) : assert(
          chartScore != null || (chartText == null) != (progression == null),
        );
@@ -347,6 +381,10 @@ class PlayChartSpec extends ExerciseSpec {
     approachStep: approachStep,
     walkingReport: walkingReport,
     beats: beats,
+    judgeHand: judgeHand,
+    rightTasks: rightTasks,
+    taskEvery: taskEvery,
+    leap: leap,
   );
 
   @override
@@ -443,10 +481,27 @@ class PlayChartSpec extends ExerciseSpec {
   /// `beats:` (JZ25): os tempos (1 em diante) que o aluno toca; o app toca os
   /// outros da linha.
   final List<int>? beats;
+
+  /// `judge-hand: left` (JZ26): só a esquerda aprova; a direita é ouvida e
+  /// nunca reprova.
+  final ChartJudgeHand? judgeHand;
+
+  /// `right-tasks:` (JZ26): as tarefas da mão direita, trocadas a cada
+  /// [taskEvery] compassos.
+  final List<RightTask>? rightTasks;
+
+  /// `task-every:` (JZ26): de quantos em quantos compassos a tarefa muda.
+  final int taskEvery;
+
+  /// `leap: silent` (JZ26): o salto silencioso do stride.
+  final ChartLeap? leap;
 }
 
 /// De quantos em quantos compassos o `shift:` muda de posição (JZ25).
 const kChartShiftEvery = 4;
+
+/// De quantos em quantos compassos a `right-tasks:` muda (JZ26).
+const kChartTaskEvery = 4;
 
 bool _listEquals(List<String> a, List<String> b) {
   if (a.length != b.length) return false;

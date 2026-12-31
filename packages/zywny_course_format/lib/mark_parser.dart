@@ -2867,6 +2867,49 @@ bool _chartAccompanimentRules(
     );
     ok = false;
   }
+  if (!_rightTasksRules(f, issues)) ok = false;
+  if (f.has('leap')) {
+    if (pattern != null && pattern.name != 'stride') {
+      issues.error(
+        f.lineOf('leap'),
+        '`leap: silent` pede o molde `stride` (o salto do stride): use '
+        '`pattern: stride`.',
+      );
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+/// `right-tasks` (JZ26, J20): uma lista de tarefas da direita, cada uma um
+/// valor de [RightTask]; `task-every` só vale com ela. Falso com erro.
+bool _rightTasksRules(Fields f, FileIssues issues) {
+  var ok = true;
+  if (f.has('task-every') && !f.has('right-tasks')) {
+    issues.error(
+      f.lineOf('task-every'),
+      '`task-every` só vale com `right-tasks` (de quantos em quantos '
+      'compassos a tarefa da direita troca).',
+    );
+    ok = false;
+  }
+  if (!f.has('right-tasks')) return ok;
+  final raw = f.values['right-tasks'];
+  if (raw is! List) return ok; // o FieldReader já reclamou do tipo.
+  final wires = [for (final task in RightTask.values) task.wire];
+  for (final (i, item) in raw.indexed) {
+    final name = '$item';
+    if (!wires.contains(name)) {
+      final hint = suggestFor(name, wires);
+      issues.error(
+        _itemLine(f, 'right-tasks', i),
+        '`$name` não é uma tarefa da direita'
+        '${hint != null ? ' — você quis dizer `$hint`?' : ''} '
+        '(use ${wires.join(', ')}).',
+      );
+      ok = false;
+    }
+  }
   return ok;
 }
 
@@ -2934,7 +2977,18 @@ PlayChartSpec _chartSpec(Fields f, _Head head, _ChartParts p) {
     approachStep: f.get<String>('approach') == 'step',
     walkingReport: f.get<bool>('walking-report') ?? false,
     beats: f.get<List<int>>('beats'),
+    judgeHand: _enumOf(ChartJudgeHand.values, f.get<String>('judge-hand')),
+    rightTasks: _rightTasksOf(f),
+    taskEvery: f.get<int>('task-every') ?? kChartTaskEvery,
+    leap: _enumOf(ChartLeap.values, f.get<String>('leap')),
   );
+}
+
+/// A lista de tarefas da direita do `right-tasks:` já validada, ou `null`.
+List<RightTask>? _rightTasksOf(Fields f) {
+  final raw = f.values['right-tasks'];
+  if (raw is! List) return null;
+  return [for (final item in raw) ?_enumOf(RightTask.values, '$item')];
 }
 
 /// `target-notes` (EX18): a grade (texto, ou a progressão da biblioteca, como no
@@ -4643,6 +4697,7 @@ RhythmSpec? _rhythm(Fields f, _Head head, FileIssues issues) {
   r.checkSplit(hands);
   r.checkMolds();
   final measures = r.checkMeasures();
+  r.checkCells();
   if (!r.ok) return null;
   return RhythmSpec(
     click: f.get<ClickPlan>('click'),
@@ -4661,6 +4716,11 @@ RhythmSpec? _rhythm(Fields f, _Head head, FileIssues issues) {
     groove: r.groove,
     right: r.right,
     left: r.left,
+    cells: r.cells,
+    count: f.get<int>('count') ?? 1,
+    showName: f.get<String>('show') == 'name',
+    swing: _swingOf(f),
+    swingAuto: _swingAutoOf(f),
   );
 }
 
@@ -4672,8 +4732,9 @@ class _RhythmReader {
   _RhythmReader(this.f, this.issues)
     : abc = f.get<String>('abc'),
       time = f.get<String>('time'),
-      groove = _grooveNamed(f) {
-    molde = groove != null || f.has('right');
+      groove = _grooveNamed(f),
+      cells = f.get<String>('cells') {
+    molde = groove != null || f.has('right') || cells != null;
     effective = time ?? groove?.time ?? '4/4';
     figures = molde ? null : f.get<List<Object>>('figures')?.cast<Figure>();
   }
@@ -4683,6 +4744,7 @@ class _RhythmReader {
   final String? abc;
   final String? time;
   final RhythmGroove? groove;
+  final String? cells;
   late final bool molde;
 
   /// O compasso do exercício: o do groove (que ele tem de repetir), ou 4/4.
@@ -4704,6 +4766,14 @@ class _RhythmReader {
       issues.error(
         f.lineOf('groove'),
         '`groove` não vale com `right` e `left`: o groove já traz os moldes.',
+      );
+      ok = false;
+    }
+    if (cells != null && (f.has('groove') || f.has('right') || f.has('left'))) {
+      issues.error(
+        f.lineOf('cells'),
+        '`cells` não vale com `groove`, `right` ou `left`: as células já trazem '
+        'o molde da mão direita.',
       );
       ok = false;
     }
@@ -4770,6 +4840,13 @@ class _RhythmReader {
       );
       ok = false;
     }
+    if (cells != null && time != null && time != '4/4') {
+      issues.error(
+        f.lineOf('time'),
+        'as células são de 4/4, e o exercício é de $time: tire `time`.',
+      );
+      ok = false;
+    }
   }
 
   /// As mãos: o groove diz as que toca; sem groove, duas mãos são as que têm
@@ -4777,6 +4854,16 @@ class _RhythmReader {
   int checkHands() {
     final handsName = f.get<String>('hands');
     final groove = this.groove;
+    if (cells != null) {
+      if (handsName == 'two') {
+        issues.error(
+          f.lineOf('hands'),
+          '`cells` toca só a mão direita: tire `hands: two`.',
+        );
+        ok = false;
+      }
+      return 1;
+    }
     if (groove != null) {
       if (handsName == 'one' && groove.hands == 2) {
         issues.error(
@@ -4857,6 +4944,17 @@ class _RhythmReader {
   /// repete até fechá-los: tem de ser múltiplo dos compassos do molde.
   int? checkMeasures() {
     var measures = figures == null ? null : (f.get<int>('measures') ?? 4);
+    if (cells != null) {
+      if (f.has('measures')) {
+        issues.error(
+          f.lineOf('measures'),
+          '`measures` não vale com `cells`: use `count` (quantas células '
+          'sorteadas; cada uma tem 2 compassos).',
+        );
+        ok = false;
+      }
+      return null;
+    }
     final right = this.right;
     if (right != null) {
       final bars = right.length;
@@ -4878,6 +4976,24 @@ class _RhythmReader {
       }
     }
     return measures;
+  }
+
+  /// As regras de `count` e `show: name` das células (JZ26).
+  void checkCells() {
+    if (f.has('count') && cells == null) {
+      issues.error(
+        f.lineOf('count'),
+        '`count` só vale com `cells`: é quantas células são sorteadas.',
+      );
+      ok = false;
+    }
+    if (f.get<String>('show') == 'name' && cells == null) {
+      issues.error(
+        f.lineOf('show'),
+        '`show: name` pede `cells`: o nome é o da célula sorteada.',
+      );
+      ok = false;
+    }
   }
 }
 

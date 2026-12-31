@@ -29,10 +29,10 @@ void _parte1() {
       expect(pattern.bars, left.length, reason: pattern.name);
     }
   });
-  test('os nomes são únicos e a tabela tem os 32 padrões', () {
+  test('os nomes são únicos e a tabela tem os 41 padrões', () {
     final names = compingPatternNames;
     expect(names.toSet().length, names.length);
-    expect(names, hasLength(32));
+    expect(names, hasLength(41));
   });
   test('o padrão de 3/4 tem grid de valsa, e o de 6/8 é de seis', () {
     expect(compingPatternNamed('oom-pah-pah')!.time, '3/4');
@@ -53,6 +53,7 @@ void _parte2() {
       'boogie-walking',
       'charleston',
       'jazz-in-2',
+      'shuffle',
     ]);
     for (final p in swinging) {
       expect(p.grid, 8, reason: p.name);
@@ -63,7 +64,7 @@ void _parte2() {
       for (final p in kCompingPatterns)
         if (p.bars == 2) p.name,
     ];
-    expect(two, ['montuno']);
+    expect(two, ['montuno', 'boogie-line']);
     expect(compingPatternNamed('montuno')!.leftBars, hasLength(2));
   });
   test('um nome que não existe não acha nada', () {

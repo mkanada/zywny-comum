@@ -79,6 +79,11 @@ class RhythmSpec extends ExerciseSpec {
     this.groove,
     this.right,
     this.left,
+    this.cells,
+    this.count = 1,
+    this.showName = false,
+    this.swing,
+    this.swingAuto = false,
   }) : assert(
          (hands == 2) == (left != null),
          'a mão esquerda existe só com duas mãos',
@@ -115,6 +120,24 @@ class RhythmSpec extends ExerciseSpec {
   /// de símbolos por compasso. O [left] é `null` quando a mão não toca.
   final List<List<RhythmSymbol>>? right;
   final List<List<RhythmSymbol>>? left;
+
+  /// JZ26 (J15): o conjunto (ou a célula) da biblioteca de células com nome
+  /// (`c6e`, `c19`, `all`…) cujo sorteio faz a rodada; `null` nas outras.
+  final String? cells;
+
+  /// Quantas células são sorteadas na rodada com `cells:` (padrão 1).
+  final int count;
+
+  /// `show: name` (J15): a tela mostra só o nome da célula até o fim, sem a
+  /// partitura nem o molde.
+  final bool showName;
+
+  /// O swing (J15), como em `play-chart`: um número de 50 a 75, ou `auto`.
+  final int? swing;
+  final bool swingAuto;
+
+  /// O swing da rodada, com `auto` resolvido no andamento.
+  SwingValue? get swingValue => SwingValue.of(swing, auto: swingAuto);
 }
 
 class CountBeatsSpec extends ExerciseSpec {
