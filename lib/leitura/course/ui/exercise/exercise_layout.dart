@@ -7,13 +7,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:zywny_comum/app/layout_panel.dart';
-import 'package:zywny_comum/render/layout_options.dart';
-import 'package:zywny_comum/settings/settings_cubit.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import 'package:zywny_comum/leitura/course/score/lesson_score.dart'
-    show lessonScoreLayout;
+import '../../../../app/layout_panel.dart';
+import '../../../../render/layout_options.dart';
+import '../../../../settings/settings_cubit.dart';
+import '../../score/lesson_score.dart' show lessonScoreLayout;
 
 /// Os valores de partida do painel: os padrões do app e os da lição, que valem
 /// para a partitura inteira (o da lição já na largura [widthPx]).

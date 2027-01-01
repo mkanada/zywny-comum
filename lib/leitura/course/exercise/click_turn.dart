@@ -6,8 +6,9 @@
 import 'dart:math';
 
 import 'package:meta/meta.dart';
-import 'package:zywny_comum/practice/hand.dart';
-import 'package:zywny_comum/practice/meter_result.dart';
+
+import '../../../practice/hand.dart';
+import '../../../practice/meter_result.dart';
 
 /// Os compassos de cada janela comparada.
 const kClickTurnWindowBars = 2; // (c) JZ41

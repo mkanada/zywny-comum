@@ -4,8 +4,7 @@
 // manda. `music_source.dart` reexporta `musicItemPassClean`.
 
 import '../course/exercise/score_round.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_item.dart';
+import 'music_item.dart';
 
 /// A passada [result] da etapa [stage] é limpa: nenhuma volta, nenhum erro e, no
 /// tempo real, no andamento da etapa (ver o arquivo).

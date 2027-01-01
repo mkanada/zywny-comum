@@ -1,5 +1,5 @@
 // LP04: a numeração dos compassos da rodada (T18, trilha "Leitura pela música").
-// Fica fora de `lib/music_reading/` porque lê o documento renderizado (o
+// Fica fora de `lib/leitura/music_reading/` porque lê o documento renderizado (o
 // `ScoreTimeline` do score_bridge, que puxa `dart:ui`); o medidor só recebe o
 // resultado, um mapa de id de compasso para número.
 //
@@ -16,7 +16,8 @@
 import 'dart:convert';
 
 import 'package:score_bridge/score_bridge.dart';
-import 'package:zywny_comum/trail/trail_path.dart';
+
+import '../../trail/trail_path.dart';
 
 /// O número lógico (base 1) de cada compasso da cena, pelo `id` dele. Só entram
 /// os compassos que o caminho sem repetições usa.

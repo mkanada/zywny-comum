@@ -6,9 +6,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
-import 'package:zywny_comum/ui/device_kind.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
+import '../../../../ui/device_kind.dart';
 import 'convite_deitar_cubit.dart';
 
 /// O texto da faixa e o botão que a dispensa.

@@ -14,23 +14,18 @@
 
 import 'dart:async';
 
-import 'package:zywny_comum/render/score_size_log.dart';
-
 import 'package:flutter/material.dart';
 import 'package:score_bridge/score_bridge.dart';
-
 import 'package:zywny_audio/sound_engine.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
-
-import 'package:zywny_comum/render/score_renderer.dart';
-import 'package:zywny_ui/zywny_ui.dart';
-
 import 'package:zywny_course_format/course_files.dart';
 import 'package:zywny_course_format/course_model.dart';
+import 'package:zywny_ui/zywny_ui.dart';
 
-import 'package:zywny_comum/leitura/course/ui/course_chrome.dart';
-
+import '../../../render/score_renderer.dart';
+import '../../../render/score_size_log.dart';
+import 'course_chrome.dart';
 import 'score_mark_cubit.dart';
 
 /// Só repassa ao [ScoreMarkCubit] a mudança da largura ou da cor de destaque

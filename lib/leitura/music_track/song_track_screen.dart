@@ -19,18 +19,14 @@
 //   tela só desenha e repassa os toques.
 import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
-import 'package:zywny_comum/diag/diag_screens.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import 'package:zywny_comum/leitura/music_track/music_item.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_line.dart';
-
+import '../../diag/diag_screens.dart';
+import 'music_item.dart';
+import 'music_line.dart';
 import 'music_source.dart' show musicItemStageText;
-
-import 'package:zywny_comum/leitura/music_track/song_track_cubit.dart';
-
-export 'package:zywny_comum/leitura/music_track/song_track_cubit.dart'
+import 'song_track_cubit.dart';
+export 'song_track_cubit.dart'
     show
         MusicSongShape,
         SongItemRef,

@@ -13,14 +13,13 @@ import 'dart:math' show max, min;
 import 'dart:typed_data';
 
 import 'package:score_bridge/score_bridge.dart';
-import 'package:zywny_comum/render/score_music_reader.dart';
-import 'package:zywny_comum/render/score_renderer.dart';
-import 'package:zywny_comum/trail/trail_path.dart';
 
-import 'package:zywny_comum/leitura/music_reading/music_verovio_port.dart';
-
-import 'package:zywny_comum/leitura/course/score/lesson_score.dart';
-import 'package:zywny_comum/leitura/course/score/score_key.dart';
+import '../../../render/score_music_reader.dart';
+import '../../../render/score_renderer.dart';
+import '../../../trail/trail_path.dart';
+import '../../music_reading/music_verovio_port.dart';
+import '../score/lesson_score.dart';
+import '../score/score_key.dart';
 import 'measure_counter.dart';
 import 'melody_verovio.dart';
 export 'measure_counter.dart';

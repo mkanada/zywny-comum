@@ -40,29 +40,21 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
-
 import 'package:score_bridge/score_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zywny_comum/render/score_music_reader.dart';
-import 'package:zywny_comum/render/score_renderer.dart';
-import 'package:zywny_comum/render/verovio_gate.dart';
 import 'package:zywny_diag/app_busy.dart';
 
-import 'package:zywny_comum/leitura/course/score/lesson_score.dart';
-
-import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
-import 'package:zywny_comum/leitura/music_reading/music_verovio_port.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_collection.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_item.dart';
-
+import '../../render/score_music_reader.dart';
+import '../../render/score_renderer.dart';
+import '../../render/verovio_gate.dart';
+import '../course/score/lesson_score.dart';
+import '../music_reading/music_reading.dart';
+import '../music_reading/music_verovio_port.dart';
 import 'music_catalog_services.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_logical_measures.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_round.dart'
-    show MusicRoundFile;
+import 'music_collection.dart';
+import 'music_item.dart';
+import 'music_logical_measures.dart';
+import 'music_round.dart' show MusicRoundFile;
 
 /// A chave, em `SharedPreferencesAsync`, do catálogo: uma lista de
 /// `{"h": hash, "c": escolha, "s": resumo}`.

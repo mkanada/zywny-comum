@@ -11,8 +11,8 @@ import 'dart:convert';
 
 import 'package:zywny_music/melody.dart';
 
-import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
-import 'package:zywny_comum/leitura/music_reading/music_verovio_port.dart';
+import '../../music_reading/music_reading.dart';
+import '../../music_reading/music_verovio_port.dart';
 
 /// O sufixo da cifra de cada tipo de acorde, na grafia da EX01, quando o
 /// arquivo não escreve o dele (`<kind text>`). Os tipos que não estão aqui não

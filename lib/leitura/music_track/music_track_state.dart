@@ -22,8 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_diag/diag_log.dart';
 
-import 'package:zywny_comum/leitura/music_track/music_item.dart';
-
+import 'music_item.dart';
 import 'song_list_progress.dart';
 
 /// O estado da trilha da música (ver o arquivo).

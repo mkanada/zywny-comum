@@ -3,9 +3,9 @@
 // atrasou no trecho. Dart puro, em tempos.
 
 import 'package:meta/meta.dart';
-import 'package:zywny_comum/practice/meter_result.dart';
 import 'package:zywny_music/click_plan.dart';
 
+import '../../../practice/meter_result.dart';
 import 'click_turn.dart';
 
 /// Até onde se procura o 1 do aluno, em tempos, quando a altura o identifica.

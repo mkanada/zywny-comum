@@ -1,15 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/echo_plan.dart';
-import 'package:zywny_comum/practice/chord_demand.dart';
-import 'package:zywny_comum/practice/expression_marks.dart';
-import 'package:zywny_comum/practice/hand.dart';
-import 'package:zywny_comum/practice/meter_result.dart';
-
 import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_music/click_plan.dart';
+
+import '../../../practice/chord_demand.dart';
+import '../../../practice/expression_marks.dart';
+import '../../../practice/hand.dart';
+import '../../../practice/meter_result.dart';
+import 'echo_plan.dart';
 
 /// Uma nota de um ornamento por extenso (T10): a altura MIDI e o trecho da
 /// nota principal em que ela soa, em frações da duração dela (0 é o começo, 1

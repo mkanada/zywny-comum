@@ -6,8 +6,9 @@
 // nada de temporizador aqui.
 import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
-import 'package:zywny_comum/practice/practice_controller.dart';
 import 'package:zywny_ui/zywny_ui.dart';
+
+import '../../../practice/practice_controller.dart';
 
 /// A parte da largura da partitura que o selo do degrau pode ocupar (N4): o resto
 /// fica livre para o "0 erros" e o que mais estiver no alto.

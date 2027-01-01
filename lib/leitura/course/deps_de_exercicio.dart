@@ -4,10 +4,10 @@
 // teclado são do app: o `dispose` não os fecha.
 
 import 'package:zywny_clock/zywny_clock.dart';
-import 'package:zywny_comum/settings/settings_cubit.dart';
 import 'package:zywny_midi/midi_device_manager.dart';
 import 'package:zywny_midi/midi_input_service.dart';
 
+import '../../settings/settings_cubit.dart';
 import 'course_sound.dart';
 import 'exercise/exercise_time/exercise_time_sink.dart';
 import 'seed_source.dart';

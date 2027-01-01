@@ -7,8 +7,7 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import 'package:zywny_comum/leitura/music_track/music_hash.dart';
-
+import 'music_hash.dart';
 import 'music_shelf.dart';
 
 /// As extensões aceitas (LP00, decisão 9). O `.mxl` é o compactado: quem o

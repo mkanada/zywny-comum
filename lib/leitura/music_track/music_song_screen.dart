@@ -19,24 +19,16 @@
 // - sem "música da vez": abrir a tela não escolhe a música (LP24, decisão 3).
 import 'package:flutter/material.dart';
 
-import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
-
-import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
-
+import '../course/ui/exercise_deps.dart';
+import '../music_reading/music_reading.dart';
 import 'music_catalog.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_celebration.dart'
-    show musicItemLayerText;
-import 'package:zywny_comum/leitura/music_track/music_item.dart';
-import 'package:zywny_comum/leitura/music_track/music_layers_progress.dart';
-
+import 'music_celebration.dart' show musicItemLayerText;
+import 'music_item.dart';
+import 'music_layers_progress.dart';
 import 'music_source.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_track_state.dart';
-
 import 'music_texts.dart';
+import 'music_track_state.dart';
 import 'song_track_screen.dart';
-
 export 'song_track_screen.dart'
     show MusicSongShape, musicLayerStagesText, musicSectionText;
 

@@ -9,9 +9,8 @@
 // - LP24.8: saíram o selo e a conta de treinos da linha (`musicSealText`,
 //   `musicTreinosText`) e as opções da caixa de melodia e baixo (LP08).
 
-import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_collection.dart';
+import '../music_reading/music_reading.dart';
+import 'music_collection.dart';
 
 /// Por que o filtro 1 recusa, para o aluno (uma linha por regra).
 String musicRuleText(MusicRule rule) => switch (rule) {

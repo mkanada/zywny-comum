@@ -9,9 +9,7 @@ import 'package:zywny_midi/midi_input_service.dart';
 
 import 'exercise_round_detail.dart';
 import 'exercise_round_report.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_visit.dart';
-
+import 'exercise_visit.dart';
 export 'exercise_round_detail.dart';
 export 'exercise_round_report.dart';
 

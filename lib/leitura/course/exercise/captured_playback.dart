@@ -4,7 +4,8 @@
 // falso.
 
 import 'package:zywny_audio/sound_engine.dart';
-import 'package:zywny_comum/practice/performance_capture.dart';
+
+import '../../../practice/performance_capture.dart';
 
 /// Os eventos MIDI que tocam de volta [capture]: cada tecla no ataque e no fim
 /// (a nota solta sem fim toca até o ataque), e o pedal. Os ms musicais viram

@@ -13,9 +13,7 @@
 //   etapas feitas (`load`), e quem abriu a etapa mostra o motivo se ela não abriu.
 import 'package:zywny_bloc/zywny_bloc.dart';
 
-import 'package:zywny_comum/leitura/music_reading/music_reading.dart'
-    show MusicBars;
-
+import '../music_reading/music_reading.dart' show MusicBars;
 import 'music_item.dart';
 
 /// O que a lista precisa do plano: os compassos de cada trecho, na numeração da

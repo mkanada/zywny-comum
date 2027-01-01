@@ -1,4 +1,4 @@
-// EC03 — o plano do eco na rodada (lib/course/exercise/echo_plan.dart): de que
+// EC03 — o plano do eco na rodada (lib/leitura/course/exercise/echo_plan.dart): de que
 // trecho é cada compasso, se é de ouça ou de toque, e o começo e o fim de cada
 // trecho. Puro: não abre o Verovio.
 import 'package:flutter_test/flutter_test.dart';

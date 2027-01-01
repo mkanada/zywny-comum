@@ -1,4 +1,4 @@
-// ND07 e ND08 — `test/hold_capsule_layer_test.dart`: a cápsula do modo "notas com
+// ND07 e ND08 — `test/leitura/hold_capsule_layer_test.dart`: a cápsula do modo "notas com
 // duração" sobre uma partitura de verdade (o Verovio desenha; sem a
 // `libverovio.so`, o teste pula). Uma partitura por arquivo de teste de widget:
 // todos os casos usam a mesma `ScoreView`, numa só sequência.

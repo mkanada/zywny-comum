@@ -19,44 +19,32 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
-
-import 'package:zywny_comum/diag/diag_screens.dart';
-import 'package:zywny_comum/midi/midi_device_picker.dart';
-import 'package:zywny_comum/ui/orientation.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
+import '../../../diag/diag_screens.dart';
+import '../../../midi/midi_device_picker.dart';
+import '../../../practice/hand.dart';
+import '../../../ui/orientation.dart';
+import '../exercise/score_round.dart';
+import '../exercise/score_round_runner.dart';
+import 'capture_velocity_strip.dart';
+import 'course_chrome.dart';
+import 'exercise/barra_do_exercicio.dart';
+import 'exercise/convite_deitar.dart';
+import 'exercise/convite_deitar_cubit.dart';
+import 'exercise/exercise_layout.dart';
+import 'exercise/exercise_listen_cubit.dart';
 import 'exercise/exercise_round_cubit.dart';
 import 'exercise/exercise_round_state.dart';
 import 'exercise/exercise_texts.dart';
+import 'exercise/moldura_do_celular.dart';
+import 'exercise/painel_opcoes_estudo.dart';
+import 'exercise/study_options_cubit.dart';
+import 'exercise/trilho_da_rodada.dart';
 import 'exercise_deps.dart';
 import 'exercise_source.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
-import 'package:zywny_comum/practice/hand.dart';
-
-import 'package:zywny_comum/leitura/course/ui/capture_velocity_strip.dart';
-
-import 'package:zywny_comum/leitura/course/ui/course_chrome.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/barra_do_exercicio.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/convite_deitar.dart';
-import 'package:zywny_comum/leitura/course/ui/exercise/convite_deitar_cubit.dart';
-import 'package:zywny_comum/leitura/course/ui/exercise/exercise_layout.dart';
-import 'package:zywny_comum/leitura/course/ui/exercise/exercise_listen_cubit.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/moldura_do_celular.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/painel_opcoes_estudo.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/study_options_cubit.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/trilho_da_rodada.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise_widgets.dart';
-
-import 'package:zywny_comum/leitura/course/ui/screen_awake.dart';
+import 'exercise_widgets.dart';
+import 'screen_awake.dart';
 
 /// Costura de teste: avisa quando a rodada começa (o aluno simulado toca a partir
 /// daqui). `null` no app.

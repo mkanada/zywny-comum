@@ -4,41 +4,31 @@ import 'dart:ui' show Color;
 
 import 'package:flutter/animation.dart' show Curves;
 import 'package:score_bridge/score_bridge.dart';
-
 import 'package:zywny_audio/metronome.dart';
+import 'package:zywny_audio/performance_track.dart';
 import 'package:zywny_audio/score_audio_scheduler.dart';
 import 'package:zywny_audio/sound_engine.dart';
-
-import 'package:zywny_midi/midi_input_service.dart';
-
-import 'package:zywny_audio/performance_track.dart';
 import 'package:zywny_clock/zywny_clock.dart';
-
-import 'package:zywny_comum/practice/hand.dart';
-import 'package:zywny_comum/practice/meters.dart';
-import 'package:zywny_comum/practice/practice_colors.dart';
-import 'package:zywny_comum/practice/practice_controller.dart';
-import 'package:zywny_comum/render/score_renderer.dart';
-import 'package:zywny_comum/trail/trail_path.dart';
-
 import 'package:zywny_course_format/course_model.dart';
+import 'package:zywny_midi/midi_input_service.dart';
 import 'package:zywny_music/click_plan.dart';
 
-import 'package:zywny_comum/leitura/course/score/lesson_score.dart';
-import 'package:zywny_comum/leitura/course/ui/student_part_colors.dart';
-
+import '../../../practice/hand.dart';
+import '../../../practice/meters.dart';
+import '../../../practice/practice_colors.dart';
+import '../../../practice/practice_controller.dart';
+import '../../../render/score_renderer.dart';
+import '../../../trail/trail_path.dart';
+import '../score/lesson_score.dart';
+import '../ui/student_part_colors.dart';
 import 'author_marks.dart';
 import 'author_ornaments.dart';
 import 'click_beats.dart';
 import 'click_return.dart';
 import 'click_turn.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/miss_replay.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
-
+import 'miss_replay.dart';
+import 'pass_check.dart';
+import 'score_round.dart';
 import 'swung_document.dart';
 
 /// As opções do Verovio para desenhar [round], além das do layout [layout]. A
@@ -155,7 +145,7 @@ const kRoundHighlightFade = Duration(seconds: 1);
 
 /// Põe [player] para acompanhar a rodada de [runner] a partir de [startMs],
 /// pelo relógio do áudio. É o que a `ExerciseScreen` faz no play (e o teste
-/// do destaque, `test/highlight_timing_test.dart`, usa o mesmo caminho).
+/// do destaque, `test/leitura/highlight_timing_test.dart`, usa o mesmo caminho).
 ///
 /// No tempo real a marca do player some em [kRoundHighlightFade]. Com
 /// contagem inicial, nada fica aceso até o primeiro tempo: o player vai para

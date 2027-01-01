@@ -16,23 +16,17 @@
 // - o molde é o da trilha (`MusicTrainingSource`), sem as partes que avaliam.
 import 'dart:math';
 
-import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_course_format/course_model.dart';
 
-import 'package:zywny_comum/leitura/course/exercise/course_use.dart';
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise_source.dart';
-
-import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_item.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_round.dart';
-
+import '../../practice/hand.dart';
+import '../course/exercise/course_use.dart';
+import '../course/exercise/pass_check.dart';
+import '../course/exercise/score_round.dart';
+import '../course/ui/exercise_source.dart';
+import '../music_reading/music_reading.dart';
 import 'music_catalog.dart';
+import 'music_item.dart';
+import 'music_round.dart';
 import 'music_texts.dart';
 
 /// O motivo de não tocar que vale quando o plano não sai (o arquivo sumiu, ou a

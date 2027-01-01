@@ -4,7 +4,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
-import 'package:zywny_comum/practice/performance_capture.dart';
+
+import '../../../practice/performance_capture.dart';
 
 class CaptureVelocityStrip extends StatelessWidget {
   const CaptureVelocityStrip({

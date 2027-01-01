@@ -6,17 +6,13 @@
 import 'package:flutter/material.dart' show Color;
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_audio/audio_playback_clock.dart';
-import 'package:zywny_comum/practice/app_hand.dart';
-import 'package:zywny_comum/practice/practice_colors.dart'
-    show kPracticeAppHandColor;
 
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-
+import '../../../../practice/app_hand.dart';
+import '../../../../practice/practice_colors.dart' show kPracticeAppHandColor;
+import '../../exercise/score_round.dart';
 import '../../exercise/score_round_runner.dart';
-
-import 'package:zywny_comum/leitura/course/score/lesson_score.dart'
-    show hasEncodedBreaks;
-import 'package:zywny_comum/leitura/course/ui/student_part_colors.dart';
+import '../../score/lesson_score.dart' show hasEncodedBreaks;
+import '../student_part_colors.dart';
 
 /// O player da rodada já carregada em [runner], na vista [view]: segue o relógio
 /// do áudio e vira as páginas. [pendingColor] é o destaque do pendente

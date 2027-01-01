@@ -16,18 +16,16 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_audio/score_audio_scheduler.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
-import 'package:zywny_comum/practice/practice_colors.dart';
-import 'package:zywny_comum/practice/practice_controller.dart';
-import 'package:zywny_comum/practice/practice_session.dart';
 
+import '../../../practice/practice_colors.dart';
+import '../../../practice/practice_controller.dart';
+import '../../../practice/practice_session.dart';
 import '../exercise/score_round_runner.dart' show fileTempoOf;
-
-import 'package:zywny_comum/leitura/course/ui/curtain_layer.dart'
-    show CurtainBuilder;
-import 'package:zywny_comum/leitura/course/ui/hold_burst.dart';
-import 'package:zywny_comum/leitura/course/ui/hold_capsule.dart';
-import 'package:zywny_comum/leitura/course/ui/hold_capsule_cubit.dart';
-import 'package:zywny_comum/leitura/course/ui/student_part_colors.dart';
+import 'curtain_layer.dart' show CurtainBuilder;
+import 'hold_burst.dart';
+import 'hold_capsule.dart';
+import 'hold_capsule_cubit.dart';
+import 'student_part_colors.dart';
 
 /// Quanto dura o esvaziamento quando o aluno solta cedo (ND08).
 const Duration kHoldEmptyDuration = Duration(milliseconds: 250);

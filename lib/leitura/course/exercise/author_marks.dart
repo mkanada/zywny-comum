@@ -7,10 +7,10 @@
 
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_audio/performance_track.dart';
-import 'package:zywny_comum/practice/expression_marks.dart';
-import 'package:zywny_comum/practice/meters.dart';
 
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+import '../../../practice/expression_marks.dart';
+import '../../../practice/meters.dart';
+import 'score_round.dart';
 
 /// [round] com as marcas que [document] traz. A rodada que o app gerou já diz
 /// as suas (`patternMarksOf`) e fica com elas; só o dedo e o arpejo, que ela

@@ -3,10 +3,8 @@
 // legenda da rodada, a linha do passe e a linha dos tons. Dart puro, sem widget
 // e sem estado: quem chama lê o que precisa e passa aqui.
 
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
-
+import '../../exercise/pass_check.dart';
+import '../../exercise/score_round.dart';
 import '../exercise_source.dart';
 
 /// O que o aluno lê quando a rodada não monta por um erro que ninguém previu.

@@ -7,8 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
-import 'package:zywny_comum/ui/phone_chrome.dart';
 
+import '../../../../ui/phone_chrome.dart';
 import '../../../virtual_student/virtual_listen_gesture.dart';
 
 /// O trilho do celular. [player] é `null` até a partitura montar (o trilho fica

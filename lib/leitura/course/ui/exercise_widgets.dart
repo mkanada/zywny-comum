@@ -10,34 +10,29 @@ import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_audio/score_audio_scheduler.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
-import 'package:zywny_comum/midi/midi_device_picker.dart';
-import 'package:zywny_comum/practice/count_in_overlay.dart';
-import 'package:zywny_comum/practice/meter_result.dart';
-import 'package:zywny_comum/practice/practice_controller.dart';
-import 'package:zywny_comum/render/score_size_log.dart';
-import 'package:zywny_comum/ui/score_paging.dart';
-import 'package:zywny_comum/ui/side_panel.dart';
 import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_midi/midi_device_manager.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
-import 'package:zywny_comum/leitura/course/exercise/round_misses.dart';
-
+import '../../../midi/midi_device_picker.dart';
+import '../../../practice/count_in_overlay.dart';
+import '../../../practice/meter_result.dart';
+import '../../../practice/practice_controller.dart';
+import '../../../render/score_size_log.dart';
+import '../../../ui/score_paging.dart';
+import '../../../ui/side_panel.dart';
+import '../../virtual_student/virtual_listen_gesture.dart';
+import '../exercise/pass_check.dart';
+import '../exercise/round_misses.dart';
+import '../exercise/score_round.dart';
 import '../exercise/score_round_runner.dart';
-
-import 'package:zywny_comum/leitura/course/score/lesson_score.dart'
+import '../score/lesson_score.dart'
     show kDefaultPaperWidthPx, kLessonPageHeight;
-import 'package:zywny_comum/leitura/course/ui/course_chrome.dart';
-import 'package:zywny_comum/leitura/course/ui/curtain_layer.dart';
-import 'package:zywny_comum/leitura/course/ui/echo_panel_layer.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise_repeat.dart';
-
+import 'course_chrome.dart';
+import 'curtain_layer.dart';
+import 'echo_panel_layer.dart';
+import 'exercise_repeat.dart';
 import 'hold_capsule_layer.dart';
-
-import 'package:zywny_comum/leitura/virtual_student/virtual_listen_gesture.dart';
 
 /// O andamento da rodada com tempo: de 25% a 200% do escrito, de 5 em 5%.
 /// [onChanged] recebe a fração (1,0 é o escrito); `null` desliga o controle.

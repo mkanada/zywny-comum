@@ -10,10 +10,8 @@ import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
 import '../exercise/course_use.dart';
-
-import 'package:zywny_comum/leitura/course/ui/course_chrome.dart'
-    show courseCompactHeader;
-import 'package:zywny_comum/leitura/course/ui/course_use_cubit.dart';
+import 'course_chrome.dart' show courseCompactHeader;
+import 'course_use_cubit.dart';
 
 /// Mostra [use] num diálogo. Sai com "Fechar" ou tocando fora.
 Future<void> showCourseUseDialog(BuildContext context, CourseUse use) {

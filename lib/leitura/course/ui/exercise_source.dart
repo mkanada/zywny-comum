@@ -3,10 +3,9 @@ import 'dart:math';
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:zywny_course_format/course_model.dart' show PassCriteria;
 
-import 'package:zywny_comum/leitura/course/exercise/course_use.dart';
-import 'package:zywny_comum/leitura/course/exercise/pass_check.dart'
-    show PassVerdict;
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+import '../exercise/course_use.dart';
+import '../exercise/pass_check.dart' show PassVerdict;
+import '../exercise/score_round.dart';
 
 /// De onde a tela de exercício tira as rodadas e o que conta como passagem:
 /// a lição do curso (`CourseExerciseSource`), os treinos na escada (a

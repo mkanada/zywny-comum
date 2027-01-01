@@ -10,9 +10,10 @@ import 'package:zywny_audio/engine_opener.dart';
 import 'package:zywny_audio/silent_sound_engine.dart';
 import 'package:zywny_audio/sound_engine.dart';
 import 'package:zywny_clock/zywny_clock.dart';
-import 'package:zywny_comum/settings/settings_cubit.dart';
 import 'package:zywny_diag/diag_log.dart';
 import 'package:zywny_midi/midi_out_sound_engine.dart';
+
+import '../../settings/settings_cubit.dart';
 
 /// Os motores de som dos cursos, um por saída (como a partitura): o
 /// sintetizador do app (memoizado; `.sf2` carregado uma vez), a saída para o

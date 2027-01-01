@@ -7,7 +7,8 @@ import 'dart:math' show max;
 
 import 'package:zywny_audio/performance_track.dart';
 import 'package:zywny_audio/sound_engine.dart';
-import 'package:zywny_comum/practice/practice_controller.dart';
+
+import '../../../practice/practice_controller.dart';
 
 /// A pausa entre o que o aluno tocou e o que era para tocar.
 const double kMissReplayGapSeconds = 0.5;

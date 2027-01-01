@@ -9,7 +9,8 @@
 // pintar (pelo `BlocRepaint`), sem refazer a camada. A forma (`shape`) só muda
 // quando aparece ou some uma cápsula, e é o que a camada escuta.
 import 'package:zywny_bloc/zywny_bloc.dart';
-import 'package:zywny_comum/practice/practice_session.dart';
+
+import '../../../practice/practice_session.dart';
 
 /// Um passo que o aluno segura: a cápsula sai das notas [ids], de [startMs] a
 /// [endMs] (ms musicais). [index] é o passo, para saber se a soltura é dele.

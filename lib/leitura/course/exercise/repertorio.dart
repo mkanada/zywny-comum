@@ -2,7 +2,7 @@
 // os passos de `hand: sequence`, as partes da prática acumulativa, a cortina e a linha "Para a próxima" (o pior
 // compasso e o andamento em que ele saiu limpo numa parte). O validador de
 // linha de comando pode importar este arquivo.
-import 'package:zywny_comum/practice/hand.dart';
+import '../../../practice/hand.dart';
 
 /// Os passos de `hand: sequence` (EX22, Pike 16 e Valerio): esquerda, depois
 /// direita, depois as duas juntas a 80% do andamento. Só o último passo é a

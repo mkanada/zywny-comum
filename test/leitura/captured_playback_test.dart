@@ -1,4 +1,4 @@
-// EX08 — `test/captured_playback_test.dart`: "Ouvir o que toquei" agenda a
+// EX08 — `test/leitura/captured_playback_test.dart`: "Ouvir o que toquei" agenda a
 // gravação no motor, com a hora de cada nota pelo andamento da rodada.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zywny_comum/leitura/course/exercise/captured_playback.dart';

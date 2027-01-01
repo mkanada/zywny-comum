@@ -9,7 +9,7 @@
 // (`anexos/exercicio.musicxml`) e os toques do log (`[nota] on/off`), em ms
 // musicais (0 = o 1.º tempo).
 //
-// `ZYWNY_DESTAQUE=1 flutter test test/highlight_timing_test.dart` imprime a
+// `ZYWNY_DESTAQUE=1 flutter test test/leitura/highlight_timing_test.dart` imprime a
 // linha do tempo de cada nota.
 import 'dart:convert';
 import 'dart:io';

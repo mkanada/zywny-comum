@@ -1,13 +1,14 @@
 // Os tipos dos leitores que pedem ao Verovio o que a rodada precisa de uma
 // partitura escrita (a contagem de compassos, EX22; a armadura e a extensão,
-// EX05; a melodia do autor, JZ02), sem Flutter: o validador de linha de comando importa o
-// `exercise_round.dart`, que os usa. Quem lê é o Verovio: ver
+// EX05; a melodia do autor, JZ02), sem Flutter. O validador de linha de comando
+// (`tool/verovio_render.dart`, do zywny-aprendizado) importa este arquivo, e
+// `score_measures.dart` também os usa. Quem lê é o Verovio: ver
 // `writtenMeasureCounterOf` e `writtenKeyReaderOf`, em `score_measures.dart`.
 import 'dart:typed_data';
 
 import 'package:zywny_music/melody.dart';
 
-import 'package:zywny_comum/leitura/course/score/score_key.dart';
+import '../score/score_key.dart';
 
 /// Conta os compassos escritos de uma partitura (os bytes e o nome do arquivo,
 /// que informa o formato).

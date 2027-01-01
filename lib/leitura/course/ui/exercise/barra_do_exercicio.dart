@@ -8,9 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
 import '../../exercise/course_use.dart';
-
-import 'package:zywny_comum/leitura/course/ui/course_chrome.dart';
-
+import '../course_chrome.dart';
 import '../course_use_dialog.dart';
 
 /// O que a barra mostra e o que os botões fazem. [legenda] é a da rodada

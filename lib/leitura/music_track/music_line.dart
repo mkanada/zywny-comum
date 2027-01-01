@@ -11,10 +11,8 @@
 //   diferença só aparece numa música com trecho que não serve, e aí a camada
 //   não fica feita em nenhuma das duas contas;
 // - a etapa feita de uma camada que a música não tem (uma chave velha) não conta.
-import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_item.dart';
-
+import '../music_reading/music_reading.dart';
+import 'music_item.dart';
 import 'song_list_progress.dart';
 
 /// O progresso de uma música na trilha (LP24.6): as camadas feitas das que ela

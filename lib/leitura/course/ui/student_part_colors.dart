@@ -3,7 +3,8 @@
 // do medidor (`tool/music_meter.dart`) usa a mesma. O cinza do app
 // (`kStudentAppNotesColor`) é o da mão do app de sempre, só um pouco mais claro.
 import 'package:flutter/material.dart';
-import 'package:zywny_comum/practice/practice_colors.dart';
+
+import '../../../practice/practice_colors.dart';
 
 /// A parte do aluno (padrão): as notas dele em repouso e o aviso "você". Quem
 /// escolhe outra cor é `SettingsState.studentPartColor` (Cores, "Notas do aluno").

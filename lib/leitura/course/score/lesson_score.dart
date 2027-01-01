@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show FlutterError, WidgetsBinding;
+import 'package:zywny_course_format/course_files.dart';
+import 'package:zywny_course_format/course_model.dart';
 
-import 'package:zywny_comum/render/layout_options.dart'
+import '../../../render/layout_options.dart'
     show
         kLayoutGroups,
         kPageSizeKeys,
@@ -13,12 +15,8 @@ import 'package:zywny_comum/render/layout_options.dart'
         layoutOverridesFrom,
         screenUnit,
         tabletUnit;
-import 'package:zywny_comum/ui/device_kind.dart';
-import 'package:zywny_comum/render/page_size.dart' show kVerovioMinPageHeight;
-
-import 'package:zywny_course_format/course_files.dart';
-import 'package:zywny_course_format/course_model.dart';
-
+import '../../../render/page_size.dart' show kVerovioMinPageHeight;
+import '../../../ui/device_kind.dart';
 import 'abc_source.dart';
 
 /// Uma partitura pronta para o `ScoreRenderRequest`: os bytes e o nome do

@@ -14,7 +14,7 @@
 import 'package:meta/meta.dart';
 import 'package:zywny_course_format/course_model.dart';
 
-import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
+import '../music_reading/music_reading.dart';
 
 /// Passadas limpas seguidas para fechar uma etapa (LP24, decisão 4).
 const kMusicCleanStreak = 2;

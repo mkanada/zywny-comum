@@ -4,8 +4,9 @@
 // Sem estado: a tela diz se o trilho aparece e passa os filhos.
 
 import 'package:flutter/material.dart';
-import 'package:zywny_comum/ui/phone_chrome.dart';
 import 'package:zywny_ui/zywny_ui.dart';
+
+import '../../../../ui/phone_chrome.dart';
 
 class MolduraDoCelular extends StatelessWidget {
   const MolduraDoCelular({

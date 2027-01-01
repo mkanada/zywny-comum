@@ -3,9 +3,9 @@
 // estado: o que muda sobe pelos botões, e a tela decide o que fazer.
 
 import 'package:flutter/material.dart';
-import 'package:zywny_comum/ui/side_panel.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
+import '../../../../ui/side_panel.dart';
 import '../exercise_widgets.dart';
 
 /// A gaveta da rodada com tempo ([realtime]) ou a da rodada sem tempo, em que

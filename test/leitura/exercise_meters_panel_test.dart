@@ -1,4 +1,4 @@
-// EX08 — `test/exercise_meters_panel_test.dart`: o resumo da rodada mostra um
+// EX08 — `test/leitura/exercise_meters_panel_test.dart`: o resumo da rodada mostra um
 // cartão por medidor pedido, o compasso leva à página dele, e "Ouvir o que
 // toquei" chama a volta da gravação.
 import 'package:flutter/material.dart';

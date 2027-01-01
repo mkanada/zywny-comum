@@ -34,13 +34,20 @@ do app que os chamou.
 
 ## Leitura pela música (`lib/leitura/`)
 
-Cópia do exercício do `zywny-aprendizado` (T18), usada pelo `zywny-musicas`. As pastas
-têm os mesmos nomes de lá (`music_track/`, `music_reading/`, `course/`), para comparar os
-dois lados com um `diff`. **São duas cópias**: uma correção num lado não chega ao outro.
+O exercício "Leitura pela música" existe só aqui, em `lib/leitura/` (o medidor, a trilha,
+o motor da rodada, as peças da tela e a tela base). O `zywny-aprendizado` e o
+`zywny-musicas` o usam, e uma correção aqui vale para os dois. Não há cópia: a catraca
+`tool/catraca_copias.sh`, que o `just qualidade` do aprendizado roda, falha se um arquivo
+de `lib/` de um app existir também em `lib/leitura/`. As pastas têm os nomes de sempre
+(`music_track/`, `music_reading/`, `course/`).
 
 Ficaram no aprendizado: a coleção "Minhas músicas" (escolher pasta, importar arquivos,
-guardar as medidas ao lado deles), o aluno virtual, as rodadas de pergunta e de grade de
-acordes, e a lição do curso como origem da rodada.
+guardar as medidas ao lado deles), o aluno virtual, as perguntas e as grades de acordes,
+as frases do aluno, e a lição do curso como origem da rodada. Eles se ligam ao que é daqui
+por ganchos: `CourseRoundCubit` estende `ExerciseRoundCubit` e `CourseExerciseScreen`
+estende `ExerciseScreen` (os `@protected` são os pontos de encaixe); `CourseScreenDeps`
+estende `ExerciseDeps`, cujo `exerciseScreen` abre a tela; e `SightLayersStore` implementa
+`MusicLayersStore`, que guarda a conta das camadas no aparelho.
 
 Para abrir a trilha de uma música: um `MusicCatalog` com ela, `refresh()`, um
 `DepsDeExercicio` (som e entrada MIDI) e a `MusicSongScreen`. O exemplo é

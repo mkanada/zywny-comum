@@ -13,11 +13,10 @@ import 'package:flutter/material.dart';
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
-import 'package:zywny_comum/practice/repeat_ladder.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import 'package:zywny_comum/leitura/course/exercise/echo_plan.dart';
-
+import '../../../practice/repeat_ladder.dart';
+import '../exercise/echo_plan.dart';
 import 'echo_panel_cubit.dart';
 import 'echo_panel_state.dart';
 import 'echo_panel_texts.dart';

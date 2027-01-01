@@ -6,7 +6,7 @@
 //
 // Decisões deste passo:
 // - a numeração da rodada é a do `TrailPath` (anacruse colada, casas descartadas;
-//   `lib/music_track/music_logical_measures.dart`), e quem a monta é quem tem o
+//   `lib/leitura/music_track/music_logical_measures.dart`), e quem a monta é quem tem o
 //   documento renderizado. Aqui ela entra como um mapa id do compasso → número
 //   (base 1); o compasso do trecho é o primeiro e o último da faixa, lidos desse
 //   mapa, sem contar compassos aqui (o `exerciseRange` e o EX22 contam do mesmo

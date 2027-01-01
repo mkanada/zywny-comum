@@ -30,19 +30,15 @@
 //   aviso "Compasso 5: de novo".
 import 'dart:typed_data';
 
-import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_music/transposition.dart';
 
+import '../../practice/hand.dart';
+import '../course/exercise/measure_counter.dart';
 import '../course/exercise/score_round.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/measure_counter.dart';
-
-import 'package:zywny_comum/leitura/course/score/score_key.dart';
-
-import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
-
-import 'package:zywny_comum/leitura/music_track/music_item.dart';
+import '../course/score/score_key.dart';
+import '../music_reading/music_reading.dart';
+import 'music_item.dart';
 
 /// O nome do tom da rodada: do M1 ao M5 é sempre um destes (LP00, decisão 10).
 String musicKeyLabel(bool minor) => minor ? 'Lá menor' : 'Dó maior';

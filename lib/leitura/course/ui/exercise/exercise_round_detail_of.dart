@@ -4,19 +4,13 @@
 // muda nada nele. A partitura sai como bytes guardados; nenhuma nota é lida do MusicXML, e as
 // alturas e os ids vêm do que o executor já decidiu.
 
-import 'package:zywny_comum/practice/practice_verdict_kind.dart';
-import 'package:zywny_comum/practice/round_log.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/echo_plan.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_round_detail.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
-
-import 'package:zywny_comum/leitura/rotina/rotina_rodada.dart';
-
+import '../../../../practice/practice_verdict_kind.dart';
+import '../../../../practice/round_log.dart';
+import '../../../rotina/rotina_rodada.dart';
+import '../../exercise/echo_plan.dart';
+import '../../exercise/exercise_time/exercise_round_detail.dart';
+import '../../exercise/score_round.dart';
+import '../../exercise/score_round_runner.dart';
 import '../exercise_source.dart';
 
 /// O detalhe da rodada que o executor [runner] tocou. Sem executor carregado (perguntas, a

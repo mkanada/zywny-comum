@@ -1,23 +1,19 @@
 // I09 — dependências da tela do exercício: o que ela recebe de quem a abre e não
 // depende do curso (o som, o teclado, o relógio, as sementes, o tempo). Quem abre
-// o curso recebe `CourseScreenDeps` (course_flow.dart), que estende esta base e
-// acrescenta o que é do curso.
+// o curso recebe `CourseScreenDeps` (do zywny-aprendizado), que estende esta base
+// e acrescenta o que é do curso.
 
 import 'package:flutter/widgets.dart' show Widget;
 import 'package:zywny_audio/sound_engine.dart';
 import 'package:zywny_clock/zywny_clock.dart';
-
 import 'package:zywny_midi/midi_device_manager.dart';
 import 'package:zywny_midi/midi_input_service.dart';
 
-import 'package:zywny_comum/render/score_renderer.dart';
-import 'package:zywny_comum/settings/settings_cubit.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_time_sink.dart';
-import 'package:zywny_comum/leitura/course/seed_source.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
-
+import '../../../render/score_renderer.dart';
+import '../../../settings/settings_cubit.dart';
+import '../exercise/exercise_time/exercise_time_sink.dart';
+import '../exercise/score_round_runner.dart';
+import '../seed_source.dart';
 import 'exercise_screen.dart';
 import 'exercise_source.dart';
 

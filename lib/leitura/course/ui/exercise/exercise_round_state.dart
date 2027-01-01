@@ -7,10 +7,9 @@
 
 import 'package:zywny_bloc/zywny_bloc.dart';
 
-import 'package:zywny_comum/leitura/course/exercise/course_use.dart';
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
+import '../../exercise/course_use.dart';
+import '../../exercise/pass_check.dart';
+import '../../exercise/score_round.dart';
 
 /// A marca de "não mexer" nos campos anuláveis do `copyWith` (o `null` também é
 /// um valor: uma rodada limpa o resultado com ele).

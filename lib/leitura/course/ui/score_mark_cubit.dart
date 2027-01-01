@@ -13,11 +13,11 @@ import 'package:zywny_audio/score_audio_scheduler.dart';
 import 'package:zywny_audio/sound_engine.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
-import 'package:zywny_comum/render/score_renderer.dart';
 import 'package:zywny_course_format/course_files.dart';
 import 'package:zywny_course_format/course_model.dart';
 
-import 'package:zywny_comum/leitura/course/score/lesson_score.dart';
+import '../../../render/score_renderer.dart';
+import '../score/lesson_score.dart';
 import 'after_frame.dart' show AfterFrame, afterNextFrame;
 
 /// A partitura: se ainda carrega, se não deu para desenhar ([error]) e se o toque

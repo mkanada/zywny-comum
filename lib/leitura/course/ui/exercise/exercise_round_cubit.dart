@@ -20,44 +20,32 @@ import 'package:flutter_midi_command/flutter_midi_command.dart' show MidiDevice;
 import 'package:meta/meta.dart' show protected;
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_audio/audio_playback_clock.dart';
-import 'package:zywny_clock/zywny_clock.dart';
 import 'package:zywny_audio/score_audio_scheduler.dart';
 import 'package:zywny_audio/sound_engine.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
-import 'package:zywny_comum/diag/diag_score_watch.dart';
-import 'package:zywny_comum/practice/input_latency.dart';
+import 'package:zywny_clock/zywny_clock.dart';
 import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_diag/diag_log.dart';
 import 'package:zywny_midi/midi_device_manager.dart';
 import 'package:zywny_midi/midi_input_service.dart';
 
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_time_sink.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_visit.dart';
-
-import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
-import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
-
-import 'package:zywny_comum/leitura/course/score/lesson_score.dart'
-    show kDefaultPaperWidthPx;
-
+import '../../../../diag/diag_score_watch.dart';
+import '../../../../practice/input_latency.dart';
+import '../../exercise/exercise_time/exercise_time_sink.dart';
+import '../../exercise/exercise_time/exercise_visit.dart';
+import '../../exercise/pass_check.dart';
+import '../../exercise/score_round.dart';
+import '../../exercise/score_round_runner.dart';
+import '../../score/lesson_score.dart' show kDefaultPaperWidthPx;
 import '../exercise_deps.dart';
 import '../exercise_source.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/exercise_listen_cubit.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/exercise_player.dart';
-
+import 'exercise_listen_cubit.dart';
+import 'exercise_player.dart';
 import 'exercise_round_detail_of.dart';
 import 'exercise_round_state.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/exercise_rounds.dart';
-
+import 'exercise_rounds.dart';
 import 'exercise_texts.dart';
-
-import 'package:zywny_comum/leitura/course/ui/exercise/study_options_cubit.dart';
+import 'study_options_cubit.dart';
 
 /// O que a rodada recebe da tela (o que o construtor de `ExerciseScreen` traz).
 typedef ExerciseRoundConfig = ({

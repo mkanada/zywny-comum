@@ -1,4 +1,4 @@
-// EX22 — a cortina do `play-score` em tempo real (lib/course/ui/curtain_layer.dart)
+// EX22 — a cortina do `play-score` em tempo real (lib/leitura/course/ui/curtain_layer.dart)
 // sobre uma partitura de verdade: o compasso já tocado some, e o seguinte só
 // aparece no último tempo do atual. Uma partitura por arquivo de teste de widget.
 import 'package:zywny_clock/zywny_clock.dart';

@@ -7,8 +7,7 @@
 
 import 'dart:typed_data';
 
-import 'package:zywny_comum/leitura/rotina/rotina_rodada.dart';
-
+import '../../../rotina/rotina_rodada.dart';
 import '../score_round.dart';
 
 /// O detalhe de uma rodada que acabou ou foi interrompida. A tela o monta e o entrega ao sink

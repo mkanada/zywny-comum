@@ -12,7 +12,7 @@ import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_audio/performance_track.dart';
 import 'package:zywny_course_format/course_model.dart';
 
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+import 'score_round.dart';
 
 /// Quantas notas do trinado o `ornaments: played` cobra: o começo dele. Quantas
 /// batidas o aluno dá depois é escolha dele.

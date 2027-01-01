@@ -1,4 +1,4 @@
-// ND08 — `test/hold_burst_test.dart`: as partículas de quando a cápsula enche.
+// ND08 — `test/leitura/hold_burst_test.dart`: as partículas de quando a cápsula enche.
 // A conta (os losangos em cada instante) é testada sem pintar; o widget só
 // precisa pintar nas duas pontas da animação sem erro.
 import 'package:flutter/material.dart';

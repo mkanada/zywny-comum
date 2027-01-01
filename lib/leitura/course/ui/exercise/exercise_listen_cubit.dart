@@ -10,11 +10,10 @@ import 'package:zywny_audio/score_audio_scheduler.dart';
 import 'package:zywny_audio/sound_engine.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
-import 'package:zywny_comum/practice/performance_capture.dart';
 import 'package:zywny_diag/diag_log.dart';
 
-import 'package:zywny_comum/leitura/course/exercise/captured_playback.dart';
-
+import '../../../../practice/performance_capture.dart';
+import '../../exercise/captured_playback.dart';
 import '../playhead_cubit.dart';
 
 /// O que a escuta mostra: se o trecho está soando e se a gravação está tocando
