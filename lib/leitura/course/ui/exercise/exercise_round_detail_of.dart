@@ -7,25 +7,33 @@
 import 'package:zywny_comum/practice/practice_verdict_kind.dart';
 import 'package:zywny_comum/practice/round_log.dart';
 
-import '../../exercise/echo_plan.dart';
-import '../../exercise/score_round.dart';
-import '../../exercise/exercise_time/exercise_round_detail.dart';
-import '../../exercise/score_round_runner.dart';
-import '../../../rotina/rotina_rodada.dart';
+import 'package:zywny_comum/leitura/course/exercise/echo_plan.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_round_detail.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
+
+import 'package:zywny_comum/leitura/rotina/rotina_rodada.dart';
+
+import '../exercise_source.dart';
 
 /// O detalhe da rodada que o executor [runner] tocou. Sem executor carregado (perguntas, a
 /// grade, uma tela que ainda não montou a partitura), leva só o treino, o exercício, o
 /// resultado e os flags, e a partitura fica `null`.
 ///
 /// Os flags saem do [resultado]: a rodada interrompida não tem resultado (`null`), e a
-/// parcial é a que o próprio resultado diz (`RoundResult.partial`). Assim a função tem
-/// quatro parâmetros, o limite do analisador.
+/// parcial é a que o próprio resultado diz (`RoundResult.partial`). O treino, o
+/// exercício e se a rodada passou saem da [fonte].
 ExerciseRoundDetail detalheDaRodada({
   required ScoreRoundRunner? runner,
-  required String? treino,
-  required String exercicio,
+  required ExerciseSource fonte,
   RoundResult? resultado,
 }) {
+  final treino = fonte.trainingId;
+  final exercicio = fonte.id;
+  final aprovada = resultado == null ? null : fonte.aprovada(resultado);
   final interrompida = resultado == null;
   final parcial = resultado?.partial ?? false;
   final executor = runner != null && runner.isLoaded ? runner : null;
@@ -37,6 +45,7 @@ ExerciseRoundDetail detalheDaRodada({
       parcial: parcial,
       interrompida: interrompida,
       partitura: null,
+      aprovada: aprovada,
     );
   }
   final round = executor.round;
@@ -59,6 +68,7 @@ ExerciseRoundDetail detalheDaRodada({
     rotulos: _rotulosDe(executor, vereditos, voltas),
     notasDoApp: round.appNotes.toList(),
     eco: _trechosDoEco(round.echo),
+    aprovada: aprovada,
   );
 }
 

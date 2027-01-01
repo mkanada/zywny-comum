@@ -14,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-import 'package:zywny_comum/leitura/course/ui/course_flow.dart';
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
 import 'package:zywny_comum/leitura/course/ui/exercise_screen.dart';
 import 'package:zywny_comum/leitura/course/ui/exercise_source.dart';
 import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
@@ -72,7 +72,7 @@ Future<({MusicCatalog catalog, MusicSummary summary})> _song(
 Future<MusicTrainingSource> _open(
   ({MusicCatalog catalog, MusicSummary summary}) song,
   MusicItem item, {
-  CourseScreenDeps? deps,
+  ExerciseDeps? deps,
 }) async {
   final store = MusicLayersStore();
   final items = MusicTrackStore();
@@ -116,7 +116,7 @@ typedef PassVerdictLike = ({
 });
 
 /// As dependências da tela (o teclado e o som são falsos).
-CourseScreenDeps _deps() {
+ExerciseDeps _deps() {
   final devices = MidiDeviceManager(
     midi: FakeMidiCommand()
       ..list = [
@@ -124,7 +124,7 @@ CourseScreenDeps _deps() {
       ],
     prefs: SharedPreferencesAsync(),
   );
-  return CourseScreenDeps(
+  return ExerciseDeps(
     timeSink: const NoExerciseTimeSink(),
     seeds: SementesDeTeste(7),
     clock: SystemClock(),
@@ -140,7 +140,7 @@ CourseScreenDeps _deps() {
 /// limpas cada) e devolve a última fonte, que leva o parabéns.
 Future<MusicTrainingSource> _closeMelody(
   ({MusicCatalog catalog, MusicSummary summary}) song,
-  CourseScreenDeps deps,
+  ExerciseDeps deps,
 ) async {
   final plan = (await song.catalog.planOf(song.summary.hash))!;
   final items = musicItemsOf(

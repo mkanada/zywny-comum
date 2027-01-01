@@ -1,17 +1,34 @@
 // BL30b: o estado da rodada da tela do exercício (`ExerciseRoundCubit`): o número
 // da rodada, se carrega, se toca, o resultado e o veredito, o histórico e o que
-// a tela mostra no lugar da partitura (a pergunta, a grade). Os objetos que
-// movem a rodada (o executor, o player, a vista) ficam no Cubit, fora do estado.
+// a tela mostra no lugar da partitura. O que só o curso mostra (a pergunta, a
+// grade) vai no `extra`; quem é do curso o preenche (`course_round_extra.dart`).
+// Os objetos que movem a rodada (o executor, o player, a vista) ficam no Cubit,
+// fora do estado.
 
 import 'package:zywny_bloc/zywny_bloc.dart';
 
-import '../../exercise/course_use.dart';
-import '../../exercise/score_round.dart';
-import '../../exercise/pass_check.dart';
+import 'package:zywny_comum/leitura/course/exercise/course_use.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
 
 /// A marca de "não mexer" nos campos anuláveis do `copyWith` (o `null` também é
 /// um valor: uma rodada limpa o resultado com ele).
 const Object _manter = Object();
+
+/// O que uma rodada traz além da partitura. A base não conhece perguntas nem
+/// grades: quem precisa delas (o curso) estende esta classe.
+abstract class RoundExtra extends Equatable {
+  const RoundExtra();
+}
+
+/// A rodada sem extra: a de partitura.
+class NoRoundExtra extends RoundExtra {
+  const NoRoundExtra();
+
+  @override
+  List<Object?> get props => [];
+}
 
 /// O que a tela da rodada mostra. Imutável: cada mudança é um estado novo.
 class ExerciseRoundState extends Equatable {
@@ -28,10 +45,11 @@ class ExerciseRoundState extends Equatable {
     this.startedRound = false,
     this.history = const [],
     this.courseUse,
+    this.extra = const NoRoundExtra(),
     this.serial = 0,
   });
 
-  /// A rodada mostrada (sobe a cada uma montada).
+  /// A rodada mostrada (sobe a cada uma montada, e o aluno virtual a repõe).
   final int roundNumber;
 
   /// A rodada está sendo montada.
@@ -68,7 +86,10 @@ class ExerciseRoundState extends Equatable {
   /// não tem equivalente no curso.
   final CourseUse? courseUse;
 
-  /// Sobe a cada mudança que não mexe nos campos acima (a pausa):
+  /// O que a rodada mostra além da partitura (a pergunta, a grade, no curso).
+  final RoundExtra extra;
+
+  /// Sobe a cada mudança que não mexe nos campos acima (pausa, aluno virtual):
   /// é o que faz a tela redesenhar.
   final int serial;
 
@@ -87,6 +108,7 @@ class ExerciseRoundState extends Equatable {
     bool? startedRound,
     List<RoundResult>? history,
     Object? courseUse = _manter,
+    RoundExtra? extra,
     int? serial,
   }) => ExerciseRoundState(
     roundNumber: roundNumber ?? this.roundNumber,
@@ -107,6 +129,7 @@ class ExerciseRoundState extends Equatable {
     courseUse: identical(courseUse, _manter)
         ? this.courseUse
         : courseUse as CourseUse?,
+    extra: extra ?? this.extra,
     serial: serial ?? this.serial,
   );
 
@@ -124,6 +147,7 @@ class ExerciseRoundState extends Equatable {
     startedRound,
     history,
     courseUse,
+    extra,
     serial,
   ];
 }

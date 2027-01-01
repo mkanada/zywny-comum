@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:zywny_comum/leitura/course/ui/course_flow.dart';
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
 import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
 import 'package:zywny_comum/leitura/music_reading/music_summary.dart';
 import 'package:zywny_comum/leitura/music_track/music_catalog.dart';
@@ -50,7 +50,7 @@ final _song = meiOfStaves(
   ],
 );
 
-CourseScreenDeps _deps() {
+ExerciseDeps _deps() {
   final device = MidiDevice(
     'id-1',
     'Teclado Falso',
@@ -62,7 +62,7 @@ CourseScreenDeps _deps() {
     midi: fake,
     prefs: SharedPreferencesAsync(),
   );
-  return CourseScreenDeps(
+  return ExerciseDeps(
     timeSink: const NoExerciseTimeSink(),
     seeds: SementesDeTeste(7),
     clock: SystemClock(),

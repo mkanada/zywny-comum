@@ -11,7 +11,7 @@ import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_time_sink.dart';
 import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_visit.dart';
 import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
-import 'package:zywny_comum/leitura/course/ui/course_flow.dart';
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
 import 'package:zywny_comum/leitura/course/ui/exercise/exercise_listen_cubit.dart';
 import 'package:zywny_comum/leitura/course/ui/exercise/exercise_round_cubit.dart';
 import 'package:zywny_comum/leitura/course/ui/exercise/exercise_round_state.dart';
@@ -186,7 +186,7 @@ ExerciseRoundCubit _criar(
   ExerciseTimeSink? sink,
   FakeMidiInput? midi,
 }) {
-  final deps = CourseScreenDeps(
+  final deps = ExerciseDeps(
     timeSink: sink ?? const NoExerciseTimeSink(),
     seeds: SementesDeTeste(7),
     clock: SystemClock(),

@@ -1,14 +1,17 @@
 import 'dart:math';
 
 import 'package:flutter/widgets.dart' show BuildContext;
-import 'package:zywny_course_format/course_model.dart';
+import 'package:zywny_course_format/course_model.dart' show PassCriteria;
 
-import '../exercise/course_use.dart';
-import '../exercise/score_round.dart';
-import '../exercise/pass_check.dart';
+import 'package:zywny_comum/leitura/course/exercise/course_use.dart';
+import 'package:zywny_comum/leitura/course/exercise/pass_check.dart'
+    show PassVerdict;
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 
 /// De onde a tela de exercício tira as rodadas e o que conta como passagem:
-/// a etapa da leitura pela música (`MusicTrainingSource`) e o "Ouvir" dela. Os membros com corpo têm o valor da maioria das fontes; cada
+/// a lição do curso (`CourseExerciseSource`), os treinos na escada (a
+/// leitura, o "só ouvido" e os acordes), a prévia de um passo à frente e o
+/// nivelamento. Os membros com corpo têm o valor da maioria das fontes; cada
 /// fonte troca só o que é dela.
 abstract class ExerciseSource {
   /// O título da barra da tela.
@@ -47,6 +50,13 @@ abstract class ExerciseSource {
   /// (EX08). Sem ele, nenhum medidor é pedido.
   PassCriteria get pass => const PassCriteria();
 
+  /// Os medidores que a rodada mede só para mostrar no resultado, pelo id: sem
+  /// alvo, não reprovam nem marcam compassos (ES00, D-ES-IGUAL).
+  Set<String> get shownMeters => const {};
+
+  /// Perguntas (`find-key`, `name-note`…) em vez de partitura.
+  bool get isQuestion => false;
+
   /// A rodada de partitura é em tempo real: o andamento e o metrônomo valem.
   bool get isRealtime;
 
@@ -64,6 +74,10 @@ abstract class ExerciseSource {
 
   /// O veredito depois da última rodada de [history].
   PassVerdict verdict(List<RoundResult> history);
+
+  /// Se a rodada [result] cumpre sozinha o `pass` do exercício do curso (sem a conta das
+  /// rodadas seguidas); `null` nos treinos, que têm a regra da trilha.
+  bool? aprovada(RoundResult result) => null;
 
   /// Melhor % guardado antes da rodada atual, para o painel comparar; `null`
   /// onde o progresso é por passo, e não por rodada.

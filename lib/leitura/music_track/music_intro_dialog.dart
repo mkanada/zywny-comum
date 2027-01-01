@@ -10,7 +10,7 @@ import 'package:zywny_course_format/course_files.dart';
 import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import '../course/ui/course_flow.dart';
+import '../course/ui/exercise_deps.dart';
 import '../course/ui/score_mark_view.dart';
 import 'music_intro.dart';
 import 'music_intro_store.dart';
@@ -21,7 +21,7 @@ import 'music_item.dart';
 /// abriu não volta nesta execução). Sem efeito se já viu todas.
 Future<void> showMusicIntroSheet(
   BuildContext context,
-  CourseScreenDeps deps,
+  ExerciseDeps deps,
   List<MusicIntro> intros, {
   MusicIntroStore? store,
 }) async {
@@ -54,7 +54,7 @@ Future<void> showMusicIntroSheet(
 /// folha só (N11), e só as que o aluno ainda não viu.
 Future<void> showMusicItemIntros(
   BuildContext context,
-  CourseScreenDeps deps,
+  ExerciseDeps deps,
   MusicItem item, {
   MusicIntroStore? store,
 }) => showMusicIntroSheet(context, deps, [
@@ -73,7 +73,7 @@ class MusicIntroDialog extends StatelessWidget {
   });
 
   final List<MusicIntro> intros;
-  final CourseScreenDeps deps;
+  final ExerciseDeps deps;
 
   /// O som do exemplo (`null`: o exemplo é só para ver).
   final SoundEngine? engine;

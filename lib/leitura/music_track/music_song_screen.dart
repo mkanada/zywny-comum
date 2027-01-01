@@ -19,7 +19,7 @@
 // - sem "música da vez": abrir a tela não escolhe a música (LP24, decisão 3).
 import 'package:flutter/material.dart';
 
-import '../course/ui/course_flow.dart';
+import '../course/ui/exercise_deps.dart';
 import '../music_reading/music_reading.dart';
 import 'music_catalog.dart';
 import 'music_celebration.dart' show musicItemLayerText;
@@ -92,7 +92,7 @@ class MusicSongScreen extends StatelessWidget {
   final MusicSummary summary;
 
   /// As dependências das telas de exercício (teclado, som, configurações).
-  final CourseScreenDeps deps;
+  final ExerciseDeps deps;
 
   /// O progresso da trilha (o N de camadas feitas, que a fonte do item conta).
   final MusicLayersStore store;

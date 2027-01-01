@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:zywny_comum/leitura/course/ui/course_flow.dart';
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
 import 'package:zywny_comum/leitura/music_track/music_intro.dart';
 import 'package:zywny_comum/leitura/music_track/music_intro_dialog.dart';
 import 'package:zywny_comum/leitura/music_track/music_intro_store.dart';
@@ -49,12 +49,12 @@ class _FlakyPrefs implements SharedPreferencesAsync {
 }
 
 /// As dependências da tela do diálogo (o som do exemplo é falso).
-CourseScreenDeps _introDeps() {
+ExerciseDeps _introDeps() {
   final devices = MidiDeviceManager(
     midi: FakeMidiCommand(),
     prefs: SharedPreferencesAsync(),
   );
-  return CourseScreenDeps(
+  return ExerciseDeps(
     timeSink: const NoExerciseTimeSink(),
     seeds: SementesDeTeste(7),
     clock: SystemClock(),

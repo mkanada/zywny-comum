@@ -11,7 +11,7 @@ import 'package:zywny_midi/midi_input_service.dart';
 import 'course_sound.dart';
 import 'exercise/exercise_time/exercise_time_sink.dart';
 import 'seed_source.dart';
-import 'ui/course_flow.dart';
+import 'ui/exercise_deps.dart';
 
 final class DepsDeExercicio {
   DepsDeExercicio({
@@ -49,7 +49,7 @@ final class DepsDeExercicio {
   final SeedSource seeds = RandomSeedSource();
 
   /// O que a tela do exercício pede, sem contar tempo de treino.
-  CourseScreenDeps get deps => CourseScreenDeps(
+  ExerciseDeps get deps => ExerciseDeps(
     settings: settings,
     deviceManager: midi,
     midiInput: midiInput,

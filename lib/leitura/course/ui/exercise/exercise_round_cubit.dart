@@ -1,7 +1,9 @@
-// A rodada da tela do exercício (`exercise_screen.dart`): pedir, montar, tocar,
-// pausar e terminar uma rodada; a partitura e o player; o teclado. Os motores
-// (`ScoreRoundRunner`, `PracticeController`) não mudam: aqui se decide o que a tela
-// mostra e quando eles começam, param ou são soltos.
+// BL30b: a rodada da tela do exercício (`exercise_screen.dart`): pedir, montar,
+// tocar, pausar e terminar uma rodada de partitura; a partitura e o player; o teclado.
+// O que só o curso acrescenta (a pergunta, a grade, o aluno que toca no lugar do
+// teclado) está em `course_round_cubit.dart`, que estende esta classe pelos ganchos
+// `@protected`. Os motores (`ScoreRoundRunner`, `PracticeController`) não mudam: aqui
+// se decide o que a tela mostra e quando eles começam, param ou são soltos.
 //
 // A escuta ("ouvir antes", "ouvir o que toquei") é o `ExerciseListenCubit`, e as
 // opções de estudo (andamento, metrônomo, gaveta) são o `StudyOptionsCubit`; este
@@ -15,6 +17,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:flutter_midi_command/flutter_midi_command.dart' show MidiDevice;
+import 'package:meta/meta.dart' show protected;
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_audio/audio_playback_clock.dart';
 import 'package:zywny_clock/zywny_clock.dart';
@@ -26,26 +29,40 @@ import 'package:zywny_comum/practice/input_latency.dart';
 import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_diag/diag_log.dart';
 import 'package:zywny_midi/midi_device_manager.dart';
+import 'package:zywny_midi/midi_input_service.dart';
 
-import '../../exercise/score_round.dart';
-import '../../exercise/exercise_time/exercise_time_sink.dart';
-import '../../exercise/exercise_time/exercise_visit.dart';
-import '../../exercise/score_round_runner.dart';
-import '../../score/lesson_score.dart' show kDefaultPaperWidthPx;
-import '../course_flow.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_time_sink.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_visit.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
+import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
+
+import 'package:zywny_comum/leitura/course/score/lesson_score.dart'
+    show kDefaultPaperWidthPx;
+
+import '../exercise_deps.dart';
 import '../exercise_source.dart';
-import 'exercise_listen_cubit.dart';
-import 'exercise_player.dart';
+
+import 'package:zywny_comum/leitura/course/ui/exercise/exercise_listen_cubit.dart';
+
+import 'package:zywny_comum/leitura/course/ui/exercise/exercise_player.dart';
+
 import 'exercise_round_detail_of.dart';
 import 'exercise_round_state.dart';
-import 'exercise_rounds.dart';
+
+import 'package:zywny_comum/leitura/course/ui/exercise/exercise_rounds.dart';
+
 import 'exercise_texts.dart';
-import 'study_options_cubit.dart';
+
+import 'package:zywny_comum/leitura/course/ui/exercise/study_options_cubit.dart';
 
 /// O que a rodada recebe da tela (o que o construtor de `ExerciseScreen` traz).
 typedef ExerciseRoundConfig = ({
   ExerciseSource source,
-  CourseScreenDeps deps,
+  ExerciseDeps deps,
   Random rng,
   void Function(ScoreRoundRunner runner, Future<RoundResult?> result)? onRound,
 });
@@ -56,7 +73,7 @@ typedef ExerciseRoundConfig = ({
 typedef _ScoreMount = ({double widthPx, int token, bool Function() stale});
 
 /// A rodada de uma tela de exercício. A tela ouve o estado e chama os métodos; os
-/// objetos da rodada (executor, player, vista) são deste
+/// objetos da rodada (executor, player, vista, grade, sessão do aluno) são deste
 /// Cubit, e `close` os solta.
 class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
   ExerciseRoundCubit(
@@ -74,7 +91,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
   final ExerciseSource source;
 
   /// Configurações, teclado, progresso e motor da tela.
-  final CourseScreenDeps deps;
+  final ExerciseDeps deps;
 
   /// A escuta da tela (o "ouvir antes" e o "ouvir o que toquei").
   final ExerciseListenCubit listen;
@@ -93,25 +110,35 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
   ScoreRoundRunner? _runner;
   ScorePlayer? _player;
   ScoreViewCubit? _viewController;
-  SoundEngine? _engine;
-  ExerciseVisit? _visit;
+
+  /// O motor de som da rodada de partitura (`null` sem ela).
+  @protected
+  SoundEngine? motorDaRodada;
+
+  /// A entrada de treino desta tela (os minutos), quando ela está aberta.
+  @protected
+  ExerciseVisit? visit;
   StreamSubscription<MidiDeviceState>? _keyboardSub;
   MidiDevice? _tecladoVisto;
   double? _loadWidthPx;
   double? _loadHeightPx;
 
   /// Conta os pedidos de rodada: só o último vale (ver [novaRodada]).
-  int _roundToken = 0;
+  @protected
+  int roundToken = 0;
   AppTimer? _followTimer;
   VoidCallback? _diagOffState;
   VoidCallback? _diagOffXml;
   DiagScoreWatch? _diagScore;
   bool _fechando = false;
 
-  /// O detalhe do executor de `_runner` já foi entregue. Volta a `false` quando um executor novo entra (TC13).
+  /// O detalhe do executor de `_runner` já foi entregue (ou não se entrega, como numa
+  /// rodada que não vale para o aluno). Volta a `false` quando um executor novo entra (TC13).
   bool _detalheEntregue = true;
 
-  bool get _vivo => !isClosed && !_fechando;
+  /// A rodada ainda é desta tela (o Cubit não foi fechado nem a tela saiu).
+  @protected
+  bool get vivo => !isClosed && !_fechando;
 
   /// O executor da rodada de partitura (`null` sem ela).
   ScoreRoundRunner? get runner => _runner;
@@ -122,17 +149,21 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
   /// A vista da partitura (`null` sem ela).
   ScoreViewCubit? get viewController => _viewController;
 
-  /// Há quem toque a rodada: o teclado conectado.
-  bool get hasKeyboard => deps.deviceManager.state.connected != null;
+  /// Há quem toque a rodada: o teclado conectado ou quem toca no lugar dele.
+  bool get hasKeyboard =>
+      deps.deviceManager.state.connected != null || !valeParaOAluno;
 
   /// Sem teclado, a tela pede o teclado no lugar da partitura: só os exercícios
   /// que não se veem sem ele (D-LIC-SEM-TECLADO).
   bool get gated =>
       source.needsMidi && !source.canViewWithoutKeyboard && !hasKeyboard;
 
-  /// Precisa de teclado para tocar, e não há teclado.
+  /// Precisa de teclado para tocar, e não há teclado nem quem toque no lugar dele.
   bool get waitsForKeyboard =>
       source.listenOnly || (source.needsMidi && !hasKeyboard);
+
+  /// Uma rodada de perguntas (o treino de leitura tem uma, a de ouvido).
+  bool get isQuestion => source.isQuestion;
 
   /// A rodada de partitura é com tempo real (ou o exercício assim pede).
   bool get isRealtimeScore =>
@@ -167,9 +198,13 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     _diagOffState = DiagLog.retrato('exercicio', _diagnostico);
     _tecladoVisto = deps.deviceManager.state.connected;
     _keyboardSub = deps.deviceManager.stream.listen(_onMidiState);
-    _visit = _beginVisit();
+    // Uma rodada que não vale para o aluno não abre entrada de treino: o tempo na tela
+    // seria tempo de treino de quem não está tocando (AV01).
+    visit = beginVisit();
     if (gated) return;
-    _emitir(state.copyWith(startedRound: true));
+    emitir(state.copyWith(startedRound: true));
+    // Perguntas não precisam da largura da partitura para sortear.
+    if (isQuestion) unawaited(novaRodada(kDefaultPaperWidthPx));
   }
 
   /// Uma ação do aluno (ou do app, em nome dele) no log, com o estado.
@@ -184,18 +219,18 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     // Uma rodada pedida por cima de outra que ainda carrega (a caixa mudou de
     // tamanho ao esconder as barras do sistema, ao girar) deixa a antiga velha:
     // ela desiste a cada espera e descarta o que já montou.
-    final token = ++_roundToken;
-    bool stale() => !_vivo || token != _roundToken;
+    final token = ++roundToken;
+    bool stale() => !vivo || token != roundToken;
     _diagRequest(widthPx, repeat: repeat, token: token);
     // A rodada que o aluno deixou no meio entrega o que tocou antes de a nova começar
     // (TC13): o `roundStarted` zera as teclas dela no sink.
     _entregarInterrompida();
     // A execução da rodada (TC08) começa aqui: o que o teclado tocar daqui em diante
-    // é dela.
-    deps.timeSink.roundStarted();
-    _soltarRodada();
+    // é dela. Não se avisa o sink de uma rodada que não vale para o aluno (ela não conta).
+    if (valeParaOAluno) deps.timeSink.roundStarted();
+    soltarRodada();
     listen.parar();
-    _emitir(
+    emitir(
       state.copyWith(
         repeating: repeat,
         loading: true,
@@ -203,6 +238,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
         result: null,
         verdict: null,
         courseUse: null,
+        extra: const NoRoundExtra(),
       ),
     );
     try {
@@ -210,30 +246,75 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
           ? await source.repeatRound()
           : await source.nextRound(_rng, roundIndex: state.roundNumber);
       if (stale()) return;
-      _emitir(state.copyWith(courseUse: source.courseUseOf(round)));
+      emitir(state.copyWith(courseUse: source.courseUseOf(round)));
       await _despachar(round, (widthPx: widthPx, token: token, stale: stale));
     } on UnimplementedError catch (e) {
       if (stale()) return;
-      _falhar('$e');
+      falhar('$e');
     } on Object catch (e, st) {
       DiagLog.log('erro', 'exercício: erro ao montar a rodada: $e\n$st');
       if (stale()) return;
-      _falhar(kRoundFailedText);
+      falhar(kRoundFailedText);
     }
   }
 
   /// Monta a rodada sorteada conforme o tipo: a pergunta, a grade ou a partitura.
   Future<void> _despachar(ExerciseRound round, _ScoreMount mount) async {
+    if (await montarOutra(round, stale: mount.stale)) return;
     if (round is! ScoreRound) {
-      _falhar(kUnknownRoundText);
+      falhar(kUnknownRoundText);
       return;
     }
-    await _montarPartitura(_comIdsEstaveis(_atChosenSpeed(round)), mount);
+    await _montarPartitura(
+      _comIdsEstaveis(ajustar(_atChosenSpeed(round))),
+      mount,
+    );
   }
 
+  /// Monta o que não é partitura (a pergunta, a grade) e diz se montou. Aqui não há nada
+  /// disso: devolve falso e a rodada segue como partitura.
+  @protected
+  Future<bool> montarOutra(
+    ExerciseRound round, {
+    required bool Function() stale,
+  }) async => false;
+
+  /// A entrada de teclado do executor: a do aparelho.
+  @protected
+  MidiInputService get entrada => deps.midiInput;
+
+  /// Se a rodada vale para o aluno: grava tempo, relatório, histórico e recorde.
+  @protected
+  bool get valeParaOAluno => true;
+
+  /// O executor da rodada, como a subclasse quer que toque (aqui, como a fonte o mandou).
+  @protected
+  ScoreRound ajustar(ScoreRound round) => round;
+
+  /// Chamado logo depois de o executor começar a rodada.
+  @protected
+  void aoComecar(ScoreRoundRunner runner) {}
+
+  /// Chamado depois de a partitura mostrar os erros no fim da rodada.
+  @protected
+  void aoAcabar() {}
+
+  /// Chamado no começo de soltar a rodada (o executor, o player e a vista).
+  @protected
+  void aoSoltar() {}
+
+  /// Chamado no fechamento do Cubit, antes de soltar a rodada.
+  @protected
+  void aoFechar() {}
+
+  /// O veredito como a tela o mostra (aqui, o mesmo da rodada).
+  @protected
+  PassVerdict mostrado(PassVerdict verdict) => verdict;
+
   /// Para a rodada, com [message] no lugar da partitura.
-  void _falhar(String message) =>
-      _emitir(state.copyWith(loading: false, error: message));
+  @protected
+  void falhar(String message) =>
+      emitir(state.copyWith(loading: false, error: message));
 
   /// O andamento escolhido vale na rodada com tempo (começa no `pass.speed`). No
   /// modo espera não vale; no `hold` vale (ND04).
@@ -249,10 +330,10 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     if (mount.stale()) return;
     if (engine == null) {
       DiagLog.log('erro', 'exercício: não deu para abrir o som');
-      _falhar(kNoSoundText);
+      falhar(kNoSoundText);
       return;
     }
-    _engine = engine;
+    motorDaRodada = engine;
     final runner = await _novoExecutor(engine, round);
     await _carregarPartitura(runner, round, mount.widthPx);
     if (mount.stale()) {
@@ -281,8 +362,8 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
           'andamento ${round.speed}, pedido nº ${mount.token}',
     );
     _runner = runner;
-    // O detalhe deste executor é entregue uma vez (TC13).
-    _detalheEntregue = false;
+    // O detalhe deste executor é entregue uma vez; o de uma rodada que não vale nunca é (TC13).
+    _detalheEntregue = !valeParaOAluno;
     _player = player;
     _viewController = viewController;
     // Uma rodada que abre ouvindo (T17) só o faz na primeira vez: ao repetir,
@@ -301,7 +382,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     ScorePlayer player,
     bool listenFirst,
   ) async {
-    _emitir(
+    emitir(
       state.copyWith(
         loading: false,
         running: !waitsForKeyboard && !listenFirst,
@@ -347,7 +428,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
   ) async {
     final settings = deps.settings;
     return ScoreRoundRunner(
-      midiInput: deps.midiInput,
+      midiInput: entrada,
       engine: engine,
       renderer: deps.rendererFactory(),
       clock: deps.clock,
@@ -365,9 +446,11 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
       studentColor: settings.state.studentPartColor,
       onWaitTarget: (ms) => _player?.waitTarget = ms,
       onRewind: _onRewind,
+      onRecount: _onRecount,
       // Com tempo real, o metrônomo é o da barra (ligado por padrão); espera, sem.
       metronomeOn: round.mode == PlayMode.realtime && options.state.metronomeOn,
       pass: source.pass,
+      shownMeters: source.shownMeters,
     );
   }
 
@@ -375,18 +458,29 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
   /// repete, a partir de [startMs]. A partitura vai para lá; o aviso e o degrau são
   /// da `ExerciseRepeatLayer`.
   void _onRewind(int measureIndex, double startMs) {
-    if (!_vivo) return;
+    if (!vivo) return;
     final player = _player;
     if (player != null) rewindPlayerTo(player, startMs);
+  }
+
+  /// O clique virou (JZ08): a rodada conta de novo e segue de [startMs], e a
+  /// partitura espera a contagem como no começo.
+  void _onRecount(double startMs) {
+    final player = _player;
+    final runner = _runner;
+    if (!vivo || player == null || runner == null) return;
+    player.pause();
+    _follow(player, runner, startMs);
   }
 
   /// Começa a rodada já montada e espera o resultado: logo depois de montar (com
   /// teclado) ou no play. Um erro aqui vai para a tela, como o de montar.
   Future<void> _playRound(ScoreRoundRunner runner, ScorePlayer player) async {
-    final token = _roundToken;
-    bool stale() => !_vivo || token != _roundToken;
+    final token = roundToken;
+    bool stale() => !vivo || token != roundToken;
     try {
       final pending = runner.start();
+      aoComecar(runner);
       _follow(
         player,
         runner,
@@ -405,7 +499,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
       await finishRound(result);
     } on Object catch (e) {
       if (stale()) return;
-      _emitir(state.copyWith(loading: false, error: '$e'));
+      emitir(state.copyWith(loading: false, error: '$e'));
     }
   }
 
@@ -426,7 +520,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     final player = _player;
     if (runner == null || player == null) return;
     listen.parar();
-    _emitir(state.copyWith(running: true));
+    emitir(state.copyWith(running: true));
     unawaited(_playRound(runner, player));
   }
 
@@ -438,12 +532,12 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
       player,
       runner,
       startMs,
-      stillValid: () => _vivo && identical(player, _player),
+      stillValid: () => vivo && identical(player, _player),
     );
   }
 
   /// O fim da rodada: o resultado entra no histórico (exceto o parcial), o painel
-  /// aparece e a festa do fim roda.
+  /// aparece e a festa do fim roda, se a rodada vale para o aluno.
   Future<void> finishRound(RoundResult result) async {
     DiagLog.log(
       'exercicio',
@@ -454,32 +548,39 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     _followTimer = null;
     _player?.pause();
     _player?.cancelTurn();
+    // Uma rodada que não vale para o aluno não grava nada. Um único desvio aqui pula a
+    // fonte (`recordRound`: progresso, ouvido, nivelamento), o histórico, a emenda
+    // (`chainsNextRound`), o recorde e a festa (`celebrar`).
+    final vale = valeParaOAluno;
     final verdict = source.verdict([...state.history, result]);
-    final previousBest = source.bestPercent;
+    final previousBest = vale ? source.bestPercent : null;
     final runner = _runner;
     final errors = runner != null && runner.isLoaded
         ? runner.practice.state.wrongCount
         : null;
-    final token = _roundToken;
-    _entregarRodada(result);
-    await source.recordRound(result);
-    if (!_vivo) return;
-    // Um passo parcial (EX22: a mão esquerda, a direita) não é rodada: fica fora
-    // do histórico. Depois de gravar, para a fonte já ter avançado.
-    if (!result.partial) {
-      _emitir(state.copyWith(history: [...state.history, result]));
+    final token = roundToken;
+    if (vale) {
+      entregarRodada(result);
+      await source.recordRound(result);
+      if (!vivo) return;
+      // Um passo parcial (EX22: a mão esquerda, a direita) não é rodada: fica fora
+      // do histórico. Depois de gravar, para a fonte já ter avançado.
+      if (!result.partial) {
+        emitir(state.copyWith(history: [...state.history, result]));
+      }
+      // Outra rodada foi pedida enquanto a gravação corria ("Reiniciar"): o painel
+      // desta não entra por cima da nova.
+      if (token != roundToken) return;
+      if (source.chainsNextRound) {
+        // A pergunta de ouvido emenda na próxima leitura, sem painel.
+        unawaited(novaRodada(loadWidthOrDefault));
+        return;
+      }
     }
-    // Outra rodada foi pedida enquanto a gravação corria ("Reiniciar"): o painel
-    // desta não entra por cima da nova.
-    if (token != _roundToken) return;
-    if (source.chainsNextRound) {
-      unawaited(novaRodada(loadWidthOrDefault));
-      return;
-    }
-    _emitir(
+    emitir(
       state.copyWith(
         result: result,
-        verdict: verdict,
+        verdict: mostrado(verdict),
         errors: errors,
         previousBest: previousBest,
         running: false,
@@ -487,7 +588,8 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     );
     marcarCompassosDosMedidores(_runner, result);
     _showErrorsAtEnd();
-    await celebrar();
+    aoAcabar();
+    if (vale) await celebrar();
   }
 
   /// A rodada acabou ou saiu: a partitura mostra os compassos com erro, e a
@@ -543,7 +645,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     runner.cancel();
     // A rodada pode ser trocada enquanto o som abre: a escuta de um executor já
     // descartado tocaria por cima da rodada nova.
-    bool stale() => !_vivo || !identical(runner, _runner);
+    bool stale() => !vivo || !identical(runner, _runner);
     final engine = await deps.ensureEngine();
     if (stale() || engine == null) return;
     try {
@@ -560,7 +662,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
   void _afterListen() {
     listen.parar();
     final widthPx = _loadWidthPx;
-    if (widthPx != null && _vivo) {
+    if (widthPx != null && vivo) {
       unawaited(novaRodada(widthPx, repeat: repeatsAfterListen));
     }
   }
@@ -581,6 +683,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     final speed = hasTempo ? runner.scheduler.speed : 1.0;
     escuta.setSpeed(speed);
     escuta.beats = runner.scheduler.beats;
+    escuta.clickBeats = runner.scheduler.clickBeats;
     escuta.metronomeOn = runner.scheduler.metronomeOn;
     final range = exerciseRange(
       runner.timeline,
@@ -588,7 +691,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
       untilNextDownbeat: runner.round.untilNextDownbeat,
     ).range;
     final ms = ((range.endMs - range.startMs) / speed).ceil() + 500;
-    _emitir(state.copyWith(running: false));
+    emitir(state.copyWith(running: false));
     listen.comecar(escuta, ms: ms, aoAcabar: () => _acabouSozinha(ms));
     escuta.play(range.startMs);
     DiagLog.log(
@@ -602,7 +705,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
   }
 
   void _acabouSozinha(int ms) {
-    if (!_vivo) return;
+    if (!vivo) return;
     DiagLog.log(
       'exercicio',
       'a escuta acabou sozinha (passaram ${ms}ms): a partitura volta ao começo',
@@ -633,7 +736,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
       return;
     }
     final runner = _runner;
-    final engine = _engine;
+    final engine = motorDaRodada;
     if (runner == null || !runner.isLoaded || engine == null) return;
     acao('botão: ouvir o que toquei');
     listen.parar();
@@ -663,7 +766,7 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
       runner.pause();
       _player?.pause();
     }
-    _emitir(state.copyWith(serial: state.serial + 1));
+    emitir(state.copyWith(serial: state.serial + 1));
   }
 
   /// A partitura ganhou a caixa [widthPx] x [heightPx]: se mudou e a rodada está
@@ -688,31 +791,35 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
 
   /// Com o sink que grava o detalhe (TC13), a rodada sai com ids estáveis (a semente do
   /// Verovio), para o professor repintar a partitura pelos ids. Sem ele, fica como a fonte
-  /// mandou.
+  /// mandou; uma rodada que não vale para o aluno não grava nada.
   ScoreRound _comIdsEstaveis(ScoreRound round) =>
-      deps.timeSink.gravaRodadas ? round.copyWith(stableIds: true) : round;
+      deps.timeSink.gravaRodadas && valeParaOAluno
+      ? round.copyWith(stableIds: true)
+      : round;
 
-  /// A entrada de treino desta tela (os minutos).
-  ExerciseVisit? _beginVisit() => deps.timeSink.begin(
-    treino: source.trainingId,
-    exercicio: source.id,
-    notes: deps.midiInput.notes,
-  );
+  /// A entrada de treino desta tela (os minutos). Não se abre numa rodada que não vale
+  /// para o aluno (AV01): o tempo dela não é de treino de ninguém.
+  @protected
+  ExerciseVisit? beginVisit() => valeParaOAluno
+      ? deps.timeSink.begin(
+          treino: source.trainingId,
+          exercicio: source.id,
+          notes: deps.midiInput.notes,
+        )
+      : null;
 
   /// O fim de uma rodada vai ao [ExerciseTimeSink] da tela. O detalhe (TC13,
   /// `roundRecorded`) sai primeiro, também o da parcial e o da que não conta. O relatório
   /// (`roundFinished`) só vai para a rodada que conta: como no histórico, a parcial (um
-  /// passo da cadeia) não é rodada. Sai ANTES de `source.recordRound`: a fonte pode andar para o passo seguinte
+  /// passo da cadeia) não é rodada. Uma rodada que não vale para o aluno não grava nada
+  /// (AV01), então não chega aqui. Sai ANTES de `source.recordRound`: a fonte pode andar para o passo seguinte
   /// ao gravar a rodada, e a rodada que fecha um passo tem de levar o passo dela
   /// (TC07: a rotina conta pelo passo do item).
-  void _entregarRodada(RoundResult result) {
+  @protected
+  void entregarRodada(RoundResult result) {
+    if (!valeParaOAluno) return;
     deps.timeSink.roundRecorded(
-      detalheDaRodada(
-        runner: _runner,
-        treino: source.trainingId,
-        exercicio: source.id,
-        resultado: result,
-      ),
+      detalheDaRodada(runner: _runner, fonte: source, resultado: result),
     );
     _detalheEntregue = true;
     if (result.partial) return;
@@ -722,24 +829,22 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
         exercicio: source.id,
         resultado: result,
         errosPorCompasso: _errosPorCompasso(result),
+        aprovada: source.aprovada(result),
       ),
     );
   }
 
-  /// A rodada que o aluno deixou no meio (sair, "Reiniciar",
-  /// "Ouvir antes") entrega o que tocou, como interrompida e sem resultado (TC13).
-  /// Só uma vez por executor, e só se ele já deu algum veredito.
+  /// A rodada que o aluno deixou no meio (sair, "Reiniciar", trocar quem toca, "Ouvir
+  /// antes") entrega o que tocou, como interrompida e sem resultado (TC13). Só uma vez por
+  /// executor, e só se ele já deu algum veredito. O executor de uma rodada que não vale
+  /// vem com `_detalheEntregue` verdadeiro, então nunca entra aqui.
   void _entregarInterrompida() {
     final executor = _runner;
     if (_detalheEntregue || executor == null || !executor.isLoaded) return;
     if (!executor.practice.hasVerdicts) return;
     _detalheEntregue = true;
     deps.timeSink.roundRecorded(
-      detalheDaRodada(
-        runner: executor,
-        treino: source.trainingId,
-        exercicio: source.id,
-      ),
+      detalheDaRodada(runner: executor, fonte: source),
     );
   }
 
@@ -766,9 +871,13 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
   }
 
   void _onKeyboardChanged() {
-    if (!_vivo || state.startedRound) return;
+    if (!vivo || state.startedRound) return;
     if (gated) return;
-    _emitir(state.copyWith(startedRound: true));
+    emitir(state.copyWith(startedRound: true));
+    if (isQuestion) {
+      unawaited(novaRodada(kDefaultPaperWidthPx));
+      return;
+    }
     // A largura pode já ser conhecida (porta de teclado aberta depois da primeira
     // medição): aí a rodada começa sem esperar outro layout.
     final widthPx = _loadWidthPx;
@@ -777,7 +886,9 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
 
   /// Solta a rodada: o executor, o player, a vista, a grade e o motorista. Não emite
   /// (quem chama emite o estado novo logo depois).
-  void _soltarRodada() {
+  @protected
+  void soltarRodada() {
+    aoSoltar();
     listen.pararGravacao();
     _followTimer?.cancel();
     _followTimer = null;
@@ -870,8 +981,10 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     };
   }
 
-  void _emitir(ExerciseRoundState novo) {
-    if (!_vivo) return;
+  /// Emite o estado novo, se o Cubit ainda está vivo.
+  @protected
+  void emitir(ExerciseRoundState novo) {
+    if (!vivo) return;
     emit(novo);
   }
 
@@ -883,8 +996,9 @@ class ExerciseRoundCubit extends Cubit<ExerciseRoundState> {
     _diagOffState?.call();
     _diagOffXml?.call();
     _entregarInterrompida();
-    _visit?.end();
-    _soltarRodada();
+    visit?.end();
+    aoFechar();
+    soltarRodada();
     return super.close();
   }
 }

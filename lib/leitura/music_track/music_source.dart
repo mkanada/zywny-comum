@@ -49,7 +49,7 @@ import '../course/exercise/course_use.dart';
 import '../course/exercise/score_round.dart';
 import '../course/exercise/pass_check.dart';
 import '../course/exercise/score_measures.dart';
-import '../course/ui/course_flow.dart';
+import '../course/ui/exercise_deps.dart';
 import '../course/ui/exercise_screen.dart';
 import '../course/ui/exercise_source.dart';
 import '../music_reading/music_reading.dart';
@@ -135,7 +135,7 @@ class MusicTrainingSource extends ExerciseSource {
 
   /// As dependências da tela (o som da explicação da primeira vez). Sem elas, a
   /// explicação não aparece (os testes que não são dela).
-  final CourseScreenDeps? deps;
+  final ExerciseDeps? deps;
 
   /// A música do item.
   final MusicSummary summary;
@@ -543,7 +543,7 @@ class MusicTrainingSource extends ExerciseSource {
 /// O que a tela de uma etapa usa: as dependências do exercício, a conta das camadas
 /// feitas, o catálogo e para onde vai o "Escolher outra música" do parabéns.
 typedef MusicItemDeps = ({
-  CourseScreenDeps deps,
+  ExerciseDeps deps,
   MusicLayersStore store,
   MusicCatalog catalog,
   void Function(BuildContext context)? onOtherSong,

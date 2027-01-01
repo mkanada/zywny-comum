@@ -3,3 +3,7 @@
 #
 # Os demorados (uns 8 s ou mais): num grupo, rodariam um depois do outro num núcleo só.
 test/leitura/music_track/music_pianist_test.dart
+#
+# O que não convive com outros: um teste dele trava se o binding do Flutter já foi
+# iniciado no processo.
+test/leitura/course/ui/exercise/exercise_round_cubit_test.dart
