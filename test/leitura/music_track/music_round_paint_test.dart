@@ -15,7 +15,7 @@ import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
 import 'package:zywny_comum/leitura/course/ui/student_part_colors.dart';
 import 'package:zywny_comum/leitura/music_reading/music_song_plan.dart';
 
-import '../music_reading/music_toolkit.dart';
+import 'package:zywny_comum/leitura/music_reading/music_toolkit.dart';
 
 import 'package:zywny_comum/leitura/music_track/music_logical_measures.dart';
 import 'package:zywny_comum/leitura/music_track/music_item.dart';

@@ -9,11 +9,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
+import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
 import 'package:zywny_comum/leitura/music_reading/music_meter.dart';
 import 'package:zywny_comum/leitura/music_reading/music_song_plan.dart';
-
-import 'music_toolkit.dart';
-
+import 'package:zywny_comum/leitura/music_reading/music_toolkit.dart';
 import 'package:zywny_comum/leitura/music_reading/music_verovio.dart';
 import 'package:zywny_comum/leitura/music_track/music_logical_measures.dart';
 import 'package:zywny_comum/trail/trail_path.dart';
@@ -165,11 +164,11 @@ void main() {
   );
 
   test(
-    'corte: o filtro 1 recusa (duas raras), e não há plano',
+    'corte: duas raras não recusam, e há plano',
     skip: musicVerovioSkip,
     () async {
       final (:plan, timeline: _) = await _planOf('corte');
-      expect(plan, isNull);
+      expect(plan!.sectionsFor(kMusicFreeLevel), isNotEmpty);
     },
   );
 

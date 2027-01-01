@@ -5,9 +5,11 @@
 // acidentes, extensão e fim não recusam mais a música: o aluno escolhe qualquer
 // música da coleção, e o treino pede o que ela tem (LP23.1). O que o filtro 1 ainda
 // recusa:
-// - o arquivo que o Verovio não lê ou que não tem melodia nem baixo (`voices`);
-// - a música fora de alcance (o corte, LP23: duas ou mais dificuldades raras, de
-//   `music_demands.dart`), `reach`;
+// - o arquivo que o Verovio não lê ou que não tem melodia (`voices`). A falta do
+//   baixo não recusa: a camada do baixo fica fechada (`MusicSummary.bassBlock`);
+// - o corte do LP23 (duas ou mais dificuldades raras) saiu (25/12/2026, decisão do
+//   autor): toda música fica disponível, e a lista só mostra o nível aproximado
+//   (`musicLevelOf`). As raras (`musicRaresOf`) seguem no resumo e no relatório;
 // - a apojatura e o ornamento não recusam (LP23, decisão B): a nota que leva o
 //   trinado, o mordente ou o grupeto não se cobra na rodada (`freeNotes`); a
 //   apojatura não é da parte do aluno (LM04), então o app a toca (`appIdsFor`);
@@ -17,7 +19,7 @@
 // Decisões deste passo:
 // - uma recusa por problema, com o primeiro compasso em que ele aparece;
 // - a velocidade, os acidentes e a extensão continuam medidos (`musicMelodySpeed`,
-//   `musicAccidentalCount`, `musicMelodyRange`): o corte e o relatório os usam;
+//   `musicAccidentalCount`, `musicMelodyRange`): as raras e o relatório os usam;
 // - um evento de acorde é um evento com mais de uma nota (ataque ou
 //   continuação de ligadura); a conta do acorde é a das notas do evento;
 // - acidente é o `alter` da nota diferente do que a armadura dá ao passo dela;
@@ -25,7 +27,6 @@
 //   classe de altura, como manda o LM00).
 import 'dart:math';
 
-import 'music_demands.dart';
 import 'music_key.dart';
 import 'music_limits.dart';
 import 'music_parts.dart';
@@ -35,11 +36,8 @@ import 'music_timemap.dart';
 /// As regras do filtro 1 (LP23.2: só as que ainda recusam; LP23, decisão B: a
 /// apojatura e o ornamento deixaram de recusar).
 enum MusicRule {
-  /// A pauta de sol ou a de fá não tem nota com ataque.
+  /// A pauta de sol não tem nota com ataque.
   voices,
-
-  /// O corte: duas ou mais dificuldades raras (LP23, `musicOutOfReach`).
-  reach,
 }
 
 /// Uma recusa: a regra e o que a partitura tem, em português, para o resumo e
@@ -73,22 +71,11 @@ const int _semitonesPerOctave = 12;
 /// O nome de uma classe de altura (0 = dó … 11 = si), com ♯ e ♭ como o app mostra.
 String musicPcName(int pc) => _pcNames[pc % _pcNames.length];
 
-/// As regras de notação do filtro 1 (LP23.2). Vazio = passa.
-List<MusicRejection> musicFilter1Notation(MusicPiece piece, MusicParts parts) =>
-    _voices(piece, parts);
-
-// Vozes: a melodia é a nota mais alta da pauta de sol e o baixo, a mais baixa
-// da pauta de fá (acorde e duas vozes não recusam: `musicParts`); só recusa
-// pauta sem nota com ataque.
-List<MusicRejection> _voices(MusicPiece piece, MusicParts parts) {
-  final rejections = <MusicRejection>[];
-  if (!parts.melody.any((event) => event.attack)) {
-    rejections.add(const MusicRejection(MusicRule.voices, 'sem melodia'));
-  }
-  if (!parts.bass.any((event) => event.attack)) {
-    rejections.add(const MusicRejection(MusicRule.voices, 'sem baixo'));
-  }
-  return rejections;
+/// O filtro 1: só recusa a pauta de sol sem nota com ataque. Vazio = passa. A melodia
+/// é a nota mais alta da pauta de sol (acorde e duas vozes não recusam: `musicParts`).
+List<MusicRejection> musicFilter1(MusicParts parts) {
+  if (parts.melody.any((event) => event.attack)) return const [];
+  return const [MusicRejection(MusicRule.voices, 'sem melodia')];
 }
 
 // --- LM07: a medida da leitura (velocidade, acidentes, extensão, linhas) ---
@@ -203,32 +190,6 @@ int musicMaxLedgerLines(MusicParts parts) {
     most = max(most, musicLedgerLines(diatonic, note.staff));
   }
   return most;
-}
-
-/// O filtro 1 inteiro (LP23.2): as recusas de notação e o corte. Vazio = passa.
-/// O corte usa as raras de `musicRaresOf` (LP23.1); a velocidade, os acidentes e
-/// a extensão entram nelas.
-List<MusicRejection> musicFilter1(
-  MusicPiece piece,
-  MusicParts parts,
-  MusicKey key,
-  MusicTimes times,
-) => [
-  ...musicFilter1Notation(piece, parts),
-  ..._reach(musicRaresOf(piece, parts, key, times)),
-];
-
-/// O corte: a música com duas ou mais raras não entra (LP23, `musicOutOfReach`).
-/// O detalhe são as raras, uma por categoria ("quiáltera (compasso 3) e fórmula
-/// 5/8").
-List<MusicRejection> _reach(List<MusicRareFound> rares) {
-  if (!musicOutOfReach(rares)) return const [];
-  return [
-    MusicRejection(
-      MusicRule.reach,
-      rares.map((rare) => rare.detail).join(' e '),
-    ),
-  ];
 }
 
 /// As notas da melodia, na ordem dos eventos (só as com altura).

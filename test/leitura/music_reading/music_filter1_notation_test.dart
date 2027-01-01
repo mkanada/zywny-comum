@@ -17,7 +17,7 @@ List<MusicRejection> _filter(
 }) {
   final piece = musicOfFixture(name).piece;
   final parts = musicParts(piece, choice: choice);
-  return musicFilter1Notation(piece, parts);
+  return musicFilter1(parts);
 }
 
 Iterable<MusicRejection> _rule(
@@ -98,7 +98,7 @@ void main() {
       meters: const ['4/4'],
     );
     final parts = musicParts(piece);
-    expect(musicFilter1Notation(piece, parts), isEmpty);
+    expect(musicFilter1(parts), isEmpty);
     expect(parts.melody.expand((event) => event.notes).map((n) => n.id), [
       'n',
     ], reason: 'a apojatura não é evento da melodia (LM04)');

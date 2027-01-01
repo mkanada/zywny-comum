@@ -10,12 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:zywny_comum/leitura/music_reading/music_filter1.dart';
 import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
 import 'package:zywny_comum/leitura/music_reading/music_song_plan.dart';
 import 'package:zywny_comum/leitura/music_reading/music_summary.dart';
 
-import '../music_reading/music_toolkit.dart';
+import 'package:zywny_comum/leitura/music_reading/music_toolkit.dart';
 
 import 'package:zywny_comum/leitura/music_reading/music_verovio.dart';
 import 'package:zywny_comum/leitura/music_track/music_catalog.dart';
@@ -322,12 +321,8 @@ void main() {
       expect(menor.firstLevel, 1);
 
       final corte = _named(list, 'corte.musicxml');
-      expect(corte.passes, isFalse);
-      expect(corte.error, isNull);
-      expect(
-        corte.rejections.map((r) => r.rule),
-        contains(MusicRule.reach.name),
-      );
+      expect(corte.passes, isTrue, reason: 'duas raras não tiram a música');
+      expect(corte.rares, hasLength(2));
 
       final quebrado = _named(list, 'quebrado.musicxml');
       expect(quebrado.error, isNotNull);
@@ -514,8 +509,11 @@ void main() {
         reason: 'a numeração sai de uma renderização',
       );
 
-      // A recusa e a música que não existe não têm plano.
-      expect(await catalog.planOf(musicHash(_fixtureBytes('corte'))), isNull);
+      // A música com duas raras também tem plano; a que não existe, não.
+      expect(
+        await catalog.planOf(musicHash(_fixtureBytes('corte'))),
+        isNotNull,
+      );
       expect(await catalog.planOf('0' * 40), isNull);
     });
   }, skip: musicVerovioSkip);
@@ -658,7 +656,7 @@ void main() {
 
     test('a versão do medidor subiu (o resumo guarda o acompanhamento '
         'escrito) e o campo vai e volta no JSON', () {
-      expect(kMusicMeterVersion, 15);
+      expect(kMusicMeterVersion, 16);
       final written = MusicSummary.fromJson({
         ..._handmade.toJson(),
         'wa': true,
@@ -753,24 +751,21 @@ void main() {
         expect(musicHasWrittenAccompaniment(plan.piece), isTrue);
 
         expect(nua.hasWrittenAccompaniment, isFalse);
-        // Sem cifras e sem acompanhamento escrito não há mão esquerda nenhuma:
-        // o filtro 1 já recusava a música sem baixo (`voices`), antes das
-        // camadas; o motivo vai para "Não servem", sem erro.
+        // Sem cifras e sem acompanhamento escrito não há mão esquerda nenhuma: a
+        // música tem só a camada da melodia, e ela toca.
         expect(nua.error, isNull);
-        expect(nua.passes, isFalse);
-        expect(nua.rejections.map((r) => r.rule), ['voices']);
+        expect(nua.passes, isTrue);
         expect(nua.bassBlock, musicNoBassBlock);
         expect(musicItemLayersOf(nua), [MusicItemLayer.melody]);
-        expect(
-          await catalog.planOf(nua.hash, layer: MusicItemLayer.all),
-          isNull,
-        );
+        final melody = (await catalog.planOf(nua.hash))!;
+        expect(melody.sectionsFor(kMusicFreeLevel), isNotEmpty);
+        expect(melody.studentIdsOf(0, kMusicFreeLevel), isNotEmpty);
       },
     );
 
     test(
       'sem o MEI do Verovio (a Web): a folha de melodia e cifras não ganha mão '
-      'esquerda (nem o baixo), e fica de fora com o motivo, sem erro; a música '
+      'esquerda (nem o baixo), mas a melodia toca; a música '
       'com acompanhamento escrito toca o original',
       skip: musicVerovioSkip,
       () async {
@@ -782,11 +777,16 @@ void main() {
         final folha = _named(list, 'folha.musicxml');
         expect(folha.error, isNull);
         expect(folha.bassBlock, musicNoBassBlock);
-        expect(folha.rejections.map((r) => r.rule), ['voices']);
+        expect(folha.passes, isTrue);
         expect(musicItemLayersOf(folha), [MusicItemLayer.melody]);
+        final everything = (await catalog.planOf(
+          folha.hash,
+          layer: MusicItemLayer.all,
+        ))!;
         expect(
-          await catalog.planOf(folha.hash, layer: MusicItemLayer.all),
-          isNull,
+          musicHasWrittenAccompaniment(everything.piece),
+          isFalse,
+          reason: 'a rodada de todas as notas a recusa',
         );
         expect(
           MusicItemRefusal.noWrittenAccompaniment.text,

@@ -1,7 +1,7 @@
 // LM07 e LP23.2: a medida da leitura (velocidade, acidentes, extensão) e o filtro
 // 1 inteiro, nas partituras de teste (a música e o tempo vêm do Verovio) e em peças
-// montadas à mão. Desde o LP23.2 o filtro 1 recusa só o corte (duas ou mais raras,
-// `reach`): velocidade, extensão e acidentes são raras, não recusas.
+// montadas à mão. O filtro 1 só recusa a música sem melodia: as raras (velocidade,
+// extensão, acidentes, quiáltera, fórmula) não recusam, nem várias juntas.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zywny_comum/leitura/music_reading/music_demands.dart';
@@ -94,7 +94,7 @@ void main() {
     expect(musicAccidentalCount(song.parts, song.key), 0);
     expect(musicMelodyRange(song.parts), 5, reason: 'dó4 a sol4');
     expect(musicMaxLedgerLines(song.parts), 1);
-    expect(musicFilter1(song.piece, song.parts, song.key, song.times), isEmpty);
+    expect(musicFilter1(song.parts), isEmpty);
   }, skip: musicVerovioSkip);
 
   test('ode corrida (tstamp / 2): recusa de velocidade', () {
@@ -119,7 +119,7 @@ void main() {
         .map((rare) => rare.detail);
     expect(speedDetails, hasLength(1));
     expect(speedDetails.single, startsWith('3,33 notas por segundo'));
-    expect(musicFilter1(song.piece, song.parts, song.key, song.times), isEmpty);
+    expect(musicFilter1(song.parts), isEmpty);
   }, skip: musicVerovioSkip);
 
   test('intro.mei (sol maior, sem transpor): um acidente, o dó♯', () {
@@ -131,31 +131,23 @@ void main() {
   test('menor.t5: o sol♯ (sensível) não conta; sem recusa', () {
     final song = _load('menor.t5');
     expect(musicAccidentalCount(song.parts, song.key), 0);
-    expect(musicFilter1(song.piece, song.parts, song.key, song.times), isEmpty);
+    expect(musicFilter1(song.parts), isEmpty);
   }, skip: musicVerovioSkip);
 
   test('recusa.mei: o trinado e a fórmula não recusam (decisão B)', () {
     final song = _load('recusa');
-    final rejections = musicFilter1(
-      song.piece,
-      song.parts,
-      song.key,
-      song.times,
-    );
+    final rejections = musicFilter1(song.parts);
     expect(rejections, isEmpty);
   }, skip: musicVerovioSkip);
 
-  test('corte.mei: a fórmula 5/8 e a modulação são as duas raras', () {
+  test('corte.mei: duas raras (fórmula 5/8 e modulação) não recusam', () {
     final song = _load('corte');
-    final rejections = musicFilter1(
-      song.piece,
-      song.parts,
-      song.key,
-      song.times,
-    );
-    expect(rejections.map((r) => r.rule), [MusicRule.reach]);
-    expect(rejections.single.detail, contains('compasso 5/8'));
-    expect(rejections.single.detail, contains('muda de armadura'));
+    final rares = musicRaresOf(song.piece, song.parts, song.key, song.times);
+    expect(rares.map((r) => r.detail), [
+      contains('muda de armadura'),
+      contains('compasso 5/8'),
+    ]);
+    expect(musicFilter1(song.parts), isEmpty);
   }, skip: musicVerovioSkip);
 
   group('peças montadas à mão', () {
@@ -216,78 +208,18 @@ void main() {
       final rares = musicRaresOf(piece, parts, key, times);
       expect(rares.map((r) => r.rare), [MusicRare.range]);
       expect(rares.single.detail, 'extensão de 17 graus');
-      expect(musicFilter1(piece, parts, key, times), isEmpty);
+      expect(musicFilter1(parts), isEmpty);
       expect(musicMaxLedgerLines(parts), 3, reason: 'as linhas não recusam');
     });
 
-    test(
-      'o corte: uma quiáltera passa; a quiáltera com troca de armadura, não',
-      () {
-        final times = MusicTimes(
-          startMs: const {},
-          endMs: const {},
-          tempoBpm: 60,
-        );
-        final key = MusicKey(0, minor: false);
-        MusicPiece withTuplet({int keyChanges = 0}) => MusicPiece(
-          measures: const [
-            MusicMeasure(label: '1', start: 0, length: 4, meter: '4/4'),
-            MusicMeasure(label: '2', start: 4, length: 4, meter: '4/4'),
-          ],
-          notes: const [
-            MusicNote(
-              id: 'baixo',
-              measure: 0,
-              staff: 2,
-              layer: 1,
-              onset: 0,
-              length: 4,
-              dur: 4,
-              step: 0,
-              octave: 2,
-            ),
-            MusicNote(
-              id: 'q',
-              measure: 0,
-              staff: 1,
-              layer: 1,
-              onset: 0,
-              length: 1,
-              dur: 8,
-              step: 0,
-              octave: 4,
-              tuplet: true,
-            ),
-            MusicNote(
-              id: 'm',
-              measure: 1,
-              staff: 1,
-              layer: 1,
-              onset: 4,
-              length: 4,
-              dur: 4,
-              step: 2,
-              octave: 4,
-            ),
-          ],
-          keyFifths: 0,
-          keyChanges: keyChanges,
-          meters: const ['4/4'],
-        );
+    test('sem baixo não recusa; sem melodia, sim', () {
+      final treble = musicParts(
+        _pieceOf([_note(step: 0, octave: 4, onset: 0)]),
+      );
+      expect(musicFilter1(treble), isEmpty);
 
-        final one = withTuplet();
-        final onePart = musicParts(one);
-        expect(musicFilter1(one, onePart, key, times), isEmpty);
-
-        final two = withTuplet(keyChanges: 1);
-        final twoParts = musicParts(two);
-        final rejections = musicFilter1(two, twoParts, key, times);
-        expect(rejections.map((r) => r.rule), [MusicRule.reach]);
-        expect(
-          rejections.single.detail,
-          'quiáltera (compasso 1) e muda de armadura',
-        );
-      },
-    );
+      final empty = musicFilter1(musicParts(_pieceOf(const [])));
+      expect(empty.map((r) => r.rule), [MusicRule.voices]);
+    });
   });
 }

@@ -4,6 +4,7 @@
 // espera e a fração. O aluno de cada peça é o do LM11 (`musicStudentRuns`).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zywny_comum/leitura/music_reading/music_filter3.dart';
+import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
 import 'package:zywny_comum/leitura/music_reading/music_meter.dart';
 import 'package:zywny_comum/leitura/music_reading/music_parts.dart';
 import 'package:zywny_comum/leitura/music_reading/music_piece.dart';
@@ -96,13 +97,13 @@ void main() {
     expect(m2.runs.where((run) => run.finalTonic), hasLength(1));
   }, skip: musicVerovioSkip);
 
-  test('corte: não passa no filtro 1, não tem trecho nem nível', () {
+  test('corte: duas raras, e passa no filtro 1, com todo trecho no livre', () {
     final measure = musicMeasure(_piece('corte'), _times('corte'));
-    expect(measure.passesFilter1, isFalse);
-    expect(measure.filter1, isNotEmpty);
-    expect(measure.sections, isEmpty);
-    expect(measure.firstLevel, isNull);
-    expect(measure.wholeLevel, isNull);
+    expect(measure.passesFilter1, isTrue);
+    expect(measure.sections, isNotEmpty);
+    for (final section in measure.sections) {
+      expect(section.byLevel[kMusicFreeLevel]!.passed, isTrue);
+    }
   }, skip: musicVerovioSkip);
 
   test('espera: no M3 o aluno fica 5 compassos sem tocar (do 2.º ao 6.º)', () {
@@ -120,6 +121,8 @@ void main() {
       m2.shortfalls.single.detail,
       '5 compassos sem tocar (compassos 2–6)',
     );
+    // No nível livre (o da trilha) a espera não tira o trecho.
+    expect(_levelOf(measure, kMusicFreeLevel).passed, isTrue);
   });
 
   test(

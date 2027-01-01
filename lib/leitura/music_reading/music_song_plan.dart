@@ -19,7 +19,6 @@
 //   lógico), então o mapa pode repetir um número de um compasso para o seguinte.
 import 'package:meta/meta.dart';
 
-import 'music_filter1.dart';
 import 'music_limits.dart';
 import 'music_meter.dart';
 import 'music_parts.dart';
@@ -102,10 +101,13 @@ class MusicSongPlan {
 
   /// Se há a etapa "a música inteira" no nível: mais de um trecho e todos
   /// servem nele (LP00, decisão 5). Confere o nível pedido, não o menor: o filtro
-  /// 3 não é monotônico.
-  bool hasWhole(int level) =>
-      sections.length > 1 &&
-      sections.every((section) => section.byLevel[level]?.passed ?? false);
+  /// 3 não é monotônico. No nível livre basta um trecho servir: um solo da mão
+  /// esquerda no meio não tira a música inteira do aluno.
+  bool hasWhole(int level) {
+    if (sections.length < 2) return false;
+    final serving = sectionsFor(level).length;
+    return level == kMusicFreeLevel ? serving > 0 : serving == sections.length;
+  }
 
   /// Os trechos do aluno do trecho [i] no nível (o 100%), na camada [layer]. A
   /// melodia é o que o nível dá; a camada do baixo (LP23.9a) põe, além dela, a
@@ -189,23 +191,13 @@ bool musicHasWrittenAccompaniment(MusicPiece piece) =>
 /// `ScoreMusicReader` com `transpose` e `xmlIdSeed: 1`) e da numeração da rodada
 /// [logicalOf] (`logicalMeasureNumbers`). `null` se o filtro 1 recusa a música,
 /// ou se a numeração não liga todos os compassos da peça (ver o arquivo).
-///
-/// [allowed] são as regras do filtro 1 que o plano não recusa (AC07: a partitura de
-/// melodia e cifra não tem baixo escrito, então a regra `voices` não se aplica a
-/// ela; o corte e as outras valem).
 MusicSongPlan? musicSongPlan({
   required MusicVerovio source,
   required Map<String, int> logicalOf,
   MusicPartChoice choice = const MusicPartChoice(),
-  Set<MusicRule> allowed = const {},
 }) {
   final read = readMusic(source);
-  final measurement = musicMeasure(
-    read.piece,
-    read.times,
-    choice: choice,
-    allowed: allowed,
-  );
+  final measurement = musicMeasure(read.piece, read.times, choice: choice);
   if (!measurement.passesFilter1) return null;
   if (musicNumberingRefusal(read.piece, logicalOf) != null) return null;
   return MusicSongPlan._(

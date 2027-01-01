@@ -96,14 +96,11 @@ MusicMeasurement musicMeasure(
   MusicPiece piece,
   MusicTimes times, {
   MusicPartChoice choice = const MusicPartChoice(),
-  Set<MusicRule> allowed = const {},
 }) {
   final parts = musicParts(piece, choice: choice);
   final key = musicKeyOf(piece, parts);
-  final rejections = musicFilter1(piece, parts, key, times);
-  // As regras de [allowed] não recusam (a partitura de melodia e cifra não tem
-  // baixo escrito); as outras, sim, e então a medida não tem trechos.
-  if (rejections.any((rejection) => !allowed.contains(rejection.rule))) {
+  final rejections = musicFilter1(parts);
+  if (rejections.isNotEmpty) {
     return MusicMeasurement(key: key, filter1: rejections, sections: const []);
   }
   final sections = [

@@ -50,8 +50,10 @@ import 'music_verovio.dart';
 /// a camada de todas as notas usa o original ou a mão esquerda gerada pelas
 /// cifras) e com a pauta de fá que o MEI derivado ganha quando o original tem uma
 /// pauta só: o resumo de antes não tem o campo, e a música de uma pauta com
-/// cifras deixa de ter o baixo fechado.
-const kMusicMeterVersion = 15;
+/// cifras deixa de ter o baixo fechado. Subiu para 16 (25/12/2026) sem o corte, sem a
+/// recusa da música sem baixo e com o nível livre que aceita todo trecho com nota do
+/// aluno: o resumo de antes ainda traz as recusas.
+const kMusicMeterVersion = 16;
 
 /// Uma linha que pode ser a melodia ou o baixo (para o aluno escolher).
 class MusicLineInfo {
@@ -200,7 +202,7 @@ class MusicSummary {
   /// As linhas (pauta, voz) com ataque, da peça já transposta.
   final List<MusicLineInfo> lines;
 
-  /// As dificuldades raras da música (LP23, o corte); vazio se não tem nenhuma.
+  /// As dificuldades raras da música (LP23); vazio se não tem nenhuma.
   final List<MusicRareFound> rares;
 
   /// Os itens que a melodia pede (LP23.1), sem os ids do Verovio (que só valem na
@@ -235,9 +237,6 @@ class MusicSummary {
 
   /// A música passa no filtro 1 e não deu erro.
   bool get passes => error == null && rejections.isEmpty;
-
-  /// A música está fora de alcance pelo corte (LP23): duas ou mais raras.
-  bool get outOfReach => musicOutOfReach(rares);
 
   /// O resumo com mais uma recusa (a da numeração, LP10): a música não passa e
   /// o motivo fica para a tela. Refaz o resumo pelo JSON (como o catálogo ao

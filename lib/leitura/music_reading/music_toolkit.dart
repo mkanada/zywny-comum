@@ -5,7 +5,7 @@ import 'dart:convert';
 
 import 'package:verovio/verovio.dart';
 
-import 'package:zywny_comum/leitura/music_reading/music_verovio.dart';
+import 'music_verovio.dart';
 
 /// O `VerovioToolkit` com uma música carregada, visto pelo medidor.
 class ToolkitMusicVerovio implements MusicVerovio {

@@ -5,7 +5,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import '../../music_reading/music_toolkit.dart';
+import 'package:zywny_comum/leitura/music_reading/music_toolkit.dart';
 
 import 'package:zywny_comum/leitura/music_reading/music_verovio.dart';
 import 'package:zywny_comum/render/score_music_reader.dart';

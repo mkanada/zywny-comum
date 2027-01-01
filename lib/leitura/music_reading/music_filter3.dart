@@ -102,12 +102,15 @@ MusicFilter3 musicFilter3(
   final maxWait = waits.isEmpty
       ? 0.0
       : waits.map((wait) => wait.quarters / perMeasure).reduce(max);
+  // No nível livre toda música fica disponível: o trecho só não serve sem nenhuma
+  // nota do aluno (a espera longa não o tira).
+  final free = level == kMusicFreeLevel;
   final shortfalls = <MusicShortfall?>[
-    _runsShortfall(runs, share),
-    _shareShortfall(share),
-    if (level >= kMusicEndingFromLevel)
+    if (!free || runs.isEmpty) _runsShortfall(runs, share),
+    if (!free) _shareShortfall(share),
+    if (!free && level >= kMusicEndingFromLevel)
       _endingShortfall(piece, parts, section, runs),
-    _waitShortfall(piece, section, waits),
+    if (!free) _waitShortfall(piece, section, waits),
   ].whereType<MusicShortfall>().toList();
   return MusicFilter3(runs, shortfalls, share: share, maxWait: maxWait);
 }

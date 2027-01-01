@@ -1,5 +1,5 @@
-// LP23.1: o que a música pede (`musicDemandsOf`), as dificuldades raras e o corte
-// (`musicRaresOf`, `musicOutOfReach`), nas partituras escritas aqui (MEI, que o
+// LP23.1: o que a música pede (`musicDemandsOf`), as dificuldades raras
+// (`musicRaresOf`), nas partituras escritas aqui (MEI, que o
 // Verovio lê como qualquer outra). Os números de compasso são os índices de
 // `MusicPiece.measures`.
 import 'package:flutter_test/flutter_test.dart';
@@ -93,7 +93,6 @@ void main() {
       final rares = musicRaresOf(m.piece, m.parts, m.key, m.times);
       expect([for (final r in rares) r.rare], [MusicRare.tuplet]);
       expect(rares.single.detail, 'quiáltera (compasso 1)');
-      expect(musicOutOfReach(rares), isFalse);
     }, skip: musicVerovioSkip);
 
     test('3/4 e 6/8 não são raras; 5/8 é', () {
@@ -193,7 +192,6 @@ void main() {
         rares.single.detail,
         'muda de armadura; 4 notas alteradas diferentes',
       );
-      expect(musicOutOfReach(rares), isFalse);
     }, skip: musicVerovioSkip);
 
     test('a mesma alteração em outra oitava conta uma nota só', () {
@@ -213,7 +211,7 @@ void main() {
       expect(_rares(mei), isEmpty);
     }, skip: musicVerovioSkip);
 
-    test('o corte: duas raras (quiáltera e 5/8) tiram a música de alcance', () {
+    test('duas raras: quiáltera e 5/8', () {
       final mei = minimalMei(
         meter: '<meterSig count="5" unit="8"/>',
         measures: _measure(
@@ -229,33 +227,27 @@ void main() {
         [for (final r in rares) r.rare],
         [MusicRare.tuplet, MusicRare.meter],
       );
-      expect(musicOutOfReach(rares), isTrue);
     }, skip: musicVerovioSkip);
 
-    test(
-      'o corte com modulação e quiáltera: duas raras, e fora de alcance',
-      () {
-        final mei = minimalMei(
-          measures:
-              '<measure n="1"><staff n="1"><layer n="1">'
-              '<tuplet num="3" numbase="2">'
-              '${_note('t1', 28)}${_note('t2', 30)}${_note('t3', 32)}'
-              '</tuplet><rest xml:id="r" dur="2"/>'
-              '</layer></staff></measure>'
-              '<measure n="2"><staff n="1"><layer n="1">'
-              '<keySig sig="2s"/>${_note('k1', 31, accid: 's', dur: '1')}'
-              '</layer></staff></measure>',
-        );
-        final m = _music(mei);
-        final rares = musicRaresOf(m.piece, m.parts, m.key, m.times);
-        expect(
-          [for (final r in rares) r.rare],
-          [MusicRare.tuplet, MusicRare.chromatic],
-        );
-        expect(musicOutOfReach(rares), isTrue);
-      },
-      skip: musicVerovioSkip,
-    );
+    test('duas raras: modulação e quiáltera', () {
+      final mei = minimalMei(
+        measures:
+            '<measure n="1"><staff n="1"><layer n="1">'
+            '<tuplet num="3" numbase="2">'
+            '${_note('t1', 28)}${_note('t2', 30)}${_note('t3', 32)}'
+            '</tuplet><rest xml:id="r" dur="2"/>'
+            '</layer></staff></measure>'
+            '<measure n="2"><staff n="1"><layer n="1">'
+            '<keySig sig="2s"/>${_note('k1', 31, accid: 's', dur: '1')}'
+            '</layer></staff></measure>',
+      );
+      final m = _music(mei);
+      final rares = musicRaresOf(m.piece, m.parts, m.key, m.times);
+      expect(
+        [for (final r in rares) r.rare],
+        [MusicRare.tuplet, MusicRare.chromatic],
+      );
+    }, skip: musicVerovioSkip);
   });
 
   group('os itens que a melodia pede', () {
@@ -460,7 +452,6 @@ void main() {
           '${d.kind.name}|${d.key}|${d.label}|${d.measures}|${d.train}|${d.distance}';
       expect(back.rares.map(rareText), summary.rares.map(rareText));
       expect(back.demands.map(demandText), summary.demands.map(demandText));
-      expect(back.outOfReach, isTrue);
       expect(back.demands.every((d) => d.ids.isEmpty), isTrue);
     });
 
@@ -474,7 +465,6 @@ void main() {
       );
       expect(summary.demands, isNotEmpty);
       expect(summary.demands.every((d) => d.ids.isEmpty), isTrue);
-      expect(summary.outOfReach, isFalse);
     }, skip: musicVerovioSkip);
   });
 }

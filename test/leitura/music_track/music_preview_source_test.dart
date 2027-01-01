@@ -137,16 +137,5 @@ void main() {
       },
       skip: musicVerovioSkip,
     );
-
-    test('a música do corte não abre: o motivo diz o porquê', () async {
-      final catalog = await _catalog();
-      final listen = await musicListenOf(
-        _songNamed(catalog, 'corte.musicxml'),
-        catalog,
-      );
-      expect(listen.source, isNull);
-      expect(listen.refusal, startsWith('Não dá para ouvir esta música: '));
-      expect(listen.refusal, contains('muda de tom'));
-    }, skip: musicVerovioSkip);
   });
 }

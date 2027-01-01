@@ -53,6 +53,7 @@ class MusicChord {
     this.bassStep,
     this.bassAlter = 0,
     this.kind,
+    this.kindText,
     this.fifthAlter = 0,
     this.degrees = const [],
     this.text,
@@ -74,6 +75,9 @@ class MusicChord {
 
   /// O `kind` do MusicXML (`major`, `minor`, `diminished`…), ou null.
   final String? kind;
+
+  /// O sufixo que a fonte escreveu no `kind` (`<kind text="7M">`), ou null.
+  final String? kindText;
 
   /// A alteração da quinta em relação à justa: −1 diminuta, +1 aumentada.
   final int fifthAlter;
@@ -106,6 +110,7 @@ class MusicChord {
     bassStep: bassStep,
     bassAlter: bassAlter,
     kind: kind,
+    kindText: kindText,
     fifthAlter: fifthAlter,
     degrees: degrees,
     text: text,
@@ -200,6 +205,7 @@ MusicChord? _chordOf(Object? raw, Map<int, String> ids) {
     bassStep: _stepOfLetter[raw['bass']],
     bassAlter: (raw['bassAlter'] as num?)?.toInt() ?? 0,
     kind: raw['kind'] as String?,
+    kindText: raw['kindText'] is String ? raw['kindText'] as String : null,
     text: raw['text'] is String ? raw['text'] as String : null,
     fifthAlter: _fifthAlterOf(raw['kind'], raw['degrees']),
     degrees: [

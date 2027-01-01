@@ -1,4 +1,4 @@
-// LP23.1: o que a música pede de quem a toca, e as dificuldades raras (o corte)
+// LP23.1: o que a música pede de quem a toca, e as dificuldades raras
 // (T18/LP23, "Os itens que uma música pede" e "As dificuldades raras"). Dart
 // puro, sem Flutter. Lê a melodia que o `musicParts` dá (LM04, do Verovio): nada
 // aqui lê o XML. Cada item diz em que compassos (índices de `MusicPiece.measures`)
@@ -39,8 +39,8 @@
 //   maiores (distância em graus, empate: a primeira) mais essas. O salto é sempre
 //   treino. A troca junto do salto aparece como troca e como salto, na mesma
 //   passagem: quem monta o treino (LP23.5) junta os dois;
-// - o corte: uma rara por categoria (a mudança de armadura e as notas alteradas
-//   são uma só, o cromatismo); `musicOutOfReach` é "duas ou mais raras". As notas
+// - as raras: uma por categoria (a mudança de armadura e as notas alteradas
+//   são uma só, o cromatismo); nenhuma tira a música da lista (25/12/2026). As notas
 //   alteradas diferentes contam o passo e a alteração, não a oitava (o fá♯4 e o
 //   fá♯5 são uma): a conta do LP23, que bate com os 48 hinos da tabela. O item
 //   `alterada` fica por nota (a oitava onde o aluno a acha no `Ache a nota`).
@@ -113,7 +113,7 @@ class MusicDemand {
   );
 }
 
-/// As dificuldades raras (o corte, LP23): uma por categoria.
+/// As dificuldades raras (LP23): uma por categoria.
 enum MusicRare { tuplet, chromatic, meter, range, speed }
 
 /// Uma rara encontrada na música e o que a partitura tem, em português.
@@ -180,7 +180,7 @@ List<MusicDemand> musicDemandsOf(
   ];
 }
 
-/// As raras da música (o corte, LP23), uma por categoria, na ordem do enum
+/// As raras da música (LP23), uma por categoria, na ordem do enum
 /// [MusicRare]. Vazio = nenhuma rara.
 List<MusicRareFound> musicRaresOf(
   MusicPiece piece,
@@ -214,11 +214,6 @@ List<MusicRareFound> musicRaresOf(
   }
   return rares;
 }
-
-/// O corte (LP23): a música está fora de alcance com [kMusicRaresOutOfReach]
-/// raras ou mais. [rares] é o que [musicRaresOf] achou.
-bool musicOutOfReach(List<MusicRareFound> rares) =>
-    rares.length >= kMusicRaresOutOfReach;
 
 /// Os itens que o baixo de [piece] pede (LP23.9a), na armadura [key]: a nota de
 /// baixo de cada compasso (a mais grave da pauta de fá, `parts.bass`), com as

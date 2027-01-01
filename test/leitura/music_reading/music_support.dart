@@ -4,7 +4,7 @@
 // (`just native`), os testes que as usam são pulados (`musicVerovioSkip`).
 import 'dart:io';
 
-import 'music_toolkit.dart';
+import 'package:zywny_comum/leitura/music_reading/music_toolkit.dart';
 
 import 'package:zywny_comum/leitura/music_reading/music_verovio.dart';
 

@@ -13,7 +13,7 @@ const int kMusicMelodyCentreMidi = 67;
 
 /// De quantos compassos seguidos é a janela da velocidade (a maior densidade
 /// conta nessa janela). Primeira versão; o LM14 confere. O filtro 1 já não
-/// recusa a velocidade (LP23.2): a medida fica para o corte (`kMusicRareNotesPerSecond`)
+/// recusa a velocidade (LP23.2): a medida fica para as raras (`kMusicRareNotesPerSecond`)
 /// e para o relatório.
 const int kMusicSpeedWindowMeasures = 2;
 
@@ -121,7 +121,7 @@ const int kMusicLevels = 5;
 /// depois (LP23.9). Serve o filtro 2, o filtro 3 e as etapas.
 const int kMusicFreeLevel = kMusicLevels + 1;
 
-// --- LP23.1: o que a música pede (`music_demands.dart`) e o corte ---
+// --- LP23.1: o que a música pede (`music_demands.dart`) e as raras ---
 
 /// A figura (o `dur` do MEI) que todo aluno sabe ler: a semínima, sem ponto e
 /// sem quiáltera (LP23: "para quem só sabe semínima em 4/4"). Qualquer outra
@@ -138,11 +138,6 @@ const int kMusicLeapDegrees = 5;
 /// Quantas trocas de posição de uma camada viram treino, as maiores (LP23,
 /// decisão 8). Toda troca que vem junto com um salto também vira treino.
 const int kMusicPositionTrainCount = 3;
-
-/// Quantas dificuldades raras (o corte, LP23) tiram a música de alcance: duas ou
-/// mais. Uma rara conta uma vez, mesmo que tenha mais de um motivo (a mudança de
-/// armadura e as notas alteradas são uma só, o cromatismo).
-const int kMusicRaresOutOfReach = 2;
 
 /// Notas alteradas diferentes (fora da armadura) que a música pode ter antes de
 /// o cromatismo virar rara: mais de 3 (LP23, tabela das raras).
