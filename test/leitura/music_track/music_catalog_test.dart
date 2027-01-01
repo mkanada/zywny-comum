@@ -544,8 +544,6 @@ void main() {
     });
   }, skip: musicVerovioSkip);
 
-  group('as medidas ao lado das músicas (Android)', () {});
-
   group('o JSON e as escolhas (sem o Verovio)', () {
     test('MusicSummary: JSON vai e volta, campo a campo', () {
       final back = MusicSummary.fromJson(
