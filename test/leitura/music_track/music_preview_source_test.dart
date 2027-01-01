@@ -10,7 +10,6 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
 import 'package:zywny_comum/leitura/music_reading/music_summary.dart';
 import 'package:zywny_comum/leitura/music_track/music_catalog.dart';
@@ -18,12 +17,14 @@ import 'package:zywny_comum/leitura/music_track/music_collection_memory.dart';
 import 'package:zywny_comum/leitura/music_track/music_preview_source.dart';
 import 'package:zywny_comum/leitura/music_track/music_texts.dart';
 import 'package:zywny_comum/leitura/music_track/music_track_state.dart';
-import 'package:zywny_comum/leitura/music_track/music_layers_progress.dart';
 import 'package:zywny_course_format/course_model.dart' show PlayMode;
 
 import '../music_reading/music_support.dart';
 import '../support/render_helper.dart';
 import 'support/fixture_reader.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+import 'package:zywny_comum/leitura/music_track/music_layers_progress.dart';
 
 Uint8List _fixtureBytes(String name) =>
     File('$musicFixtures/src/$name.musicxml').readAsBytesSync();
@@ -85,6 +86,7 @@ void main() {
       expect(source.needsMidi, isFalse);
       expect(source.canViewWithoutKeyboard, isTrue);
       expect(source.isRealtime, isTrue);
+      expect(source.isQuestion, isFalse);
       expect(source.nextRoundLabel, 'Reiniciar');
       expect(source.canRepeatRound, isTrue);
       expect(source.courseUseOf(round), isNotNull);
@@ -137,5 +139,16 @@ void main() {
       },
       skip: musicVerovioSkip,
     );
+
+    test('a música com duas dificuldades raras também toca', () async {
+      final catalog = await _catalog();
+      final listen = await musicListenOf(
+        _songNamed(catalog, 'corte.musicxml'),
+        catalog,
+      );
+      expect(listen.refusal, isNull);
+      final round = await listen.source!.nextRound(Random(1)) as ScoreRound;
+      expect(round.studentRuns, isNotEmpty);
+    }, skip: musicVerovioSkip);
   });
 }

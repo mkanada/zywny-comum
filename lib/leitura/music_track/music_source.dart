@@ -45,25 +45,36 @@ import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_comum/practice/repeat_ladder.dart';
 import 'package:zywny_diag/diag_log.dart';
 
-import '../course/exercise/course_use.dart';
-import '../course/exercise/score_round.dart';
-import '../course/exercise/pass_check.dart';
-import '../course/exercise/score_measures.dart';
-import '../course/ui/exercise_deps.dart';
-import '../course/ui/exercise_screen.dart';
-import '../course/ui/exercise_source.dart';
-import '../music_reading/music_reading.dart';
+import 'package:zywny_comum/leitura/course/exercise/course_use.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_measures.dart';
+
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
+import 'package:zywny_comum/leitura/course/ui/exercise_source.dart';
+
+import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_layers_progress.dart';
+
 import 'music_catalog.dart';
-import 'music_celebration.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_celebration.dart';
+
 import 'music_intro_dialog.dart';
-import 'music_item.dart';
-import 'music_round.dart';
-import 'music_track_state.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_item.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_round.dart';
+import 'package:zywny_comum/leitura/music_track/music_track_state.dart';
+
 import 'music_texts.dart';
-import '../training/training_ids.dart';
-import 'music_pass.dart';
-import 'music_layers_progress.dart';
-export 'music_pass.dart' show musicItemPassClean;
+
+import 'package:zywny_comum/leitura/training/training_ids.dart';
+import 'package:zywny_comum/leitura/music_track/music_pass.dart';
+export 'package:zywny_comum/leitura/music_track/music_pass.dart'
+    show musicItemPassClean;
 
 /// O aviso, ao lado do bloco do "Use este exercício", de que a volta na hora não
 /// coube no formato do curso, nas etapas de mais de um degrau. Os degraus são os da
@@ -257,6 +268,9 @@ class MusicTrainingSource extends ExerciseSource {
   /// A partitura se vê sem teclado; só o play o pede.
   @override
   bool get canViewWithoutKeyboard => true;
+
+  @override
+  bool get isQuestion => false;
 
   /// Só o tempo real tem o relógio da contagem e o painel de tempo: a "notas e
   /// duração" espera cada nota como o "só notas", só que segura.
@@ -583,7 +597,7 @@ Future<String?> openMusicItem(
   }
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => ExerciseScreen.source(source: source, deps: args.deps),
+      builder: (_) => args.deps.exerciseScreen(source: source),
     ),
   );
   final other = source.wantsOtherSong;

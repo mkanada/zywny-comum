@@ -13,8 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
-import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
 import 'package:zywny_comum/leitura/course/ui/exercise_screen.dart';
 import 'package:zywny_comum/leitura/course/ui/exercise_source.dart';
 import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
@@ -27,7 +25,6 @@ import 'package:zywny_comum/leitura/music_track/music_intro_store.dart';
 import 'package:zywny_comum/leitura/music_track/music_item.dart';
 import 'package:zywny_comum/leitura/music_track/music_source.dart';
 import 'package:zywny_comum/leitura/music_track/music_track_state.dart';
-import 'package:zywny_comum/leitura/music_track/music_layers_progress.dart';
 import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_time_sink.dart';
 import 'package:zywny_comum/settings/settings_cubit.dart';
 import 'package:zywny_course_format/course_model.dart' show PlayMode;
@@ -38,9 +35,14 @@ import '../music_reading/music_support.dart';
 import '../support/passage_player.dart';
 import '../support/practice_fakes.dart';
 import '../support/render_helper.dart';
-import '../support/exercise_screen_support.dart';
 import 'support/fixture_reader.dart';
 import '../support/sementes_de_teste.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
+import 'package:zywny_comum/leitura/music_track/music_layers_progress.dart';
+
+import '../support/exercise_screen_support.dart';
 
 /// Uma passada limpa do tempo real (nenhum erro, no andamento escrito).
 const _clean = RoundResult(hits: 4, total: 4, errors: 0);

@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
 import 'package:zywny_comum/leitura/music_track/music_intro.dart';
 import 'package:zywny_comum/leitura/music_track/music_intro_dialog.dart';
 import 'package:zywny_comum/leitura/music_track/music_intro_store.dart';
@@ -24,8 +23,11 @@ import 'package:zywny_clock/zywny_clock.dart';
 import '../music_reading/music_support.dart';
 import '../support/practice_fakes.dart';
 import '../support/render_helper.dart';
-import '../support/exercise_screen_support.dart';
 import '../support/sementes_de_teste.dart';
+
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
+
+import '../support/exercise_screen_support.dart';
 
 /// Armazenamento que falha só na leitura, enquanto [failReads] vale.
 // ignore: must_be_immutable — o falso muda de propósito no meio do teste.

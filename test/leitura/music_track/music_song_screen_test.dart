@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
 import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
 import 'package:zywny_comum/leitura/music_reading/music_summary.dart';
 import 'package:zywny_comum/leitura/music_track/music_catalog.dart';
@@ -17,7 +16,6 @@ import 'package:zywny_comum/leitura/music_track/music_collection_memory.dart';
 import 'package:zywny_comum/leitura/music_track/music_item.dart';
 import 'package:zywny_comum/leitura/music_track/music_track_state.dart';
 import 'package:zywny_comum/leitura/music_track/music_song_screen.dart';
-import 'package:zywny_comum/leitura/music_track/music_layers_progress.dart';
 import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_time_sink.dart';
 import 'package:zywny_comum/settings/settings_cubit.dart';
 import 'package:zywny_midi/midi_device_manager.dart';
@@ -27,10 +25,14 @@ import 'package:zywny_ui/zywny_ui.dart';
 import '../music_reading/music_support.dart';
 import '../support/practice_fakes.dart';
 import '../support/render_helper.dart';
-import '../support/exercise_screen_support.dart';
 import 'support/fixture_reader.dart';
 import 'support/mei_catalog.dart';
 import '../support/sementes_de_teste.dart';
+
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
+import 'package:zywny_comum/leitura/music_track/music_layers_progress.dart';
+
+import '../support/exercise_screen_support.dart';
 
 /// Uma semínima de letra [pname] (oitava 4).
 String _note(String id, String pname) =>

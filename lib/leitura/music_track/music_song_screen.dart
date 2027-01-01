@@ -19,14 +19,21 @@
 // - sem "música da vez": abrir a tela não escolhe a música (LP24, decisão 3).
 import 'package:flutter/material.dart';
 
-import '../course/ui/exercise_deps.dart';
-import '../music_reading/music_reading.dart';
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
+
+import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
+
 import 'music_catalog.dart';
-import 'music_celebration.dart' show musicItemLayerText;
-import 'music_item.dart';
-import 'music_layers_progress.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_celebration.dart'
+    show musicItemLayerText;
+import 'package:zywny_comum/leitura/music_track/music_item.dart';
+import 'package:zywny_comum/leitura/music_track/music_layers_progress.dart';
+
 import 'music_source.dart';
-import 'music_track_state.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_track_state.dart';
+
 import 'music_texts.dart';
 import 'song_track_screen.dart';
 
@@ -97,6 +104,9 @@ class MusicSongScreen extends StatelessWidget {
   /// O progresso da trilha (o N de camadas feitas, que a fonte do item conta).
   final MusicLayersStore store;
 
+  /// O "Escolher outra música" do parabéns: volta à lista de músicas do app.
+  final void Function(BuildContext context)? onOtherSong;
+
   /// As etapas feitas. Injetável nos testes; o padrão lê o aparelho.
   final MusicTrackStore? itemsStore;
 
@@ -108,9 +118,6 @@ class MusicSongScreen extends StatelessWidget {
   /// testes; o padrão é [openMusicItem].
   final Future<String?> Function(BuildContext context, MusicItem item)?
   openItem;
-
-  /// O "Escolher outra música" do parabéns: volta à lista de músicas do app.
-  final void Function(BuildContext context)? onOtherSong;
 
   String get _hash => summary.hash;
 

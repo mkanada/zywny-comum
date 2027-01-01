@@ -43,19 +43,26 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'package:score_bridge/score_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zywny_comum/render/busy_score_renderer.dart';
 import 'package:zywny_comum/render/score_music_reader.dart';
 import 'package:zywny_comum/render/score_renderer.dart';
 import 'package:zywny_comum/render/verovio_gate.dart';
 import 'package:zywny_diag/app_busy.dart';
 
-import '../course/score/lesson_score.dart';
-import '../music_reading/music_reading.dart';
-import '../music_reading/music_verovio_port.dart';
-import 'music_collection.dart';
-import 'music_item.dart';
-import 'music_logical_measures.dart';
-import 'music_round.dart' show MusicRoundFile;
+import 'package:zywny_comum/leitura/course/score/lesson_score.dart';
+
+import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
+import 'package:zywny_comum/leitura/music_reading/music_verovio_port.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_collection.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_item.dart';
+
+import 'music_catalog_services.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_logical_measures.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_round.dart'
+    show MusicRoundFile;
 
 /// A chave, em `SharedPreferencesAsync`, do catálogo: uma lista de
 /// `{"h": hash, "c": escolha, "s": resumo}`.
@@ -125,28 +132,14 @@ class MusicCatalog {
     required this.renderer,
     SharedPreferencesAsync? prefs,
     this.parallelism = 1,
+    this.sidecars = const NoMusicSummaryOutbox(),
+    this.keepAlive = const NoMusicMeasuring(),
     this.storeKey = kMusicCatalogKey,
     AppBusy? busy,
   }) : _prefs = prefs ?? SharedPreferencesAsync(),
        // Sem o contador do app (os testes montam o catálogo à mão) ninguém
-       // espera pela medição; o app passa o seu em `forApp`.
+       // espera pela medição; o app passa o seu em `musicCatalogForApp`.
        _busy = busy ?? AppBusy();
-
-  /// O catálogo do app: o leitor e o renderer nativos (ou da Web), e a coleção
-  /// desta plataforma (`openMusicCollection`). A medição e os desenhos contam
-  /// no [busy] do app (CT02).
-  factory MusicCatalog.forApp({
-    required MusicCollection collection,
-    required AppBusy busy,
-    SharedPreferencesAsync? prefs,
-  }) => MusicCatalog(
-    collection: collection,
-    reader: createScoreMusicReader(),
-    renderer: BusyScoreRenderer(createScoreRenderer(), busy),
-    busy: busy,
-    prefs: prefs,
-    parallelism: defaultVerovioParallelism(),
-  );
 
   final MusicCollection collection;
 
@@ -156,9 +149,19 @@ class MusicCatalog {
   /// por vez, como antes.
   final int parallelism;
 
+  /// As medidas gravadas ao lado das músicas da pasta importada (Android), ou a
+  /// versão que não faz nada onde não há.
+  final MusicSummaryOutbox sidecars;
+
+  /// Segura a medição viva com a tela desligada (Android).
+  final MusicMeasuring keepAlive;
+
   /// A chave das medidas guardadas ([kMusicCatalogKey] na coleção;
   /// [kLooseScoreCatalogKey] numa partitura avulsa).
   final String storeKey;
+
+  /// Os hashes medidos desde a última gravação ao lado das músicas.
+  final Set<String> _dirty = {};
 
   /// O retrato do Verovio de cada leitura (o `ScoreMusicReader`).
   final ScoreMusicReader reader;
@@ -173,6 +176,9 @@ class MusicCatalog {
 
   /// A medida em curso ([refresh]), ou `null`.
   Future<List<MusicSummary>>? _refreshing;
+
+  /// Se a coleção mudou desde o começo da última medida ([collectionChanged]).
+  bool _changed = false;
 
   /// Quantos catálogos medem agora, e a fila do Verovio de antes do primeiro.
   /// A fila é uma só no app: cada catálogo que guardasse e devolvesse o valor
@@ -203,6 +209,19 @@ class MusicCatalog {
   /// Os resumos da última medida, na ordem da coleção.
   List<MusicSummary> get summaries => _summaries;
 
+  /// Avisa que a coleção ganhou ou perdeu arquivos: o próximo [refresh] não se contenta
+  /// com a medida que está em curso, e as listas abertas ([changes]) medem de novo.
+  /// [by] é quem mudou, para não medir duas vezes.
+  void collectionChanged({Object? by}) {
+    _changed = true;
+    _changes.add(by);
+  }
+
+  /// Cada mudança da coleção, com quem a fez (`null`: ninguém que esteja ouvindo).
+  Stream<Object?> get changes => _changes.stream;
+
+  final _changes = StreamController<Object?>.broadcast();
+
   /// Lê a coleção e mede o que é novo: resumo que não está guardado, de outra
   /// versão, ou medido com outra escolha. Música que saiu da coleção sai do
   /// catálogo. [onProgress] é chamado a cada música medida, com (medidas até
@@ -215,7 +234,12 @@ class MusicCatalog {
     void Function(int done, int total)? onProgress,
   }) {
     final running = _refreshing;
-    if (running != null) return running;
+    if (running != null) {
+      // A medida em curso não vê o que entrou depois: mede de novo quando acabar.
+      if (!_changed) return running;
+      return running.then((_) => refresh(onProgress: onProgress));
+    }
+    _changed = false;
     final encerrar = _busy.begin('medição da coleção');
     final started = _refresh(onProgress).whenComplete(() {
       _refreshing = null;
@@ -229,6 +253,7 @@ class MusicCatalog {
     void Function(int done, int total)? onProgress,
   ) async {
     final stored = await _loadStored();
+    await _mergeIncoming(stored);
     final entries = await collection.list();
     final slots = List<_Stored?>.filled(entries.length, null);
     final toMeasure = <({int index, MusicEntry entry})>[];
@@ -255,8 +280,10 @@ class MusicCatalog {
         final item = toMeasure[next++];
         final summary = await _measure(item.entry);
         slots[item.index] = _Stored(summary, _choiceKey);
+        _dirty.add(summary.hash);
         done++;
         onProgress?.call(done, toMeasure.length);
+        unawaited(keepAlive.update(done, toMeasure.length));
         // Rastro no log de bug: mostra se a medição andou com a tela apagada.
         if (done % 10 == 0 || done == toMeasure.length) {
           debugPrint('[musica] medidas $done de ${toMeasure.length}');
@@ -270,7 +297,8 @@ class MusicCatalog {
       }
     }
 
-    await _runLanes(worker);
+    await _runLanes(worker, keepingAlive: toMeasure.length);
+    await _markUnwritten(slots.nonNulls);
 
     // O que ficou é o que a coleção tem agora: o resto (músicas que saíram) sai.
     final current = slots.nonNulls.toList();
@@ -310,7 +338,7 @@ class MusicCatalog {
       summary = _summaryOf(hash);
     }
     if (summary == null || !summary.passes) return null;
-    final entry = await _entryOf(hash);
+    final entry = await entryOf(hash);
     if (entry == null) return null;
     final bytes = await collection.bytesOf(entry);
     if (bytes == null) return null;
@@ -331,7 +359,7 @@ class MusicCatalog {
     final transpose = layer == MusicItemLayer.original
         ? null
         : summary.transpose;
-    final transposed = await _read(file.bytes, file.name, {
+    final transposed = await read(file.bytes, file.name, {
       'xmlIdSeed': 1,
       'transpose': ?transpose,
     });
@@ -341,7 +369,7 @@ class MusicCatalog {
 
   /// Os bytes da música [hash] (o MusicXML da rodada), ou `null` se sumiu.
   Future<Uint8List?> bytesOf(String hash) async {
-    final entry = await _entryOf(hash);
+    final entry = await entryOf(hash);
     return entry == null ? null : collection.bytesOf(entry);
   }
 
@@ -365,7 +393,7 @@ class MusicCatalog {
     bool fifth = false,
     MusicItemLayer? layer,
   }) async {
-    final entry = await _entryOf(hash);
+    final entry = await entryOf(hash);
     if (entry == null) return null;
     final bytes = await collection.bytesOf(entry);
     if (bytes == null) return null;
@@ -386,7 +414,7 @@ class MusicCatalog {
   /// se a música sumiu ou não foi medida.
   Future<MusicRoundFile?> itemFileOf(String hash, MusicItemLayer layer) async {
     final summary = await summaryOfStored(hash);
-    final entry = await _entryOf(hash);
+    final entry = await entryOf(hash);
     if (summary == null || entry == null) return null;
     final bytes = await collection.bytesOf(entry);
     if (bytes == null) return null;
@@ -440,7 +468,7 @@ class MusicCatalog {
   ) async {
     final cached = _derived[hash];
     if (cached != null) return cached;
-    final original = await _read(bytes, name, {
+    final original = await read(bytes, name, {
       'xmlIdSeed': 1,
       kMusicDerivationOption: true,
     });
@@ -463,7 +491,7 @@ class MusicCatalog {
       );
     }
     try {
-      final original = await _read(bytes, entry.name, {
+      final original = await read(bytes, entry.name, {
         'xmlIdSeed': 1,
         kMusicDerivationOption: true,
       });
@@ -475,7 +503,7 @@ class MusicCatalog {
       // melodia serve, e a camada do baixo fica fechada (LP23.2c).
       final derived = bass == null ? bytes : _derivedBytes(bass.withFifth);
       final name = bass == null ? entry.name : musicDerivedName(entry.name);
-      final transposed = await _read(derived, name, {
+      final transposed = await read(derived, name, {
         'xmlIdSeed': 1,
         'transpose': transpose.verovio,
       });
@@ -518,7 +546,7 @@ class MusicCatalog {
   }
 
   /// Uma leitura do Verovio pelo leitor, já como `MusicVerovio`.
-  Future<SnapshotMusicVerovio> _read(
+  Future<SnapshotMusicVerovio> read(
     Uint8List bytes,
     String name,
     Map<String, Object> options,
@@ -558,7 +586,7 @@ class MusicCatalog {
 
   /// A entrada de [hash] na última leitura da coleção; se não está, relê a
   /// coleção uma vez.
-  Future<MusicEntry?> _entryOf(String hash) async {
+  Future<MusicEntry?> entryOf(String hash) async {
     for (final entry in _entries) {
       if (entry.hash == hash) return entry;
     }
@@ -596,17 +624,86 @@ class MusicCatalog {
       storeKey,
       jsonEncode([for (final item in items) item.toJson()]),
     );
+    await _writeSidecars(items);
   }
 
-  /// Roda os [parallelism] trabalhadores com a fila do Verovio aberta.
-  Future<void> _runLanes(Future<void> Function() worker) async {
+  /// Roda os [parallelism] trabalhadores com a fila do Verovio aberta e, se há
+  /// o que medir ([keepingAlive] > 0), o serviço que segura a medição viva com
+  /// a tela desligada.
+  Future<void> _runLanes(
+    Future<void> Function() worker, {
+    required int keepingAlive,
+  }) async {
     final lanes = parallelism.clamp(1, 8);
     _raiseGate(lanes);
+    if (keepingAlive > 0) {
+      await keepAlive.askPermission();
+      await keepAlive.update(0, keepingAlive);
+    }
     try {
       await Future.wait([for (var i = 0; i < lanes; i++) worker()]);
     } finally {
       _lowerGate();
+      if (keepingAlive > 0) await keepAlive.stop();
     }
+  }
+
+  /// Medida que veio das preferências e ainda não tem arquivo ao lado da música
+  /// entra na próxima gravação.
+  Future<void> _markUnwritten(Iterable<_Stored> items) async {
+    final pending = await sidecars.unwritten();
+    for (final s in items) {
+      if (pending.contains(s.summary.hash)) _dirty.add(s.summary.hash);
+    }
+  }
+
+  /// Grava ao lado das músicas da pasta importada as medidas feitas desde a
+  /// última vez. Uma falha não atrapalha a medição.
+  Future<void> _writeSidecars(Iterable<_Stored> items) async {
+    if (_dirty.isEmpty) return;
+    final dirty = {..._dirty};
+    _dirty.clear();
+    final texts = <String, String>{};
+    for (final item in items) {
+      final hash = item.summary.hash;
+      // Resumo de erro não vale (é medido de novo), então não vira arquivo.
+      if (dirty.contains(hash) && item.summary.error == null) {
+        texts[hash] = jsonEncode(item.toJson());
+      }
+    }
+    await sidecars.write(texts);
+  }
+
+  /// As medidas que a importação achou ao lado das músicas (de antes de os
+  /// dados do app serem apagados) entram no catálogo no lugar do que falta ou
+  /// não vale. Uma medida com outra escolha (LP08) é medida de novo, na convenção.
+  Future<void> _mergeIncoming(Map<String, _Stored> stored) async {
+    final incoming = await sidecars.takeIncoming();
+    if (incoming.isEmpty) return;
+    var merged = 0;
+    for (final entry in incoming.entries) {
+      _Stored? side;
+      try {
+        side = _Stored.tryParse(jsonDecode(entry.value));
+      } on FormatException {
+        side = null;
+      }
+      if (side == null ||
+          side.summary.hash != entry.key ||
+          side.summary.error != null ||
+          side.summary.version != kMusicMeterVersion) {
+        continue;
+      }
+      final old = stored[entry.key];
+      final oldValid =
+          old != null &&
+          old.summary.error == null &&
+          old.summary.version == kMusicMeterVersion;
+      if (oldValid) continue;
+      stored[entry.key] = side;
+      merged++;
+    }
+    debugPrint('[musica] $merged medidas lidas ao lado das músicas');
   }
 
   /// O resumo com outro nome (o arquivo foi renomeado; o conteúdo é o mesmo).

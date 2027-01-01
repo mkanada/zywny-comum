@@ -10,7 +10,7 @@
 //   "Ouvir" toca a música mesmo assim;
 // - "Reiniciar" (o botão de depois da rodada) toca a mesma música de novo: não
 //   sorteia outra; "Ouvir de novo" também (`repeatRound`);
-// - a música que não pode tocar (corte ou outra recusa do filtro 1, arquivo que
+// - a música que não pode tocar (recusa do filtro 1, arquivo que
 //   não lê, Verovio que não dá o plano, trecho vazio) não abre a tela:
 //   `musicListenOf` devolve o motivo em texto, e a lista o mostra;
 // - o molde é o da trilha (`MusicTrainingSource`), sem as partes que avaliam.
@@ -19,13 +19,19 @@ import 'dart:math';
 import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_course_format/course_model.dart';
 
-import '../course/exercise/course_use.dart';
-import '../course/exercise/score_round.dart';
-import '../course/exercise/pass_check.dart';
-import '../course/ui/exercise_source.dart';
-import '../music_reading/music_reading.dart';
-import 'music_item.dart';
-import 'music_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/course_use.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
+
+import 'package:zywny_comum/leitura/course/ui/exercise_source.dart';
+
+import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_item.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_round.dart';
+
 import 'music_catalog.dart';
 import 'music_texts.dart';
 
@@ -36,7 +42,7 @@ const _cantPrepare =
     'sumiu ou a numeração não liga).';
 
 /// O motivo, pelo resumo (sem o Verovio), de a música [summary] não tocar: a
-/// recusa do filtro 1 (o corte e as outras) ou o arquivo que não lê. `null` se
+/// recusa do filtro 1 ou o arquivo que não lê. `null` se
 /// pode tocar.
 String? musicListenRefusalOf(MusicSummary summary) {
   if (summary.error != null) {
@@ -121,6 +127,9 @@ class MusicPreviewSource extends ExerciseSource {
 
   @override
   bool get listenOnly => true;
+
+  @override
+  bool get isQuestion => false;
 
   @override
   bool get isRealtime => true;

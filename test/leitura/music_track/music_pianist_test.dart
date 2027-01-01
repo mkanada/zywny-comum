@@ -14,7 +14,6 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/course/exercise/score_measures.dart';
 import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
 import 'package:zywny_comum/leitura/music_reading/music_bass.dart';
@@ -38,11 +37,14 @@ import 'package:zywny_course_format/course_model.dart' show PlayMode;
 import 'package:zywny_clock/zywny_clock.dart';
 
 import '../music_reading/music_support.dart';
+import '../support/fila_de_eventos.dart';
 import '../support/passage_player.dart';
 import '../support/practice_fakes.dart';
 import '../support/render_helper.dart';
 import 'support/fixture_reader.dart';
 import 'support/real_plan.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 
 /// Carrega [round] num executor de teste (Verovio de verdade, relógio falso),
 /// sem tocar.
@@ -102,6 +104,32 @@ void main() {
         expect(played.result!.errors, 0);
         expect(played.result!.hits, played.result!.total);
         expect(played.result!.rewinds, isEmpty);
+      },
+      skip: musicVerovioSkip,
+    );
+
+    test(
+      'música com 5/8 e mudança de tom (duas raras): o pianista sai limpo',
+      () async {
+        final song = await _catalogSong('corte');
+        final round = _readyOf(
+          musicRound(
+            plan: song.plan,
+            file: await song.fileOf(fifth: false),
+            item: const MusicItem(
+              layer: MusicItemLayer.melody,
+              section: 0,
+              stage: MusicStage.s50,
+            ),
+          ),
+        );
+        final played = await playPresses(
+          round,
+          (runner) => pianistPresses(runner, skip: round.appNotes),
+        );
+        expect(played.result!.total, greaterThan(0));
+        expect(played.result!.errors, 0);
+        expect(played.result!.hits, played.result!.total);
       },
       skip: musicVerovioSkip,
     );
@@ -711,7 +739,8 @@ _playWithEscada(ScoreRound round, {required int measureOffset}) async {
   final student = _studentOf(round);
   final slip = runner.track.events.firstWhere(
     (e) =>
-        student.contains(e.id) &&
+        // Sem `studentRuns` (o Hanon), todas as notas são do aluno.
+        (student.isEmpty || student.contains(e.id)) &&
         timeline.measureIndexAt(e.onMs) == measure &&
         !e.ornament,
   );
@@ -737,9 +766,9 @@ _playWithEscada(ScoreRound round, {required int measureOffset}) async {
 
   Future<void> tap(int pitch) async {
     midi.press(pitch, atSeconds: engine.now);
-    await pumpEventQueue();
+    await umaVoltaDaFila();
     midi.release(pitch, atSeconds: engine.now);
-    await pumpEventQueue();
+    await umaVoltaDaFila();
   }
 
   var slipped = false;
@@ -767,7 +796,7 @@ _playWithEscada(ScoreRound round, {required int measureOffset}) async {
     if (waiting) {
       final step = runner.practice.currentStep.state;
       if (step == null) {
-        await pumpEventQueue();
+        await umaVoltaDaFila();
         continue;
       }
       final voltas = rewound.length;
@@ -781,15 +810,15 @@ _playWithEscada(ScoreRound round, {required int measureOffset}) async {
       for (final e in step.notes) {
         midi.press(e.pitch, atSeconds: engine.now);
       }
-      await pumpEventQueue();
+      await umaVoltaDaFila();
       for (final e in step.notes) {
         midi.release(e.pitch, atSeconds: engine.now);
       }
-      await pumpEventQueue();
+      await umaVoltaDaFila();
     } else {
       if (i >= presses.length) {
         advanceTo(range.endMs + 1000);
-        await pumpEventQueue();
+        await umaVoltaDaFila();
         continue;
       }
       final press = presses[i];
@@ -809,9 +838,9 @@ _playWithEscada(ScoreRound round, {required int measureOffset}) async {
       if (wrong) slipped = true;
       final pitch = wrong ? slip.pitch + 1 : press.pitch;
       midi.press(pitch, atSeconds: at);
-      await pumpEventQueue();
+      await umaVoltaDaFila();
       midi.release(pitch, atSeconds: at);
-      await pumpEventQueue();
+      await umaVoltaDaFila();
       i++;
     }
   }
@@ -830,8 +859,10 @@ _playWithEscada(ScoreRound round, {required int measureOffset}) async {
 void _expectRepeatBand(
   List<(bool, ScoreBand?)> repeatBands,
   ScoreRoundRunner runner,
-  int measure,
-) {
+  int measure, {
+  // O primeiro compasso do trecho que repete, quando é mais de um.
+  int? from,
+}) {
   final repeating = [
     for (final (on, band) in repeatBands)
       if (on) band,
@@ -842,11 +873,10 @@ void _expectRepeatBand(
     everyElement(isNotNull),
     reason: 'a escada toda tem a faixa',
   );
-  expect(
-    repeating.first!.noteIds,
-    runner.timeline.measures[measure].noteIds,
-    reason: 'a faixa cobre o compasso que repete',
-  );
+  expect(repeating.first!.noteIds, [
+    for (var i = from ?? measure; i <= measure; i++)
+      ...runner.timeline.measures[i].noteIds,
+  ], reason: 'a faixa cobre o que repete');
   for (final (on, band) in repeatBands) {
     if (!on) expect(band, isNull, reason: 'acabou a escada, sem faixa');
   }

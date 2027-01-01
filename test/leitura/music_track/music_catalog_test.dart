@@ -13,9 +13,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
 import 'package:zywny_comum/leitura/music_reading/music_song_plan.dart';
 import 'package:zywny_comum/leitura/music_reading/music_summary.dart';
-
 import 'package:zywny_comum/leitura/music_reading/music_toolkit.dart';
-
 import 'package:zywny_comum/leitura/music_reading/music_verovio.dart';
 import 'package:zywny_comum/leitura/music_track/music_catalog.dart';
 import 'package:zywny_comum/leitura/music_track/music_collection_memory.dart';
@@ -280,6 +278,34 @@ void main() {
       expect(progress, [for (var i = 1; i <= one.length; i++) (i, one.length)]);
     });
 
+    test('música que entra durante a medida entra na lista', () async {
+      final collection = MemoryMusicCollection();
+      await collection.add('ode.musicxml', _fixtureBytes('ode'));
+      final catalog = MusicCatalog(
+        collection: collection,
+        reader: _FixtureReader(),
+        renderer: LibverovioRenderer(),
+        prefs: SharedPreferencesAsync(),
+      );
+
+      // A primeira música chega a ser medida depois de a coleção já ter sido lida:
+      // é aí que entra a segunda.
+      Future<List<MusicSummary>>? second;
+      final first = catalog.refresh(
+        onProgress: (_, _) {
+          second ??= () async {
+            await collection.add('menor.musicxml', _fixtureBytes('menor'));
+            catalog.collectionChanged();
+            return catalog.refresh();
+          }();
+        },
+      );
+      expect(await first, hasLength(1));
+
+      expect(await second, hasLength(2));
+      await first;
+    }, skip: musicVerovioSkip);
+
     test('refresh: ode, menor, corte e quebrado', () async {
       final reader = _FixtureReader();
       final renderer = LibverovioRenderer();
@@ -517,6 +543,8 @@ void main() {
       expect(await catalog.planOf('0' * 40), isNull);
     });
   }, skip: musicVerovioSkip);
+
+  group('as medidas ao lado das músicas (Android)', () {});
 
   group('o JSON e as escolhas (sem o Verovio)', () {
     test('MusicSummary: JSON vai e volta, campo a campo', () {

@@ -10,11 +10,12 @@ import 'package:zywny_course_format/course_files.dart';
 import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import '../course/ui/exercise_deps.dart';
-import '../course/ui/score_mark_view.dart';
-import 'music_intro.dart';
-import 'music_intro_store.dart';
-import 'music_item.dart';
+import 'package:zywny_comum/leitura/course/ui/exercise_deps.dart';
+import 'package:zywny_comum/leitura/course/ui/score_mark_view.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_intro.dart';
+import 'package:zywny_comum/leitura/music_track/music_intro_store.dart';
+import 'package:zywny_comum/leitura/music_track/music_item.dart';
 
 /// Mostra, numa folha só, as explicações de [intros] que o aluno ainda não viu, na
 /// ordem da lista, e as marca como vistas antes de abrir (como antes: a que se

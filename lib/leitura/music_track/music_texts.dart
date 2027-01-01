@@ -1,39 +1,39 @@
 // LP15: os textos da "Minhas músicas" (T18, "Leitura pela música"): por que o
-// filtro 1 recusa e a linha de cada música. Dart puro, sem Flutter; a tela da
-// trilha sem música usa os mesmos textos (LP16).
+// filtro 1 recusa, o aviso de uma música que não abre e o nome dela. Dart puro, sem
+// Flutter. As linhas da lista e da tela "Nenhuma música" estão em `music_list_texts.dart`.
 //
 // Decisões deste passo:
 // - a recusa da numeração (LP10) tem regra que não é `MusicRule` (`casas`,
 //   `numeracao`): o texto é o próprio `detail` dela, sem o nome da regra;
+// - o motivo de uma música não abrir aparece ao tocar nela (`musicOpenRefusalOf`);
 // - LP24.8: saíram o selo e a conta de treinos da linha (`musicSealText`,
 //   `musicTreinosText`) e as opções da caixa de melodia e baixo (LP08).
 
-import '../music_reading/music_reading.dart';
-import 'music_collection.dart';
+import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_collection.dart';
 
 /// Por que o filtro 1 recusa, para o aluno (uma linha por regra).
 String musicRuleText(MusicRule rule) => switch (rule) {
   MusicRule.voices => 'não tem melodia para ler',
 };
 
-/// A linha de uma música na lista: "Serve na trilha · 2 trechos", ou "Não serve:
-/// …" (as recusas do filtro 1), "Não deu para ler o arquivo".
-String musicSummaryLine(MusicSummary s) {
-  if (s.error != null) return 'Não deu para ler o arquivo';
-  if (s.rejections.isNotEmpty) return 'Não serve: ${musicRefusalText(s)}';
-  final sections = s.sectionLevels.length;
-  final trechos = sections > 1 ? ' · $sections trechos' : '';
-  return 'Serve na trilha$trechos';
+/// Por que a música [s] não abre, para o aviso ao tocar nela; `null` se abre.
+String? musicOpenRefusalOf(MusicSummary s) {
+  if (s.error != null) {
+    return 'Não dá para abrir esta música: não deu para ler o arquivo.';
+  }
+  if (s.rejections.isEmpty) return null;
+  return 'Não dá para abrir esta música: ${musicRefusalText(s)}.';
 }
 
 /// Por que o filtro 1 recusa a música [s], em uma linha: as recusas separadas por
 /// "; " (vazio se ela passa).
 String musicRefusalText(MusicSummary s) =>
-    [for (final rejection in s.rejections) _rejectionText(rejection)]
-        .join('; ');
+    s.rejections.map(_rejectionText).join('; ');
 
-/// Uma recusa do resumo: a regra conhecida vira o texto da regra com o detalhe entre
-/// parênteses; a da numeração (fora de `MusicRule`) é só o detalhe.
+/// Uma recusa do resumo: a regra conhecida vira o texto da regra com o detalhe entre parênteses; a da
+/// numeração (fora de `MusicRule`) é só o detalhe.
 String _rejectionText(MusicRejectionInfo rejection) {
   final rule = _ruleNamed(rejection.rule);
   if (rule == null) return rejection.detail;
