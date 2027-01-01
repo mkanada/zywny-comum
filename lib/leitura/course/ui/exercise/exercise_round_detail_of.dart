@@ -8,7 +8,7 @@ import 'package:zywny_comum/practice/practice_verdict_kind.dart';
 import 'package:zywny_comum/practice/round_log.dart';
 
 import '../../exercise/echo_plan.dart';
-import '../../exercise/exercise_round.dart';
+import '../../exercise/score_round.dart';
 import '../../exercise/exercise_time/exercise_round_detail.dart';
 import '../../exercise/score_round_runner.dart';
 import '../../../rotina/rotina_rodada.dart';

@@ -46,7 +46,7 @@ import 'package:zywny_comum/practice/repeat_ladder.dart';
 import 'package:zywny_diag/diag_log.dart';
 
 import '../course/exercise/course_use.dart';
-import '../course/exercise/exercise_round.dart';
+import '../course/exercise/score_round.dart';
 import '../course/exercise/pass_check.dart';
 import '../course/exercise/score_measures.dart';
 import '../course/ui/course_flow.dart';
@@ -300,6 +300,7 @@ class MusicTrainingSource extends ExerciseSource {
             : musicItemRewindCourseNoteOf(item.stage),
       ],
     ),
+    _ => null,
   };
 
   @override

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zywny_comum/leitura/course/exercise/exercise_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
 import 'package:zywny_comum/practice/meter_result.dart';
 import 'package:zywny_course_format/course_model.dart';

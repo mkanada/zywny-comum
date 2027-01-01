@@ -3,7 +3,7 @@
 // a rotina (`lib/rotina/`) o leia sem trazer Flutter. `exercise_time_sink.dart`
 // reexporta a classe.
 
-import '../exercise_round.dart';
+import '../score_round.dart';
 
 /// O que a rodada entrega ao fim: o exercício (o treino e o id da fonte, que numa
 /// trilha é o passo) e o resultado (acertos, erros, compassos com erro).
@@ -13,6 +13,7 @@ class ExerciseRoundReport {
     required this.exercicio,
     required this.resultado,
     this.errosPorCompasso = const {},
+    this.aprovada,
   });
 
   /// O treino (o `SightTrack` e os outros ids de treino), ou `null` fora deles.
@@ -28,4 +29,8 @@ class ExerciseRoundReport {
   /// do Verovio, ou a posição do compasso na rodada quando ela não tem o número).
   /// Vazio sem erro. TC08: o relatório do professor mostra os compassos.
   final Map<String, int> errosPorCompasso;
+
+  /// Se a rodada cumpriu o `pass` do exercício, pelo que a fonte diz
+  /// (`ExerciseSource.aprovada`); `null` nos treinos, que têm a regra da trilha.
+  final bool? aprovada;
 }

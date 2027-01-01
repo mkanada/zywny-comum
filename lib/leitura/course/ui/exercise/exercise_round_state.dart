@@ -6,7 +6,7 @@
 import 'package:zywny_bloc/zywny_bloc.dart';
 
 import '../../exercise/course_use.dart';
-import '../../exercise/exercise_round.dart';
+import '../../exercise/score_round.dart';
 import '../../exercise/pass_check.dart';
 
 /// A marca de "não mexer" nos campos anuláveis do `copyWith` (o `null` também é

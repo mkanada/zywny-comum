@@ -2,14 +2,14 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
+import 'package:zywny_comum/leitura/course/exercise/echo_plan.dart';
+import 'package:zywny_comum/practice/chord_demand.dart';
 import 'package:zywny_comum/practice/expression_marks.dart';
 import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_comum/practice/meter_result.dart';
 
-import 'package:zywny_course_format/course_model.dart'
-    show MeasureRange, PlayMode;
-
-import 'echo_plan.dart';
+import 'package:zywny_course_format/course_model.dart';
+import 'package:zywny_music/click_plan.dart';
 
 /// Uma nota de um ornamento por extenso (T10): a altura MIDI e o trecho da
 /// nota principal em que ela soa, em frações da duração dela (0 é o começo, 1
@@ -17,9 +17,28 @@ import 'echo_plan.dart';
 /// `OrnamentNote` (este arquivo fica sem Flutter: a linha de comando o usa).
 typedef OrnamentPart = ({int pitch, double start, double end});
 
-/// Uma rodada de exercício, pronta para rodar: aqui, sempre a de partitura (o aluno
-/// toca no teclado MIDI).
-sealed class ExerciseRound {
+/// O que os enfeites da partitura do autor põem na rodada (EX23): as notas de
+/// cada um ([ScoreRound.ornaments]), as que não se cobram, os grupos e quantas
+/// notas de cada enfeite se cobram. Com ele, a rodada liga também a janela
+/// adaptativa e o perdão da nota que soa.
+typedef OrnamentFill = ({
+  Map<String, List<OrnamentPart>> ornaments,
+  Set<String> free,
+  Map<String, int> groups,
+  Map<String, int> charged,
+});
+
+/// Uma nota da realização de referência de um ataque de cifra (AC11, tocar pela
+/// cifra): a que o acorde pede no instante do ataque. A partitura da rodada não a
+/// tem (a pauta de fá é de pausas), então quem a toca é o aluno virtual, no lugar
+/// do aluno. Não entra no MEI nem na avaliação pelos ids: o juiz de acordes a cobra
+/// pelas exigências (`ScoreRound.chordDemands`). Dart puro, como [OrnamentPart].
+typedef ChordTargetNote = ({String id, int pitch, double onMs, double offMs});
+
+/// Uma rodada de exercício, já sorteada e pronta para rodar. Duas famílias:
+/// as de **partitura** (o aluno toca no teclado MIDI) e as de **pergunta**
+/// (botões).
+abstract class ExerciseRound {
   const ExerciseRound();
 }
 
@@ -58,11 +77,21 @@ class ScoreRound extends ExerciseRound {
     this.studentRuns = const [],
     this.silentNotes = const {},
     this.rewindOnError = false,
+    this.repeatMeasures = 1,
     this.replayOnMiss = false,
     this.repeatSpeeds = const [],
     this.repeatWithoutWait = false,
     this.measureLabels = const {},
+    this.chordDemands = const [],
+    this.chordReference = const [],
     this.echo,
+    this.authorOrnaments,
+    this.trillStart = TrillStart.upper,
+    this.sustain,
+    this.chargedOrnaments = const {},
+    this.swing,
+    this.click,
+    this.traps = const [],
   });
 
   /// MusicXML ou ABC (a **extensão** de [fileName] informa o formato).
@@ -195,6 +224,11 @@ class ScoreRound extends ExerciseRound {
   /// rodada por item da leitura pela música (`musicRound`) a liga.
   final bool rewindOnError;
 
+  /// Quantos compassos a volta de [rewindOnError] repete, contando o do erro
+  /// (issue 51: o erro pode começar na passagem do compasso de antes). 1 repete
+  /// só o do erro.
+  final int repeatMeasures;
+
   /// A escuta do erro (o Eco, com [rewindOnError]): no "Errou" da escada o app
   /// toca, só de ouvido, o que o aluno tocou e o que era para tocar antes de o
   /// compasso repetir (`PracticeCubit.onMissReplay`). Nada aparece na
@@ -218,10 +252,50 @@ class ScoreRound extends ExerciseRound {
   /// onde a rodada não pede.
   final Map<String, String> measureLabels;
 
+  /// As exigências de acorde da cifra (AC05, tocar pela cifra): um passo a mais
+  /// no modo espera, e uma janela por ataque no tempo real (AC05b), em cada
+  /// ataque (`ChordDemand`, do zywny-comum). Vazio fora da trilha de tocar pela
+  /// cifra.
+  final List<ChordDemand> chordDemands;
+
+  /// As notas da realização de referência dos ataques de [chordDemands] (AC11): o
+  /// que o acorde pede em cada ataque, com o instante e o fim. Só o aluno virtual
+  /// as toca (a partitura não as tem); vazio fora da trilha de tocar pela cifra.
+  final List<ChordTargetNote> chordReference;
+
   /// Os trechos do treino Eco (EC03): de ouça e de toque, pelos compassos. Quem
   /// o tem mostra o painel no lugar da partitura até o resultado
   /// (`ExerciseRoundBody`). `null` fora do Eco.
   final EchoPlan? echo;
+
+  /// `ornaments` do `play-score` (EX23): o que se cobra dos enfeites da
+  /// partitura do autor. O executor os lê da partitura desenhada
+  /// (`withAuthorOrnaments`) e preenche [ornaments], [freeNotes], [groups] e
+  /// [chargedOrnaments]. `null`: o enfeite não soa nem se aceita.
+  final OrnamentChoice? authorOrnaments;
+
+  /// `trill-start` do `play-score` (EX23), com [authorOrnaments].
+  final TrillStart trillStart;
+
+  /// `sustain` do `play-score` (EX23): até onde as notas seguem presas no modo
+  /// espera. `null`: a tecla pode soltar logo.
+  final SustainSpan? sustain;
+
+  /// Quantas das primeiras notas de cada item de [ornaments] se cobram, pelo id
+  /// (EX23, `ornaments: played`); sem o id, só a principal.
+  final Map<String, int> chargedOrnaments;
+
+  /// `swing:` do `play-score` (JZ04): o executor cobra e toca a colcheia do
+  /// contratempo no tempo do swing; o desenho fica reto. `null`: como escrito.
+  final SwingValue? swing;
+
+  /// `click:` do exercício (JZ07): em que tempos o metrônomo soa na rodada com
+  /// andamento. `null`: em todos, como sempre. A contagem inicial soa inteira.
+  final ClickPlan? click;
+
+  /// As teclas erradas que têm explicação própria (JZ11: a quarta aumentada do
+  /// `quartal-climb` feita justa). Vazio nas outras rodadas.
+  final List<PitchTrap> traps;
 
   /// O passo não é o último da cadeia: o resultado é parcial e não entra no
   /// histórico da rodada.
@@ -238,8 +312,12 @@ class ScoreRound extends ExerciseRound {
     bool? replayOnMiss,
     List<double>? repeatSpeeds,
     bool? repeatWithoutWait,
+    List<ChordDemand>? chordDemands,
+    List<ChordTargetNote>? chordReference,
     EchoPlan? echo,
     bool? stableIds,
+    OrnamentFill? ornamentFill,
+    ExpressionMarks? marks,
   }) => ScoreRound(
     bytes: bytes,
     fileName: fileName,
@@ -250,14 +328,14 @@ class ScoreRound extends ExerciseRound {
     noteIds: noteIds,
     measures: measures,
     bpm: bpm,
-    ornaments: ornaments,
-    freeNotes: freeNotes,
+    ornaments: ornamentFill?.ornaments ?? ornaments,
+    freeNotes: ornamentFill?.free ?? freeNotes,
     // As marcas de expressão (EX07) saem com a troca de andamento: sem elas o
     // staccato, o acento e a ligadura somem quando o aluno muda o andamento.
-    marks: marks,
-    groups: groups,
-    adaptiveWindow: adaptiveWindow,
-    forgiveSounding: forgiveSounding,
+    marks: marks ?? this.marks,
+    groups: ornamentFill?.groups ?? groups,
+    adaptiveWindow: ornamentFill != null || adaptiveWindow,
+    forgiveSounding: ornamentFill != null || forgiveSounding,
     tremoloHeads: tremoloHeads,
     transpose: transpose,
     keyLabel: keyLabel,
@@ -274,12 +352,37 @@ class ScoreRound extends ExerciseRound {
     studentRuns: studentRuns,
     silentNotes: silentNotes,
     rewindOnError: rewindOnError ?? this.rewindOnError,
+    repeatMeasures: repeatMeasures,
     replayOnMiss: replayOnMiss ?? this.replayOnMiss,
     repeatSpeeds: repeatSpeeds ?? this.repeatSpeeds,
     repeatWithoutWait: repeatWithoutWait ?? this.repeatWithoutWait,
     measureLabels: measureLabels,
+    chordDemands: chordDemands ?? this.chordDemands,
+    chordReference: chordReference ?? this.chordReference,
     echo: echo ?? this.echo,
+    authorOrnaments: authorOrnaments,
+    trillStart: trillStart,
+    sustain: sustain,
+    chargedOrnaments: ornamentFill?.charged ?? chargedOrnaments,
+    swing: swing,
+    click: click,
+    traps: traps,
   );
+}
+
+/// Uma tecla errada conhecida (JZ11): se [pitch] foi tocada no lugar de uma das
+/// notas [noteIds], o resultado mostra [message].
+@immutable
+class PitchTrap {
+  const PitchTrap({
+    required this.noteIds,
+    required this.pitch,
+    required this.message,
+  });
+
+  final Set<String> noteIds;
+  final int pitch;
+  final String message;
 }
 
 /// O resultado de uma rodada: [hits] de [total] e o andamento em que foi
@@ -301,7 +404,12 @@ class RoundResult {
     this.partial = false,
     this.firstTry = const [],
     this.rewinds = const {},
+    this.remarks = const [],
   });
+
+  /// Retorno que não vale nota (JZ09: o movimento das vozes; JZ11: a quarta
+  /// "corrigida"), em frases.
+  final List<String> remarks;
 
   /// A volta na hora (LP24): quantas vezes cada compasso voltou (a ocorrência,
   /// base 0, como [measureErrors]). Vazio sem volta, ou na rodada que não a liga.
@@ -360,6 +468,34 @@ class RoundResult {
   /// binário: 0,75 × 100 é 75).
   int get speedPercent => (speed * 100 + 1e-6).floor();
 
+  /// Se a regra pedida pelo `improvise` (JZ21) passou; `null` nas outras
+  /// rodadas. Quem tem a regra é o [CourseRoundResult].
+  bool? get rulePassed => null;
+
+  /// O veredito da regra do `improvise` em uma linha; `null` nas outras rodadas.
+  String? get ruleReason => null;
+
   @override
   String toString() => 'RoundResult($hits/$total, $percent%, $speedPercent%)';
+}
+
+/// Uma nota com hora marcada: a altura MIDI [pitch] soa em [start] segundos
+/// desde o começo, por [seconds] segundos (E05, `listen-score`).
+@immutable
+class TimedNote {
+  const TimedNote(this.pitch, this.start, this.seconds);
+
+  final int pitch;
+  final double start;
+  final double seconds;
+}
+
+/// Um clique do metrônomo em [start] segundos desde o começo; [accent] é o
+/// tempo forte (a frase de `listen-score`, que toca com o metrônomo).
+@immutable
+class PhraseClick {
+  const PhraseClick(this.start, {this.accent = false});
+
+  final double start;
+  final bool accent;
 }

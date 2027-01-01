@@ -4,7 +4,7 @@ import 'package:zywny_comum/practice/meter_result.dart';
 
 import 'package:zywny_course_format/course_model.dart';
 
-import 'exercise_round.dart';
+import 'score_round.dart';
 
 /// O veredito do histórico de rodadas de um exercício.
 @immutable
@@ -45,6 +45,7 @@ class PassCheck {
   /// O `speed` do `pass` vale onde há andamento: `rhythm`, e `play-score` e
   /// `play-pattern` com `mode` que tem tempo (`realtime` e `hold`, ND00). Com
   /// `tempo-ladder` (EX22), não vale: o andamento é o da escada.
+  /// Com `rubato` (JZ13b) também não: o aluno toca no tempo dele.
   static bool speedApplies(ExerciseSpec spec) =>
       spec.pass.tempoLadder == null &&
       spec.pass.rubato == null &&
@@ -80,12 +81,19 @@ class PassCheck {
     'swing': 'swing',
     'accents': 'acentos',
     'choruses': 'voltas',
+    'form': 'forma',
+    'keys': 'tons',
     'source': 'notas da fonte',
     'evenness': 'igualdade',
     'together': 'notas juntas',
     'offbeat-accent': 'acento do contratempo',
     'fill': 'preenchimento',
     'rubato': 'rubato',
+    'click-turn': 'virada do clique',
+    'click-return': 'volta do clique',
+    'uses': 'sua frase',
+    'top-voice': 'voz de cima',
+    'anticipations': 'antecipações',
   };
 
   /// O nome do medidor [id] em português, para o resumo.
@@ -102,10 +110,16 @@ class PassCheck {
     if (pass.steadiness case final v?) 'steadiness': v.toDouble(),
     if (pass.accents case final v?) 'accents': v.toDouble(),
     if (pass.choruses case final v?) 'choruses': v.toDouble(),
+    if (pass.form case final v?) 'form': v.toDouble(),
+    if (pass.keys case final v?) 'keys': v.toDouble(),
     if (pass.source case final v?) 'source': v.toDouble(),
     if (pass.evenness case final v?) 'evenness': v.toDouble(),
     if (pass.together case final v?) 'together': v.toDouble(),
     if (pass.fill case final v?) 'fill': v.toDouble(),
+    if (pass.clickTurn case final v?) 'click-turn': v.toDouble(),
+    if (pass.clickReturn case final v?) 'click-return': v.toDouble(),
+    if (pass.uses case final v?) 'uses': v.toDouble(),
+    if (pass.anticipations case final v?) 'anticipations': v.toDouble(),
   };
 
   /// Os ids dos medidores que o `pass` pede, na ordem da tabela (EX08).
@@ -131,6 +145,9 @@ class PassCheck {
     if (pass.swingAuto) 'swing pelo andamento',
     if (pass.accents case final v?) 'acentos ≥$v',
     if (pass.choruses case final v?) 'voltas seguidas ≥$v',
+    if (pass.form case final v?)
+      v == 100 ? 'sem sair da forma' : 'na forma ≥$v% dos compassos',
+    if (pass.keys case final v?) 'tons limpos ≥$v',
     if (pass.source case final v?) 'notas da fonte ≥$v%',
     if (pass.evenness case final v?) 'igualdade ≤$v',
     if (pass.together case final v?) 'notas juntas ≤$v ms',
@@ -139,6 +156,12 @@ class PassCheck {
     if (pass.fill case final v?) 'preenchimento ≥$v abaixo',
     if (pass.rubato case (final from, final to)?)
       'no seu tempo, cada compasso entre $from% e $to% da média dos outros',
+    if (pass.clickTurn case final v?)
+      v == 0 ? 'clique sem virar' : 'viradas do clique ≤$v',
+    if (pass.clickReturn case final v?) 'volta do clique ≤$v ms',
+    if (pass.uses case final v?) 'sua frase $v ${v == 1 ? 'vez' : 'vezes'}',
+    if (pass.anticipations case final v?)
+      'antecipações ≥$v ${v == 1 ? 'nota' : 'notas'}',
   ];
 
   /// A voz do `balance-voice`, na meta ("equilíbrio ≥10, nota do meio").
@@ -170,9 +193,12 @@ class PassCheck {
   /// `speed`, e nenhum medidor pedido reprovou (EX08; um medidor sem dado não
   /// reprova).
   static bool roundPasses(ExerciseSpec spec, RoundResult round) =>
-      round.percent >= spec.pass.accuracy &&
-      (!speedApplies(spec) || round.speedPercent >= spec.pass.speed) &&
-      _failedMeter(round) == null;
+      spec is ImproviseSpec
+      // JZ21: o improviso passa pela regra pedida (D-EXE-IMPROVISO), e só.
+      ? round.rulePassed ?? false
+      : round.percent >= spec.pass.accuracy &&
+            (!speedApplies(spec) || round.speedPercent >= spec.pass.speed) &&
+            _failedMeter(round) == null;
 
   /// O motivo, em uma linha, de um medidor que reprovou: "legato: 70% de 85%",
   /// "equilíbrio: a melodia está só 4 mais forte (alvo 10)".
@@ -208,6 +234,9 @@ class PassCheck {
         null => '$name: ${meter.sentence}',
       },
       'choruses' => '$name: $value seguidas sem erro (alvo $target)',
+      'keys' => '$name: $value limpos (alvo $target)',
+      'uses' => '$name: ${meter.sentence}',
+      'anticipations' => '$name: $value de $target',
       _ => '$name: ${meter.sentence}',
     };
   }
@@ -264,6 +293,12 @@ class PassCheck {
   }) {
     final pass = spec.pass;
     final ladder = pass.tempoLadder;
+    final rulePassed = last.rulePassed;
+    final ruleReason = last.ruleReason;
+    if (spec is ImproviseSpec && ruleReason != null) {
+      if (rulePassed != true || exercisePassed) return ruleReason;
+      return '$streak de ${pass.rounds} rodadas seguidas';
+    }
     if (!roundPasses(spec, last)) {
       final parts = <String>[];
       if (last.percent < pass.accuracy) {

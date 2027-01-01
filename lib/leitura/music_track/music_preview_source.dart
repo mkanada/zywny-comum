@@ -20,7 +20,7 @@ import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_course_format/course_model.dart';
 
 import '../course/exercise/course_use.dart';
-import '../course/exercise/exercise_round.dart';
+import '../course/exercise/score_round.dart';
 import '../course/exercise/pass_check.dart';
 import '../course/ui/exercise_source.dart';
 import '../music_reading/music_reading.dart';

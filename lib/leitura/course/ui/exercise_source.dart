@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:zywny_course_format/course_model.dart';
 
 import '../exercise/course_use.dart';
-import '../exercise/exercise_round.dart';
+import '../exercise/score_round.dart';
 import '../exercise/pass_check.dart';
 
 /// De onde a tela de exercício tira as rodadas e o que conta como passagem:

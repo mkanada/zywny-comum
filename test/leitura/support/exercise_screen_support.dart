@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zywny_comum/leitura/course/exercise/exercise_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
 import 'package:zywny_comum/practice/hand.dart';
 

@@ -20,7 +20,7 @@ import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_midi/midi_device_manager.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import '../exercise/exercise_round.dart';
+import '../exercise/score_round.dart';
 import '../exercise/pass_check.dart';
 import '../exercise/round_misses.dart';
 import '../exercise/score_round_runner.dart';

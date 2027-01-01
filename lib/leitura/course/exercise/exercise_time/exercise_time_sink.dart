@@ -9,7 +9,8 @@ import 'package:zywny_midi/midi_input_service.dart';
 
 import 'exercise_round_detail.dart';
 import 'exercise_round_report.dart';
-import 'exercise_visit.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/exercise_time/exercise_visit.dart';
 
 export 'exercise_round_detail.dart';
 export 'exercise_round_report.dart';
@@ -28,11 +29,13 @@ abstract interface class ExerciseTimeSink {
   });
 
   /// A rodada começou (a tela a chama ao montar uma nova, antes de tocar): o que o
-  /// teclado tocar daqui até o fim dela é a execução da rodada (TC08).
+  /// teclado tocar daqui até o fim dela é a execução da rodada (TC08). Não chega
+  /// na rodada do aluno virtual.
   void roundStarted();
 
   /// O fim de uma rodada que conta, já gravada pela fonte (o progresso). A rodada
-  /// parcial (um passo que não é o último da cadeia) não chega aqui.
+  /// parcial (um passo que não é o último da cadeia) e a do aluno virtual não
+  /// chegam aqui.
   void roundFinished(ExerciseRoundReport relatorio);
 
   /// A tela grava o detalhe das rodadas (TC13): a rodada sai com ids estáveis, para o
@@ -40,7 +43,8 @@ abstract interface class ExerciseTimeSink {
   bool get gravaRodadas;
 
   /// O detalhe de toda rodada que acabou ou foi interrompida, também a parcial e a que não
-  /// conta. Chega **antes** do `roundFinished` da mesma rodada, e
+  /// conta, menos a do aluno virtual e o treino dos compassos difíceis da grade
+  /// (`repeatWorstChart`, que não é rodada: fica fora do TC13). Chega **antes** do `roundFinished` da mesma rodada, e
   /// a rodada interrompida chega antes do `roundStarted` da seguinte.
   void roundRecorded(ExerciseRoundDetail detalhe);
 

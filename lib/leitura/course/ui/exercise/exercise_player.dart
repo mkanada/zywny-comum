@@ -10,7 +10,7 @@ import 'package:zywny_comum/practice/app_hand.dart';
 import 'package:zywny_comum/practice/practice_colors.dart'
     show kPracticeAppHandColor;
 
-import '../../exercise/exercise_round.dart';
+import '../../exercise/score_round.dart';
 import '../../exercise/score_round_runner.dart';
 import '../../score/lesson_score.dart' show hasEncodedBreaks;
 import '../student_part_colors.dart';

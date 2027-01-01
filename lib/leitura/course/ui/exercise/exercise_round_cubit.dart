@@ -27,7 +27,7 @@ import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_diag/diag_log.dart';
 import 'package:zywny_midi/midi_device_manager.dart';
 
-import '../../exercise/exercise_round.dart';
+import '../../exercise/score_round.dart';
 import '../../exercise/exercise_time/exercise_time_sink.dart';
 import '../../exercise/exercise_time/exercise_visit.dart';
 import '../../exercise/score_round_runner.dart';

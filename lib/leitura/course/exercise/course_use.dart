@@ -12,7 +12,7 @@ import 'dart:typed_data';
 import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_course_format/course_model.dart';
 
-import 'exercise_round.dart';
+import 'score_round.dart';
 
 /// O que o botão mostra: o bloco para colar, os arquivos que ele cita e, em
 /// linhas à parte (não vão no bloco), o que não coube no formato.
@@ -71,6 +71,7 @@ CourseUse? courseUseOfRound(
 }) {
   return switch (round) {
     ScoreRound() => scoreCourseUse(round, title: title, accuracy: accuracy),
+    _ => null,
   };
 }
 

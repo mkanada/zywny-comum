@@ -18,7 +18,7 @@ import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:score_bridge/score_bridge.dart';
-import 'package:zywny_comum/leitura/course/exercise/exercise_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
 import 'package:zywny_audio/audio_playback_clock.dart';
 import 'package:zywny_comum/practice/hand.dart';

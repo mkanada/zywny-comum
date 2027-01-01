@@ -7,7 +7,7 @@ import 'package:flutter/material.dart' show Color;
 import 'package:zywny_comum/practice/practice_colors.dart'
     show kPracticeMeterMarkColor;
 
-import '../../exercise/exercise_round.dart';
+import '../../exercise/score_round.dart';
 import '../../exercise/score_round_runner.dart';
 
 /// A rodada com o andamento escolhido [chosen] (1,0 = o escrito). O escolhido

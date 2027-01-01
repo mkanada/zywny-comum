@@ -1,6 +1,6 @@
 import 'package:meta/meta.dart';
 
-import 'exercise_round.dart';
+import 'score_round.dart';
 
 // UX01 — o painel do resultado e o veredito contam as notas que faltaram, não só
 // as teclas erradas. Puro (sem Flutter): o painel e os vereditos da leitura, do

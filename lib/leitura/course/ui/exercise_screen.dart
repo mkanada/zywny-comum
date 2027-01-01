@@ -24,7 +24,7 @@ import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_comum/ui/orientation.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import '../exercise/exercise_round.dart' show RoundResult;
+import '../exercise/score_round.dart' show RoundResult;
 import '../exercise/score_round_runner.dart';
 import 'capture_velocity_strip.dart';
 import 'course_chrome.dart';

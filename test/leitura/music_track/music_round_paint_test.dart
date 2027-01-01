@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_course_format/course_model.dart' show PlayMode;
-import 'package:zywny_comum/leitura/course/exercise/exercise_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
 import 'package:zywny_comum/leitura/course/ui/student_part_colors.dart';
 import 'package:zywny_comum/leitura/music_reading/music_song_plan.dart';

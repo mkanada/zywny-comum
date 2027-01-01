@@ -8,7 +8,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:score_bridge/score_bridge.dart';
-import 'package:zywny_comum/leitura/course/exercise/exercise_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/course/exercise/score_round_runner.dart';
 import 'package:zywny_comum/leitura/course/ui/hold_burst.dart';
 import 'package:zywny_comum/leitura/course/ui/hold_capsule.dart';

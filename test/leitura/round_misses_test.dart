@@ -2,7 +2,7 @@
 // teclas erradas (a rodada "93% · 15 de 16 de primeira · nenhum erro" não pode
 // sair com a rodada sem limpa).
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zywny_comum/leitura/course/exercise/exercise_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/course/exercise/round_misses.dart';
 
 // Uma rodada de tempo real como a `ScoreRoundRunner` a entrega: o `total` é o do

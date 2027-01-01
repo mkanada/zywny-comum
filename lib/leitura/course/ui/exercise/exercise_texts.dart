@@ -3,7 +3,7 @@
 // legenda da rodada, a linha do passe e a linha dos tons. Dart puro, sem widget
 // e sem estado: quem chama lê o que precisa e passa aqui.
 
-import '../../exercise/exercise_round.dart';
+import '../../exercise/score_round.dart';
 import '../../exercise/pass_check.dart';
 import '../exercise_source.dart';
 

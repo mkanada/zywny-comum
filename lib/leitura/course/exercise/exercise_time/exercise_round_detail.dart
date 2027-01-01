@@ -7,8 +7,9 @@
 
 import 'dart:typed_data';
 
-import '../../../rotina/rotina_rodada.dart';
-import '../exercise_round.dart';
+import 'package:zywny_comum/leitura/rotina/rotina_rodada.dart';
+
+import '../score_round.dart';
 
 /// O detalhe de uma rodada que acabou ou foi interrompida. A tela o monta e o entrega ao sink
 /// pelo `roundRecorded`, antes do `roundFinished` da mesma rodada.
@@ -25,6 +26,7 @@ class ExerciseRoundDetail {
     this.rotulos = const {},
     this.notasDoApp = const [],
     this.eco = const [],
+    this.aprovada,
   });
 
   /// O treino, como no relatório (`null` fora dele).
@@ -61,4 +63,7 @@ class ExerciseRoundDetail {
 
   /// Os trechos do eco (issue 39). Vazio fora da rodada do Eco.
   final List<TrechoDoEco> eco;
+
+  /// Se a rodada cumpriu o `pass` do exercício, como no relatório.
+  final bool? aprovada;
 }

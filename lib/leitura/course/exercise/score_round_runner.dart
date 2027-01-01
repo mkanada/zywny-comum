@@ -25,7 +25,7 @@ import 'package:zywny_course_format/course_model.dart';
 
 import '../score/lesson_score.dart';
 import '../ui/student_part_colors.dart';
-import 'exercise_round.dart';
+import 'score_round.dart';
 import 'miss_replay.dart';
 import 'pass_check.dart';
 

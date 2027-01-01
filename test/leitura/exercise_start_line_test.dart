@@ -2,7 +2,7 @@
 // origem a dá, e some quando não há rodada do reforço daquele compasso.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zywny_comum/leitura/course/exercise/exercise_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
 import 'package:zywny_comum/leitura/course/ui/exercise_widgets.dart';
 
