@@ -48,8 +48,9 @@ Para abrir a trilha de uma música: um `MusicCatalog` com ela, `refresh()`, um
 
 ## Testes
 
-- `flutter analyze` e `flutter test` na raiz: testes dos widgets e da lógica
-  compartilhada (`test/`).
+- `flutter analyze` e `tool/testes.py .` na raiz: testes dos widgets e da lógica
+  compartilhada (`test/`), com os leves agrupados num processo só (o `flutter test` faz
+  o mesmo sem agrupar). `tool/testes_comum.sh` roda também os pacotes.
 - Dentro de `packages/*` e `score_bridge/`: `flutter test` ou `dart test`,
   conforme o pacote.
 - `test/fixtures/*.vsb` e `score_bridge/test/fixtures/` são exportações do

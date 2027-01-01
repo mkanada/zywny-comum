@@ -9,6 +9,9 @@
 # e os de dentro rodam com `--no-pub`, para não resolverem todos ao mesmo tempo.
 # O score_bridge e o zywny_clock têm resolução própria.
 #
+# A raiz vai com os testes leves agrupados (tool/testes.py), que recebe as opções
+# dadas aqui (ex.: `-j 2`).
+#
 # Usado pelo `just tudo` (zywny-aprendizado) e pelo `just test-comum`
 # (zywny-musicas).
 set -u
@@ -16,7 +19,7 @@ set -u
 comum="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$comum" || exit 1
 
-flutter test || exit 1
+tool/testes.py . "$@" || exit 1
 
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
