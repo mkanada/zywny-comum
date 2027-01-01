@@ -11,8 +11,11 @@
 //   diferença só aparece numa música com trecho que não serve, e aí a camada
 //   não fica feita em nenhuma das duas contas;
 // - a etapa feita de uma camada que a música não tem (uma chave velha) não conta.
-import '../music_reading/music_reading.dart';
-import 'music_item.dart';
+import 'package:zywny_comum/leitura/music_reading/music_reading.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_item.dart';
+
+import 'song_list_progress.dart';
 
 /// O progresso de uma música na trilha (LP24.6): as camadas feitas das que ela
 /// tem, e as etapas feitas de todas as que ela tem.
@@ -32,6 +35,37 @@ class MusicSongProgress {
   /// A fração das etapas feitas (0 a 1); 0 numa música sem etapa.
   double get share => stages == 0 ? 0 : stagesDone / stages;
 }
+
+/// Uma música na lista de "Minhas músicas" (LP24.6): o resumo e o progresso
+/// (`null` se a música não serve, ou não lê).
+class MusicSongLine {
+  const MusicSongLine({required this.summary, this.progress, this.name});
+
+  final MusicSummary summary;
+  final MusicSongProgress? progress;
+
+  /// O nome da música na coleção aberta (`MusicShelf`); `null` é o título dela.
+  final String? name;
+
+  /// A mesma linha com o nome [name].
+  MusicSongLine named(String? name) =>
+      MusicSongLine(summary: summary, progress: progress, name: name);
+
+  String get hash => summary.hash;
+}
+
+/// As linhas de [all] com o progresso de [state], na ordem da coleção (a lista
+/// ordena depois).
+List<MusicSongLine> musicSongLinesOf(
+  List<MusicSummary> all,
+  SongListProgress state,
+) => [
+  for (final summary in all)
+    MusicSongLine(
+      summary: summary,
+      progress: musicSongProgressOf(summary, state.doneOf(summary.hash)),
+    ),
+];
 
 /// O progresso da música [summary] com as etapas feitas [done] (as chaves de
 /// `MusicItem`); `null` se ela não serve (ver o arquivo).

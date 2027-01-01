@@ -22,11 +22,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_diag/diag_log.dart';
 
-import 'music_item.dart';
+import 'package:zywny_comum/leitura/music_track/music_item.dart';
+
+import 'song_list_progress.dart';
 
 /// O estado da trilha da música (ver o arquivo).
 @immutable
-class MusicTrackState {
+class MusicTrackState implements SongListProgress {
   const MusicTrackState({
     this.hash,
     this.played = const {},
@@ -47,6 +49,7 @@ class MusicTrackState {
 
   /// O resumo da última música treinada (a que o aluno abriu por último ou em
   /// que fechou uma etapa); `null` quer dizer que ainda não abriu nenhuma.
+  @override
   final String? hash;
 
   /// As músicas já tocadas: a escolha prefere as que não estão aqui.
@@ -62,6 +65,7 @@ class MusicTrackState {
   /// acrescentou a etapa depois de haver progresso gravado, e o aluno que já
   /// passou do "só notas" não deve voltar a fazê-la. Essa chave só existe aqui
   /// (`_withHolds`), e não entra no JSON: `markDone` grava só o que foi feito.
+  @override
   Set<String> doneOf(String hash) => _withHolds(done[hash] ?? const {});
 
   /// [raw] com a `hold` de cada camada e trecho que tem uma etapa de tempo real.

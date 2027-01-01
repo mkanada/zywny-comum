@@ -19,8 +19,14 @@ const kTreinoAcordes = 'acordes';
 /// Os acordes de ouvido (AC00 e o treino "Acordes de ouvido").
 const kTreinoAcordesDeOuvido = 'acordes-de-ouvido';
 
+/// "Montar acordes": contar, decorar os maiores e transformar.
+const kTreinoMontarAcordes = 'montar-acordes';
+
 /// O Hanon (H01).
 const kTreinoHanon = 'hanon';
+
+/// As escalas (ES00).
+const kTreinoEscalas = 'escalas';
 
 /// "Notas na pauta" (TI).
 const kTreinoNotasNaPauta = 'notas-na-pauta';

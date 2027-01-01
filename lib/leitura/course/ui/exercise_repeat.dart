@@ -23,6 +23,16 @@ String repeatRungLabel(RepeatRung rung) =>
 String repeatMeasureText(String? label) =>
     label == null || label.isEmpty ? 'este compasso' : 'o compasso $label';
 
+/// Os compassos que a volta refaz, pelos números da partitura ([labels], na
+/// ordem em que se tocam): um só é o [repeatMeasureText]; com mais (issue 51),
+/// "os compassos 15 e 16" ou "os compassos 14 a 16".
+String repeatSpanText(List<String?> labels) {
+  if (labels.length == 1) return repeatMeasureText(labels.single);
+  if (labels.any((l) => l == null || l.isEmpty)) return 'estes compassos';
+  final between = labels.length == 2 ? 'e' : 'a';
+  return 'os compassos ${labels.first} $between ${labels.last}';
+}
+
 /// O texto do aviso "Errou" (UX16, N5): o título já diz o erro ("Errou o compasso
 /// 5"), então o texto diz só o que vem: o primeiro degrau, [first]. Com um degrau
 /// só (só notas e notas e duração) não há "primeiro". No Eco ([echo]) a escada não
@@ -59,6 +69,7 @@ class ExerciseRepeatLayer extends StatelessWidget {
     required this.measureLabel,
     required this.phone,
     this.echo = false,
+    this.repeatedMeasures,
   });
 
   /// A rodada é do Eco: o erro volta ao ouça do trecho, não ao "só notas".
@@ -69,6 +80,10 @@ class ExerciseRepeatLayer extends StatelessWidget {
 
   /// O número que a partitura mostra no compasso [measure] (`null` se não há).
   final String? Function(int measure) measureLabel;
+
+  /// O trecho que a volta do erro em [measure] refaz
+  /// (`ScoreRoundRunner.repeatedMeasuresOf`); `null` é só o compasso.
+  final ({int first, int last}) Function(int measure)? repeatedMeasures;
 
   /// No celular, o texto do aviso é menor.
   final bool phone;
@@ -111,7 +126,7 @@ class ExerciseRepeatLayer extends StatelessWidget {
                       'um compasso.',
                   color: c.good,
                 ),
-                RepeatNotice.none => _pill(state, measure),
+                RepeatNotice.none => _pill(state),
               },
           ],
         );
@@ -139,10 +154,19 @@ class ExerciseRepeatLayer extends StatelessWidget {
   /// esquerda, com no máximo [_pillMaxWidthShare] da partitura: o texto quebra a
   /// linha em vez de sair cortado, e o selo não cobre o "0 erros" que fica no
   /// mesmo alto, à direita (no celular em pé, o selo passava por cima dele).
-  Widget _pill(RepeatStatus state, String measure) {
+  Widget _pill(RepeatStatus state) {
+    final span =
+        repeatedMeasures?.call(state.measure) ??
+        (first: state.measure, last: state.measure);
+    final measures = repeatSpanText([
+      for (var i = span.first; i <= span.last; i++) measureLabel(i),
+    ]);
+    // Com mais de um compasso, a contagem também diz quais: o segundo pode
+    // estar na página que ainda não apareceu (issue 52).
+    final which = span.last > span.first ? ' · $measures' : '';
     final text = state.countingIn
-        ? 'Contagem · ${repeatRungLabel(state.rung)}'
-        : '${_capital(measure)} · ${repeatRungLabel(state.rung)} · '
+        ? 'Contagem · ${repeatRungLabel(state.rung)}$which'
+        : '${_capital(measures)} · ${repeatRungLabel(state.rung)} · '
               'degrau ${state.rungIndex + 1} de ${state.rungCount}';
     return Positioned.fill(
       child: IgnorePointer(

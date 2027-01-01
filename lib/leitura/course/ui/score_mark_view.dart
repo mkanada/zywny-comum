@@ -29,7 +29,8 @@ import 'package:zywny_ui/zywny_ui.dart';
 import 'package:zywny_course_format/course_files.dart';
 import 'package:zywny_course_format/course_model.dart';
 
-import 'course_chrome.dart';
+import 'package:zywny_comum/leitura/course/ui/course_chrome.dart';
+
 import 'score_mark_cubit.dart';
 
 /// Só repassa ao [ScoreMarkCubit] a mudança da largura ou da cor de destaque

@@ -84,6 +84,9 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
   );
   final StudyOptionsCubit _options = StudyOptionsCubit();
 
+  /// O botão de ouvir do trilho do celular (o alvo do toque longo, AV09).
+  final GlobalKey _railListenKey = GlobalKey();
+
   /// O convite "Deite o celular" (UX06): se o aluno já dispensou a faixa.
   final ConviteDeitarCubit _convite = ConviteDeitarCubit();
 
@@ -422,13 +425,16 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
   Widget _scoreRail() {
     final ready = _round.runner != null && !_round.state.loading;
     return TrilhoDaRodada(
+      clock: widget.deps.clock,
       player: _round.player,
       handLabel: _round.runner?.round.hand.shortLabel ?? '',
       playing: _round.playing,
       speed: _options.state.chosenSpeed ?? widget.source.startSpeed,
       listening: _listen.state.listening,
+      listenKey: _railListenKey,
       onPlayPause: ready ? _playPressed : null,
       onListen: ready ? _round.toggleListen : null,
+      onHold: null,
       onOptions: _options.abrirOpcoes,
     );
   }

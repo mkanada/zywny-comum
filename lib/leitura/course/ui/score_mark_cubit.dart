@@ -17,16 +17,8 @@ import 'package:zywny_comum/render/score_renderer.dart';
 import 'package:zywny_course_format/course_files.dart';
 import 'package:zywny_course_format/course_model.dart';
 
-import '../score/lesson_score.dart';
-
-/// Quem agenda uma ação para depois do quadro atual (o registro de quem abriu a
-/// lição). Fora do `build`, porque o registro avisa quem escuta.
-typedef AfterFrame = void Function(void Function() action);
-
-/// Agenda [action] para depois do quadro atual (o padrão dos Cubits da lição).
-void afterNextFrame(void Function() action) {
-  WidgetsBinding.instance.addPostFrameCallback((_) => action());
-}
+import 'package:zywny_comum/leitura/course/score/lesson_score.dart';
+import 'after_frame.dart' show AfterFrame, afterNextFrame;
 
 /// A partitura: se ainda carrega, se não deu para desenhar ([error]) e se o toque
 /// está tocando agora.

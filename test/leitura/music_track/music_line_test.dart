@@ -1,10 +1,11 @@
-// LP24.6: o progresso da linha de "Minhas músicas" (`MusicSongLine`). Resumos à
-// mão, sem o Verovio. (LP24.8: saíram o selo e os treinos da linha do LP23.)
+// LP24.6: o progresso da linha de "Minhas músicas" (`MusicSongLine`). Resumos à mão, sem o Verovio. (LP24.8: saíram o selo e os
+// treinos da linha do LP23.)
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zywny_comum/leitura/music_reading/music_limits.dart';
 import 'package:zywny_comum/leitura/music_reading/music_summary.dart';
 import 'package:zywny_comum/leitura/music_track/music_item.dart';
 import 'package:zywny_comum/leitura/music_track/music_line.dart';
+import 'package:zywny_comum/leitura/music_track/music_track_state.dart';
 
 void main() {
   group('LP24.6: o progresso da linha', () {
@@ -83,6 +84,26 @@ void main() {
       )!;
       expect(p.stagesDone, 0);
     });
+
+    test(
+      'a música que não serve não tem progresso; as linhas leem o estado',
+      () {
+        final refused = MusicSummary.error('x.musicxml', 'x', 'boom');
+        expect(musicSongProgressOf(refused, const {}), isNull);
+        final state = const MusicTrackState().markDone(
+          'p',
+          const MusicItem(
+            layer: MusicItemLayer.melody,
+            section: 0,
+            stage: MusicStage.s50,
+          ),
+        );
+        final lines = musicSongLinesOf([song(2), refused], state);
+        // A etapa s50 conta a notas e duração feita junto (ND10).
+        expect(lines.first.progress!.stagesDone, 2);
+        expect(lines.last.progress, isNull);
+      },
+    );
 
     test('a música que não serve não tem progresso', () {
       final refused = MusicSummary.error('x.musicxml', 'x', 'boom');

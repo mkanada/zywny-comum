@@ -7,7 +7,9 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import 'music_hash.dart';
+import 'package:zywny_comum/leitura/music_track/music_hash.dart';
+
+import 'music_shelf.dart';
 
 /// As extensões aceitas (LP00, decisão 9). O `.mxl` é o compactado: quem o
 /// lê é o Verovio, o app não abre o zip.
@@ -112,24 +114,36 @@ abstract interface class MusicCollection {
 ///
 /// O repetido é conferido pelo resumo, antes de [MusicCollection.add]: assim a
 /// conta não depende de como cada coleção trata o repetido por dentro.
-Future<({int added, int repeated})> addMusicFiles(
+///
+/// `songs` são todas as de [files], novas e repetidas, uma vez cada, com o título do
+/// nome do arquivo (o da partitura só se sabe depois de medir).
+Future<({int added, int repeated, List<MusicPick> songs})> addMusicFiles(
   MusicCollection collection,
   List<({String name, Uint8List bytes})> files,
 ) async {
-  final known = {for (final e in await collection.list()) e.hash};
+  final known = {for (final e in await collection.list()) e.hash: e.title};
+  final songs = <String, String>{};
   var added = 0;
   var repeated = 0;
   for (final file in files) {
     final hash = musicHash(file.bytes);
-    if (known.contains(hash)) {
+    final old = known[hash];
+    if (old != null) {
       repeated++;
+      songs[hash] = old;
       continue;
     }
     await collection.add(file.name, file.bytes);
-    known.add(hash);
+    final title = MusicEntry(name: file.name, hash: hash).title;
+    known[hash] = title;
+    songs[hash] = title;
     added++;
   }
-  return (added: added, repeated: repeated);
+  return (
+    added: added,
+    repeated: repeated,
+    songs: [for (final e in songs.entries) (hash: e.key, title: e.value)],
+  );
 }
 
 /// Tira da [collection] as músicas de [hashes]. A lista da coleção é lida uma

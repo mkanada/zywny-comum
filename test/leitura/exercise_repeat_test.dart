@@ -237,6 +237,41 @@ void main() {
     });
   });
 
+  group('a volta de mais de um compasso (issue 52)', () {
+    test('o nome dos compassos', () {
+      expect(repeatSpanText(['5']), 'o compasso 5');
+      expect(repeatSpanText(['15', '16']), 'os compassos 15 e 16');
+      expect(repeatSpanText(['14', '15', '16']), 'os compassos 14 a 16');
+      expect(repeatSpanText([null, '16']), 'estes compassos');
+    });
+
+    testWidgets('o selo e a contagem nomeiam os dois', (tester) async {
+      final status = _Escada(_state());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ExerciseRepeatLayer(
+              status: status,
+              measureLabel: (i) => '${i + 1}',
+              repeatedMeasures: (i) => (first: i - 1, last: i),
+              phone: false,
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.text('Os compassos 4 e 5 · só notas · degrau 1 de 3'),
+        findsOneWidget,
+      );
+      await _muda(
+        tester,
+        status,
+        _state(rung: const RepeatRung.tempo(0.25), countingIn: true),
+      );
+      expect(find.text('Contagem · 25% · os compassos 4 e 5'), findsOneWidget);
+    });
+  });
+
   group('a escuta do erro (o Eco)', () {
     testWidgets('ouça o que você tocou, depois o que era para tocar', (
       tester,

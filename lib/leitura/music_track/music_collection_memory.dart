@@ -4,7 +4,8 @@
 import 'dart:typed_data';
 
 import 'music_collection.dart';
-import 'music_hash.dart';
+
+import 'package:zywny_comum/leitura/music_track/music_hash.dart';
 
 class MemoryMusicCollection implements MusicCollection {
   /// [files] já está na coleção (sem passar por [add]); com [picksFolder],

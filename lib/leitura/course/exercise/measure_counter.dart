@@ -1,11 +1,13 @@
 // Os tipos dos leitores que pedem ao Verovio o que a rodada precisa de uma
 // partitura escrita (a contagem de compassos, EX22; a armadura e a extensão,
-// EX05), sem Flutter: o validador de linha de comando importa o
+// EX05; a melodia do autor, JZ02), sem Flutter: o validador de linha de comando importa o
 // `exercise_round.dart`, que os usa. Quem lê é o Verovio: ver
 // `writtenMeasureCounterOf` e `writtenKeyReaderOf`, em `score_measures.dart`.
 import 'dart:typed_data';
 
-import '../score/score_key.dart';
+import 'package:zywny_music/melody.dart';
+
+import 'package:zywny_comum/leitura/course/score/score_key.dart';
 
 /// Conta os compassos escritos de uma partitura (os bytes e o nome do arquivo,
 /// que informa o formato).
@@ -20,3 +22,20 @@ typedef WrittenKeyReader = Future<WrittenKey> Function(
   Uint8List bytes,
   String fileName,
 );
+
+/// Lê a melodia de uma partitura do autor (as notas, os compassos, a armadura,
+/// as cifras e as marcas `chg`), pelo Verovio. Lança [StateError] se não é uma
+/// melodia. Ver `melodyFromVerovio`.
+typedef MelodyReader = Future<MelodyScore> Function(
+  Uint8List bytes,
+  String fileName,
+);
+
+/// O leitor de melodia que também recebe as opções do Verovio (`xmlIdSeed`,
+/// `transpose`, as mesmas do desenho). Um leitor só de dois argumentos continua
+/// valendo para ler no tom escrito; a transposição pede este.
+typedef MelodyOptionsReader = Future<MelodyScore> Function(
+  Uint8List bytes,
+  String fileName, [
+  Map<String, Object> options,
+]);
