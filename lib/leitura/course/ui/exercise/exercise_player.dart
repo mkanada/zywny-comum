@@ -10,10 +10,13 @@ import 'package:zywny_comum/practice/app_hand.dart';
 import 'package:zywny_comum/practice/practice_colors.dart'
     show kPracticeAppHandColor;
 
-import '../../exercise/score_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+
 import '../../exercise/score_round_runner.dart';
-import '../../score/lesson_score.dart' show hasEncodedBreaks;
-import '../student_part_colors.dart';
+
+import 'package:zywny_comum/leitura/course/score/lesson_score.dart'
+    show hasEncodedBreaks;
+import 'package:zywny_comum/leitura/course/ui/student_part_colors.dart';
 
 /// O player da rodada já carregada em [runner], na vista [view]: segue o relógio
 /// do áudio e vira as páginas. [pendingColor] é o destaque do pendente
@@ -63,7 +66,8 @@ ScorePlayer novoPlayerDaRodada(
             : null;
   // No modo espera, o player não acende as notas do aluno: quem as pinta é o
   // controlador (a esperada e a certa). O `hold` espera cada nota igual.
-  if (round.mode.waitsForNotes) {
+  // Seguindo o aluno (`rubato`) é o mesmo: as notas dele são do treino.
+  if (round.mode.waitsForNotes || runner.followsStudent) {
     final studentNotes = {
       for (final id in studentHandNoteIds(track, hand)) ...[
         id,
@@ -72,8 +76,26 @@ ScorePlayer novoPlayerDaRodada(
     };
     player.skipHighlight = studentNotes.contains;
   }
-  player.clock = AudioPlaybackClock(runner.scheduler);
+  player.clock = runner.followsStudent
+      ? _StudentClock(runner)
+      : AudioPlaybackClock(runner.scheduler);
   return player;
+}
+
+/// JZ13b: a partitura anda com quem toca. Na contagem vale o relógio do áudio;
+/// depois, o ataque que o aluno vai tocar.
+class _StudentClock implements PlaybackClock {
+  const _StudentClock(this.runner);
+
+  final ScoreRoundRunner runner;
+
+  @override
+  double get positionMs => runner.scheduler.isCountingIn
+      ? runner.scheduler.positionMs
+      : runner.practice.followPositionMs;
+
+  @override
+  bool get isRunning => runner.scheduler.isRunning;
 }
 
 /// A volta na hora (LP24): leva o [player] a [startMs] e, se ele já parou, o liga.

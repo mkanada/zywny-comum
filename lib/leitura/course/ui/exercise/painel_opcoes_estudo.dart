@@ -31,7 +31,9 @@ class PainelOpcoesEstudo extends StatelessWidget {
   final String? ladder;
   final VoidCallback onClose;
   final ValueChanged<double> onSpeed;
-  final VoidCallback onMetronome;
+
+  /// `null` (o `rubato`, sem clique depois da contagem): a chave desligada.
+  final VoidCallback? onMetronome;
   final VoidCallback onLayout;
 
   @override
@@ -59,7 +61,7 @@ class PainelOpcoesEstudo extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Metrônomo'),
                   value: metronomeOn,
-                  onChanged: (_) => onMetronome(),
+                  onChanged: onMetronome == null ? null : (_) => onMetronome!(),
                 ),
               ] else
                 Text('Toque no seu tempo.', style: t.text.caption),

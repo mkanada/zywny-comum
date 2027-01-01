@@ -22,12 +22,24 @@ import 'package:zywny_comum/render/score_renderer.dart';
 import 'package:zywny_comum/trail/trail_path.dart';
 
 import 'package:zywny_course_format/course_model.dart';
+import 'package:zywny_music/click_plan.dart';
 
-import '../score/lesson_score.dart';
-import '../ui/student_part_colors.dart';
-import 'score_round.dart';
-import 'miss_replay.dart';
-import 'pass_check.dart';
+import 'package:zywny_comum/leitura/course/score/lesson_score.dart';
+import 'package:zywny_comum/leitura/course/ui/student_part_colors.dart';
+
+import 'author_marks.dart';
+import 'author_ornaments.dart';
+import 'click_beats.dart';
+import 'click_return.dart';
+import 'click_turn.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/miss_replay.dart';
+
+import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
+
+import 'swung_document.dart';
 
 /// As opções do Verovio para desenhar [round], além das do layout [layout]. A
 /// transposição leva a partitura ao tom da rodada (EX05: o MIDI sai transposto
@@ -218,8 +230,10 @@ class ScoreRoundRunner {
     this.autoTick = true,
     this.onWaitTarget,
     this.onRewind,
+    this.onRecount,
     this.metronomeOn,
     this.pass = const PassCriteria(),
+    this.shownMeters = const {},
   });
 
   final MidiInputService midiInput;
@@ -255,6 +269,9 @@ class ScoreRoundRunner {
   /// rodada (EX08). Sem medidor pedido, `RoundResult.meters` sai vazio.
   final PassCriteria pass;
 
+  /// Os medidores que só se mostram (`ExerciseSource.shownMeters`).
+  final Set<String> shownMeters;
+
   /// Modo espera: instante (ms musicais) da nota pendente, ou `null` — a
   /// tela repassa ao `ScorePlayer.waitTarget` para virar a página.
   final void Function(double? onMs)? onWaitTarget;
@@ -266,6 +283,21 @@ class ScoreRoundRunner {
   /// ([measureLabelOf] dá o número que ele vê). No modo espera o
   /// [onWaitTarget] já recebeu o passo novo antes deste aviso.
   final void Function(int measureIndex, double startMs)? onRewind;
+
+  /// O clique virou (`click-turn`, JZ08): a música parou no fim do compasso e
+  /// conta de novo antes de seguir de [startMs]. A tela leva o `ScorePlayer`
+  /// para lá.
+  final void Function(double startMs)? onRecount;
+
+  /// A régua em tempos e o acompanhamento da virada; `null` sem `click-turn`.
+  BeatGrid? _grid;
+  ClickTurnTracker? _turns;
+  List<ClickNote>? _clickExpectedCache;
+  double? _recountMs;
+  AppTimer? _clickTimer;
+
+  /// De quanto em quanto tempo se procura a virada.
+  static const _clickCheckInterval = Duration(milliseconds: 100);
 
   /// A nota errada desenhada na pauta, como no treino dos hinos. Fica mais
   /// tempo na tela que lá: no exercício o aluno precisa ver o que tocou,
@@ -326,18 +358,30 @@ class ScoreRoundRunner {
     Map<String, Object?>? layoutOverrides,
   }) async {
     _release();
-    final document = await _renderRound(
+    final rendered = await _renderRound(
       round,
       widthPx,
       heightPx,
       layoutOverrides,
     );
     if (_disposed) return;
+    final document = _withSwing(round, rendered);
     final timeline = ScoreTimeline(document);
     if (timeline.measures.isEmpty) {
       throw StateError('a partitura da rodada não tem compassos');
     }
-    _mount(document, timeline, _withAppNotes(round, document));
+    _mount(
+      document,
+      timeline,
+      withAuthorMarks(
+        withAuthorOrnaments(
+          _withAppNotes(round, document),
+          document,
+          fileTempo: fileTempoOf(timeline),
+        ),
+        document,
+      ),
+    );
   }
 
   /// Monta o treino de [played] sobre a partitura já desenhada ([document]).
@@ -356,6 +400,7 @@ class ScoreRoundRunner {
     _standIns = _decorate(document, controller, played);
     _scheduler = practice.scheduler;
     _practice = practice;
+    _mountClick(timeline, played);
     practice.ouvirEscadaSincrona((_) => _onRepeat());
     _done = Completer<RoundResult?>();
   }
@@ -386,6 +431,7 @@ class ScoreRoundRunner {
       mode: _practiceModeOf(played),
       // `hold` (ND00): o modo espera em que a nota só fecha depois de segurada.
       holdNotes: played.mode == PlayMode.hold,
+      sustainGroupOf: _sustainGroupsOf(played.sustain, timeline),
       measureIndexAt: timeline.measureIndexAt,
       passOf: (i) => timeline.measures[i].pass,
       timedHitRelease: kRoundHighlightFade,
@@ -415,20 +461,75 @@ class ScoreRoundRunner {
       // erro volta ao primeiro compasso do trecho (`EchoPlan.spanOf`), não ao
       // próprio compasso. Fora do Eco, `echo` é nulo e a volta é como antes.
       repeatWithoutWait: played.repeatWithoutWait,
-      repeatSpanOf: played.rewindOnError ? played.echo?.spanOf : null,
+      repeatSpanOf: _repeatSpanOf(played),
+      // Com mais de um compasso, o degrau "só notas" repete o trecho todo.
+      repeatSpanOnWait: played.repeatMeasures > 1,
       onMissReplay: played.rewindOnError && played.replayOnMiss
           ? _replayMiss
           : null,
       // AC05 (tocar pela cifra): as exigências de acorde, em espera e tempo real.
+      chordDemands: played.chordDemands,
+      // JZ13b: com `rubato`, quem marca o tempo é o aluno.
+      followStudent: _followsStudent(played),
       restColors: _restColorsOf(played),
     );
   }
+
+  /// O `rubato` do `pass` (JZ13b), que só vale com tempo real.
+  bool _followsStudent(ScoreRound played) =>
+      pass.rubato != null && played.mode == PlayMode.realtime;
+
+  /// A rodada carregada segue o aluno (`rubato`): a tela leva a partitura por
+  /// [PracticeCubit.followPositionMs] e não pelo relógio do áudio.
+  bool get followsStudent => _practice?.followStudent ?? false;
 
   /// As pausas do aluno na cor dele ([ScoreRound.studentRuns]).
   Map<String, Color> _restColorsOf(ScoreRound played) => {
     for (final run in played.studentRuns)
       for (final id in run) id: studentColor,
   };
+
+  /// O trecho que a volta do compasso com erro repete: o do Eco (do ouça ao
+  /// último toque) ou, com [ScoreRound.repeatMeasures], o compasso e os de antes
+  /// dele (issue 51). `null` repete só o compasso.
+  static ({int first, int last})? Function(int)? _repeatSpanOf(
+    ScoreRound played,
+  ) {
+    if (!played.rewindOnError) return null;
+    final back = played.repeatMeasures - 1;
+    if (back <= 0) return played.echo?.spanOf;
+    return (measure) => (first: max(0, measure - back), last: measure);
+  }
+
+  /// Os compassos que a volta do erro em [measure] refaz (ocorrências de
+  /// `ScoreTimeline.measures`): com [ScoreRound.repeatMeasures], ele e os de
+  /// antes; senão, só ele. É o trecho que a faixa amarela pinta e que o selo do
+  /// degrau nomeia (issue 52).
+  ({int first, int last}) repeatedMeasuresOf(int measure) {
+    final round = _round;
+    final span = round == null || round.repeatMeasures <= 1
+        ? null
+        : _repeatSpanOf(round)?.call(measure);
+    return span ?? (first: measure, last: measure);
+  }
+
+  /// O grupo de notas presas (EX23) de cada instante: o compasso, ou o tempo dele
+  /// (as batidas do metrônomo, do timemap do Verovio). `null` sem `sustain`.
+  static int Function(double)? _sustainGroupsOf(
+    SustainSpan? sustain,
+    ScoreTimeline timeline,
+  ) {
+    switch (sustain) {
+      case null:
+        return null;
+      case SustainSpan.measure:
+        return (ms) => timeline.measureIndexAt(ms + kRangeBoundaryToleranceMs);
+      case SustainSpan.beat:
+        final beats = [for (final beat in metronomeBeats(timeline)) beat.ms];
+        return (ms) =>
+            beats.where((b) => b <= ms + kRangeBoundaryToleranceMs).length;
+    }
+  }
 
   /// O começo e o fim (ms do timemap) de cada ocorrência de compasso de
   /// [timeline], para a volta na hora.
@@ -517,8 +618,8 @@ class ScoreRoundRunner {
     _showBands();
   }
 
-  /// A escada de repetição (LP25) põe a faixa amarela no compasso que o aluno
-  /// repete. Ela segue o `repeat` da prática: some no instante em que a escada
+  /// A escada de repetição (LP25) põe a faixa amarela nos compassos que o aluno
+  /// repete ([repeatedMeasuresOf]). Ela segue o `repeat` da prática: some no instante em que a escada
   /// acaba (o `repeat` volta a `null`), e a partitura volta à cor normal na
   /// mesma hora. Os degraus e os avisos não mudam a faixa.
   void _onRepeat() {
@@ -529,13 +630,17 @@ class ScoreRoundRunner {
     _showBands();
   }
 
-  /// A faixa atrás das notas do compasso [measure] (ocorrência de
-  /// `ScoreTimeline.measures`), ou `null` se ele não tem nota.
+  /// A faixa atrás das notas do que a volta do erro em [measure] refaz
+  /// (ocorrência de `ScoreTimeline.measures`), ou `null` se não há nota.
   ScoreBand? _repeatBandOf(int measure) {
     final timeline = _timeline;
     if (timeline == null) return null;
     if (measure < 0 || measure >= timeline.measures.length) return null;
-    final ids = timeline.measures[measure].noteIds;
+    final span = repeatedMeasuresOf(measure);
+    final ids = [
+      for (var i = span.first; i <= span.last; i++)
+        ...timeline.measures[i].noteIds,
+    ];
     return ids.isEmpty ? null : ScoreBand(ids, fill: kPracticeRepeatBandColor);
   }
 
@@ -578,6 +683,28 @@ class ScoreRoundRunner {
     return rendered.document;
   }
 
+  /// [document] no tempo do swing da rodada ([ScoreRound.swing], JZ04): daqui
+  /// para baixo ninguém sabe dele. Sem a chave (ou no modo espera, que não tem
+  /// tempo), é o próprio [document]. O número é um só na rodada, o do andamento
+  /// em que ela começa (o do medidor `swing`).
+  VsbDocument _withSwing(ScoreRound round, VsbDocument document) {
+    final swing = round.swing;
+    if (swing == null || !round.mode.hasTempo) return document;
+    final bpm =
+        (round.bpm ?? fileTempoOf(ScoreTimeline(document))) *
+        round.speed *
+        round.speedFactor;
+    final percent = swing.at(bpm);
+    if (percent == 50) return document;
+    if (beatQuartersOf(document) < 1) {
+      throw StateError(
+        '`swing` não vale em compasso composto (6/8, 12/8…): tire `swing`, ou '
+        'escreva a peça em 4/4.',
+      );
+    }
+    return swungDocument(document, percent: percent);
+  }
+
   /// O bloco do curso só traz a parte do aluno (`student:`, T18): as outras
   /// notas são do app. Quem as conhece é a partitura desenhada (o Verovio dá os
   /// ids), então a troca é feita aqui, antes da trilha de som. Uma rodada sem
@@ -611,6 +738,8 @@ class ScoreRoundRunner {
             tremoloHeads: round.tremoloHeads,
             groups: round.groups,
             app: round.appNotes,
+            charged: round.chargedOrnaments,
+            onBeat: round.authorOrnaments == OrnamentChoice.free,
           ),
         )
         .without(round.silentNotes);
@@ -632,6 +761,33 @@ class ScoreRoundRunner {
     return scheduler;
   }
 
+  /// Os cliques do `click:` da rodada (JZ07), contados a partir do primeiro
+  /// compasso que se toca; `null` sem a chave (o metrônomo toca [beats]). A
+  /// contagem inicial usa sempre [beats].
+  List<Beat>? _clickBeatsOf(
+    List<Beat> beats,
+    ScoreTimeline timeline,
+    ScoreRound round,
+  ) {
+    final plan = round.click;
+    if (plan == null) return null;
+    if (plan == const ClickPlan.twoAndFour()) {
+      final compound = beatQuartersOf(timeline.document) < 1;
+      final full = fullBarBeats(beats);
+      if (compound || full != 4) {
+        throw StateError(
+          twoAndFourError(compound ? 'compasso composto' : '$full por 4'),
+        );
+      }
+    }
+    final start = _rangeOf(timeline, round).range.startMs;
+    return clickedBeats(
+      beats,
+      plan,
+      fromMeasure: timeline.measureIndexAt(start + kRangeBoundaryToleranceMs),
+    );
+  }
+
   /// O andamento e o metrônomo da rodada: com andamento (tempo real e `hold`),
   /// as batidas e a velocidade; no modo espera, só o metrônomo. O metrônomo
   /// começa ligado só no tempo real: o modo que espera cada nota (`wait` e
@@ -649,6 +805,7 @@ class ScoreRoundRunner {
     // barra do exercício. No `hold` a velocidade conta: a cápsula dura
     // `duração / speed` (ND00).
     scheduler.beats = metronomeBeats(timeline);
+    scheduler.clickBeats = _clickBeatsOf(scheduler.beats, timeline, round);
     scheduler.metronomeOn = metronomeOn ?? !round.mode.waitsForNotes;
     // `bpm` do `play-score`: a velocidade 1,0 passa a ser esse `bpm` —
     // converte para a velocidade relativa ao andamento do arquivo (o primeiro
@@ -672,13 +829,140 @@ class ScoreRoundRunner {
       throw StateError('chame load() antes de start()');
     }
     practice.start(countIn: practice.mode == PracticeMode.realtime);
+    if (autoTick && _turns != null) {
+      _clickTimer ??= clock.periodic(_clickCheckInterval, (_) => checkClick());
+    }
     return done.future;
+  }
+
+  void _mountClick(ScoreTimeline timeline, ScoreRound played) {
+    _grid = null;
+    _turns = null;
+    _clickExpectedCache = null;
+    _recountMs = null;
+    if (played.mode != PlayMode.realtime) return;
+    if (pass.clickTurn == null && pass.clickReturn == null) return;
+    final start = _rangeOf(timeline, played).range.startMs;
+    final grid = BeatGrid(
+      metronomeBeats(timeline),
+      fromMeasure: timeline.measureIndexAt(start + kRangeBoundaryToleranceMs),
+    );
+    if (grid.isEmpty) return;
+    _grid = grid;
+    if (pass.clickTurn == null) return;
+    _turns = ClickTurnTracker(
+      beatsPerBar: grid.beatsPerBar,
+      tolerance: clickToleranceBeats(grid.msPerBeat / scheduler.speed),
+    );
+  }
+
+  /// O que o aluno deve tocar, na régua em tempos.
+  List<ClickNote> _clickExpected(BeatGrid grid) {
+    final cached = _clickExpectedCache;
+    if (cached != null) return cached;
+    final resolved = _rangeOf(timeline, round);
+    final range = resolved.range;
+    final staves = track.staves.length <= 1 ? null : round.hand.studentStaves;
+    bool inside(double ms) =>
+        ms >= range.startMs - kRangeBoundaryToleranceMs &&
+        ms < range.endMs - kRangeBoundaryToleranceMs &&
+        !resolved.jumps.any((j) => ms >= j.startMs && ms < j.endMs);
+    return _clickExpectedCache = [
+      for (final e in track.events)
+        if (!e.ornament &&
+            (staves == null || staves.contains(e.staff)) &&
+            inside(e.onMs))
+          ClickNote(grid.beatAt(e.onMs), pitches: {e.pitch}),
+    ];
+  }
+
+  List<ClickNote> _clickPlayed(BeatGrid grid) => [
+    for (final note in practice.capture.notes)
+      ClickNote(grid.beatAt(note.onMs), pitches: {note.pitch}),
+  ];
+
+  /// Procura a virada do clique (`click-turn`) e, achada, conta de novo no
+  /// compasso seguinte. Com `autoTick`, o relógio chama; os testes, direto. Na
+  /// volta na hora não há contagem de novo: a escada já para a música.
+  void checkClick() {
+    final turns = _turns;
+    final grid = _grid;
+    final practice = _practice;
+    if (turns == null || grid == null || practice == null) return;
+    if (practice.paused || !scheduler.isRunning || scheduler.isCountingIn) {
+      return;
+    }
+    final pos = scheduler.positionMs;
+    final at = _recountMs;
+    if (at != null) {
+      if (pos < at) return;
+      _recountMs = null;
+      scheduler.setGate(null);
+      turns.restart(grid.beatAt(at).roundToDouble());
+      practice.recount(at);
+      onRecount?.call(at - kRangeBoundaryToleranceMs);
+      return;
+    }
+    final turn = turns.advance(
+      _clickExpected(grid),
+      _clickPlayed(grid),
+      upToBeat: grid.beatAt(pos),
+    );
+    if (turn == null || round.rewindOnError) return;
+    final bar = grid.beatsPerBar;
+    final next = grid.msAt(((grid.beatAt(pos) / bar).floor() + 1.0) * bar);
+    if (next >= _rangeOf(timeline, round).range.endMs - 1) return;
+    _recountMs = next;
+    scheduler.setGate(next - kRangeBoundaryToleranceMs);
+  }
+
+  void _stopClickCheck() {
+    _clickTimer?.cancel();
+    _clickTimer = null;
+  }
+
+  /// Os medidores do clique pedidos pelo `pass`.
+  Map<String, MeterResult> _clickMeters() {
+    final grid = _grid;
+    if (grid == null || round.mode != PlayMode.realtime) return const {};
+    final expected = _clickExpected(grid);
+    final played = _clickPlayed(grid);
+    String numberOf(int bar) =>
+        measureLabelOf(grid.measureOf(bar)) ?? '${bar + 1}';
+    final turns = _turns;
+    while (turns?.advance(expected, played, upToBeat: double.infinity) !=
+        null) {}
+    return {
+      if (pass.clickTurn case final target? when turns != null)
+        'click-turn': clickTurnMeter(
+          turns,
+          target,
+          numberOf: numberOf,
+          measureOf: grid.measureOf,
+        ),
+      if (pass.clickReturn case final target?)
+        'click-return': clickReturnMeter(
+          clickReturns(
+            form: (
+              plan: round.click ?? const ClickPlan.all(),
+              beatsPerBar: grid.beatsPerBar,
+            ),
+            expected: expected,
+            played: played,
+            msPerBeat: grid.msPerBeat / scheduler.speed,
+          ),
+          target,
+          numberOf: numberOf,
+          measureOf: grid.measureOf,
+        ),
+    };
   }
 
   void _finish() {
     final done = _done;
     final practice = _practice;
     if (done == null || done.isCompleted || practice == null) return;
+    _stopClickCheck();
     final result = practice.stageResult;
     final timed = practice.mode == PracticeMode.realtime;
     final report = timed ? practice.report : null;
@@ -704,15 +988,44 @@ class ScoreRoundRunner {
         },
         meters: _measureMeters(practice),
         rewinds: Map.unmodifiable(practice.rewinds),
+        remarks: _trapRemarks(practice),
       ),
     );
   }
 
-  /// Os medidores que o `pass` pede, medidos sobre a execução que acabou (EX08).
+  /// As frases das armadilhas em que o aluno caiu (JZ11), sem repetir.
+  List<String> _trapRemarks(PracticeCubit practice) => {
+    for (final trap in _round?.traps ?? const <PitchTrap>[])
+      if (practice.wrongMarks.any(
+        (mark) =>
+            !mark.offBeat &&
+            mark.pitch == trap.pitch &&
+            mark.targetIds.any(trap.noteIds.contains),
+      ))
+        trap.message,
+  }.toList();
+
+  /// As pautas da mão do `steadiness: {hand}` (JZ13): `null` mede tudo; vazio,
+  /// a mão não está nesta rodada.
+  Set<int>? _steadinessStaves(ScoreRound round, PerformanceTrack track) {
+    final wanted = switch (pass.steadinessHand) {
+      'left' => Hand.esquerda,
+      'right' => Hand.direita,
+      _ => null,
+    };
+    if (wanted == null) return null;
+    if (round.hand == wanted) return null;
+    // Numa pauta só com as duas mãos, ela é a 1, a da direita.
+    if (round.hand != Hand.ambas) return const {};
+    return wanted.studentStaves;
+  }
+
+  /// Os medidores que o `pass` pede, mais os [shownMeters] (sem alvo), medidos
+  /// sobre a execução que acabou (EX08).
   /// Os tempos gravados só valem com tempo real (o relógio não para no freio),
   /// então o resumo de tempo (`report`) só entra nele.
   Map<String, MeterResult> _measureMeters(PracticeCubit practice) {
-    final wanted = PassCheck.requestedMeters(pass);
+    final wanted = {...PassCheck.requestedMeters(pass), ...shownMeters};
     if (wanted.isEmpty) return const {};
     final timeline = this.timeline;
     final track = this.track;
@@ -736,12 +1049,15 @@ class ScoreRoundRunner {
       beatsMs: [for (final beat in metronomeBeats(timeline)) beat.ms],
       report: realtime ? practice.report : null,
       balanceVoice: BalanceVoice.parse(pass.balanceVoice),
+      steadinessStaves: _steadinessStaves(round, track),
       // Uma volta é a passagem pela partitura do começo do exercício.
       chorusStarts: [
         for (var i = 0; i < timeline.measures.length; i++)
           if (timeline.measures[i].startMs == start) i,
       ],
       roundDone: true,
+      measureSpanOf: _spanOf(timeline),
+      jumps: practice.rangeJumps,
     );
     return {
       for (final meter in allMeters(
@@ -749,8 +1065,12 @@ class ScoreRoundRunner {
         targets: PassCheck.meterTargets(pass),
         // `swing: auto` cobra a faixa do andamento em que a rodada foi tocada.
         swing: pass.swingRangeAt(fileTempoOf(timeline) * scheduler.speed),
+        offbeat: pass.offbeatAccent,
       ))
         if (wanted.contains(meter.id)) meter.id: meter,
+      if (pass.rubato case final range?)
+        'rubato': meterRubato(input, range: range),
+      ..._clickMeters(),
     };
   }
 
@@ -770,6 +1090,7 @@ class ScoreRoundRunner {
   /// Abandona a rodada: nenhum resultado (o [start] termina com `null`).
   void cancel() {
     _stopReplay();
+    _stopClickCheck();
     final done = _done;
     if (done == null || done.isCompleted) return;
     _practice?.stop();

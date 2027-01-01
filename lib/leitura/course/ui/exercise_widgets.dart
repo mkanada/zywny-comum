@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_audio/score_audio_scheduler.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_clock/zywny_clock.dart';
 import 'package:zywny_comum/midi/midi_device_picker.dart';
 import 'package:zywny_comum/practice/count_in_overlay.dart';
 import 'package:zywny_comum/practice/meter_result.dart';
@@ -20,18 +21,23 @@ import 'package:zywny_course_format/course_model.dart';
 import 'package:zywny_midi/midi_device_manager.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import '../exercise/score_round.dart';
-import '../exercise/pass_check.dart';
-import '../exercise/round_misses.dart';
-import '../exercise/score_round_runner.dart';
-import '../score/lesson_score.dart'
-    show kDefaultPaperWidthPx, kLessonPageHeight;
-import 'course_chrome.dart';
-import 'curtain_layer.dart';
-import 'echo_panel_layer.dart';
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
+import 'package:zywny_comum/leitura/course/exercise/pass_check.dart';
+import 'package:zywny_comum/leitura/course/exercise/round_misses.dart';
 
-import 'exercise_repeat.dart';
+import '../exercise/score_round_runner.dart';
+
+import 'package:zywny_comum/leitura/course/score/lesson_score.dart'
+    show kDefaultPaperWidthPx, kLessonPageHeight;
+import 'package:zywny_comum/leitura/course/ui/course_chrome.dart';
+import 'package:zywny_comum/leitura/course/ui/curtain_layer.dart';
+import 'package:zywny_comum/leitura/course/ui/echo_panel_layer.dart';
+
+import 'package:zywny_comum/leitura/course/ui/exercise_repeat.dart';
+
 import 'hold_capsule_layer.dart';
+
+import 'package:zywny_comum/leitura/virtual_student/virtual_listen_gesture.dart';
 
 /// O andamento da rodada com tempo: de 25% a 200% do escrito, de 5 em 5%.
 /// [onChanged] recebe a fração (1,0 é o escrito); `null` desliga o controle.
@@ -62,9 +68,16 @@ class ExerciseSpeedSlider extends StatelessWidget {
 /// Sem teclado conectado: "Conecte o teclado" com o botão do U15 — e nada
 /// mais. Conectou, a tela segue sozinha (ouvindo `connected`).
 class ExerciseKeyboardGate extends StatelessWidget {
-  const ExerciseKeyboardGate({super.key, required this.deviceManager});
+  const ExerciseKeyboardGate({
+    super.key,
+    required this.deviceManager,
+    this.onVirtual,
+  });
 
   final MidiDeviceManager deviceManager;
+
+  /// Abre o aluno virtual, que toca sem teclado; `null` se ele não toca o exercício.
+  final VoidCallback? onVirtual;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +104,14 @@ class ExerciseKeyboardGate extends StatelessWidget {
               icon: const Icon(Icons.piano),
               label: const Text('Conectar teclado'),
             ),
+            if (onVirtual != null) ...[
+              const ZGap(ZSpace.s),
+              TextButton.icon(
+                onPressed: onVirtual,
+                icon: const Icon(Icons.hearing),
+                label: const Text('Ver o aluno virtual tocar'),
+              ),
+            ],
           ],
         ),
       ),
@@ -103,6 +124,7 @@ class ExerciseKeyboardGate extends StatelessWidget {
 class ExerciseScoreControls extends StatelessWidget {
   const ExerciseScoreControls({
     super.key,
+    required this.clock,
     required this.realtime,
     required this.speed,
     required this.metronome,
@@ -114,8 +136,11 @@ class ExerciseScoreControls extends StatelessWidget {
     required this.onMetronome,
     required this.onListen,
     required this.onLayout,
+    this.onHoldListen,
   });
 
+  /// O relógio do app (CT05e): o toque longo do botão de ouvir o conta.
+  final AppClock clock;
   final bool realtime;
   final double speed;
   final bool metronome;
@@ -127,6 +152,10 @@ class ExerciseScoreControls extends StatelessWidget {
   final VoidCallback? onMetronome;
   final VoidCallback? onListen;
   final VoidCallback? onLayout;
+
+  /// O toque longo (AV09) no botão de ouvir: segurado 2 s, abre o aluno virtual.
+  /// `null`: sem o gesto. Enquanto se ouve, o toque longo não faz nada.
+  final VoidCallback? onHoldListen;
 
   @override
   Widget build(BuildContext context) {
@@ -175,12 +204,18 @@ class ExerciseScoreControls extends StatelessWidget {
     );
   }
 
-  /// O botão de ouvir.
+  /// O botão de ouvir: o toque curto ouve, e o longo (AV09) abre o aluno virtual.
   Widget _listenButton() {
-    return IconButton(
-      tooltip: listening ? 'Parar de ouvir' : 'Ouvir antes (sem avaliar)',
-      onPressed: onListen,
-      icon: Icon(listening ? Icons.stop : Icons.hearing),
+    return VirtualListenGesture(
+      clock: clock,
+      enabled: !listening,
+      onTap: onListen,
+      onHold: onHoldListen,
+      builder: (tap) => IconButton(
+        tooltip: listening ? 'Parar de ouvir' : 'Ouvir antes (sem avaliar)',
+        onPressed: tap,
+        icon: Icon(listening ? Icons.stop : Icons.hearing),
+      ),
     );
   }
 }
@@ -466,6 +501,7 @@ class ExerciseRoundBody extends StatelessWidget {
     child: ExerciseRepeatLayer(
       status: r.practice.repeatView,
       measureLabel: r.measureLabelOf,
+      repeatedMeasures: r.repeatedMeasuresOf,
       phone: phone,
       echo: r.round.echo != null,
     ),
@@ -537,6 +573,7 @@ class ExerciseResultPanel extends StatelessWidget {
     this.previousBest,
     this.keyLine,
     this.startLine,
+    this.notice,
     this.side = false,
     this.meters = const [],
     this.pass = const PassCriteria(),
@@ -548,6 +585,10 @@ class ExerciseResultPanel extends StatelessWidget {
 
   final RoundResult result;
   final PassVerdict verdict;
+
+  /// Uma linha que diz o que o resultado é (AV01: "Aluno virtual: nada foi
+  /// gravado"); `null` no resultado de um aluno de verdade.
+  final String? notice;
 
   /// Os medidores que o `pass` pede, na ordem da tabela (EX08); vazio sem eles.
   final List<MeterResult> meters;
@@ -626,6 +667,7 @@ class ExerciseResultPanel extends StatelessWidget {
         children: [
           ..._summary(t, approved),
           ..._startLine(t),
+          ..._remarks(t),
           if (meters.isNotEmpty) ..._meterCards(),
           if (verdict.measures.isNotEmpty && onMeasure != null)
             ..._measureChips(t),
@@ -671,11 +713,23 @@ class ExerciseResultPanel extends StatelessWidget {
     ];
   }
 
-  /// A linha "Para a próxima" (EX22), se a origem a dá.
+  /// O retorno em frases que não vale nota (`RoundResult.remarks`, JZ11).
+  List<Widget> _remarks(ZywnyTokens t) => [
+    for (final line in result.remarks) ...[
+      const ZGap(ZSpace.xs),
+      Text(line, style: t.text.caption.copyWith(color: t.colors.ink)),
+    ],
+  ];
+
+  /// A linha "Para a próxima" (EX22), se a origem a dá, e a do [notice] (AV01).
   List<Widget> _startLine(ZywnyTokens t) => [
     if (startLine case final line?) ...[
       const ZGap(ZSpace.xs),
       Text(line, style: t.text.caption.copyWith(color: t.colors.ink)),
+    ],
+    if (notice case final line?) ...[
+      const ZGap(ZSpace.xs),
+      Text(line, style: t.text.caption),
     ],
   ];
 
@@ -701,6 +755,10 @@ class ExerciseResultPanel extends StatelessWidget {
         null => 'faixa do andamento',
       };
     }
+    if (meter.id == 'rubato') {
+      final (from, to) = meter.range ?? pass.rubato!;
+      return 'faixa $from-$to%';
+    }
     if (meter.id == 'offbeat-accent') {
       return switch (meter.range ?? pass.offbeatAccent) {
         (final from, final to) => 'faixa $from-$to',
@@ -710,7 +768,8 @@ class ExerciseResultPanel extends StatelessWidget {
     final target = meter.target?.round();
     if (target == null) return null;
     return switch (meter.id) {
-      'steadiness' || 'together' => 'até $target ms',
+      'steadiness' || 'together' || 'click-return' => 'até $target ms',
+      'click-turn' => 'até $target',
       'evenness' => 'até $target',
       'legato' || 'staccato' || 'dynamics' || 'pedal' => 'mínimo $target%',
       _ => 'mínimo $target',
@@ -837,7 +896,7 @@ class _MeterCard extends StatelessWidget {
     if (meter.value.isNaN) return '—';
     final value = meter.value.round();
     return switch (meter.id) {
-      'steadiness' || 'together' => '$value ms',
+      'steadiness' || 'together' || 'click-return' => '$value ms',
       'legato' || 'staccato' || 'dynamics' || 'pedal' || 'swing' => '$value%',
       _ => '$value',
     };

@@ -348,6 +348,7 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
   /// layout. Fora de [ready], os que dependem da rodada ficam desligados.
   Widget _controls(bool ready, bool realtime) {
     return ExerciseScoreControls(
+      clock: widget.deps.clock,
       realtime: realtime,
       speed: _options.state.chosenSpeed ?? widget.source.startSpeed,
       metronome: _options.state.metronomeOn,
