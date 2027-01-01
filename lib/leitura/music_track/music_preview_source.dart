@@ -180,6 +180,7 @@ class MusicPreviewSource extends ExerciseSource {
 
   /// A prévia leva "Use este exercício", como a da trilha (regra do `CLAUDE.md`).
   @override
-  CourseUse? courseUseOf(ExerciseRound round) =>
-      courseUseOfRound(round, title: musicCourseTitle(title), accuracy: 100);
+  CourseUse? courseUseOf(ExerciseRound round) => round is ScoreRound
+      ? scoreCourseUse(round, title: musicCourseTitle(title), accuracy: 100)
+      : null;
 }

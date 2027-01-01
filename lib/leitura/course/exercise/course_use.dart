@@ -3,16 +3,16 @@
 // vira um bloco `zywny-exercise` (o mesmo formato que a lição escreve à mão) e,
 // quando o bloco cita uma partitura, o arquivo dela, para a pasta `media/`.
 //
-// Só sai o que o formato do curso sabe pedir: a partitura de uma rodada vira
-// `play-score` com o arquivo. O que o formato não tem (a escuta antes da partitura,
-// os compassos escondidos) fica de fora e a tela diz isso. Dart puro: sem Flutter.
+// Aqui fica a partitura (`play-score`). O que o formato não tem (a escuta antes
+// da partitura, os compassos escondidos) fica de fora e a tela diz isso. As
+// perguntas, as cifras e a escada da leitura ficam em `course_use_of_round.dart`.
+// Dart puro: sem Flutter.
 
 import 'dart:typed_data';
 
+import 'package:zywny_comum/leitura/course/exercise/score_round.dart';
 import 'package:zywny_comum/practice/hand.dart';
 import 'package:zywny_course_format/course_model.dart';
-
-import 'score_round.dart';
 
 /// O que o botão mostra: o bloco para colar, os arquivos que ele cita e, em
 /// linhas à parte (não vão no bloco), o que não coube no formato.
@@ -62,19 +62,6 @@ const kMusicXmlMime = 'application/vnd.recordare.musicxml+xml';
 /// O tipo do MusicXML compactado (`.mxl`), que o compartilhamento leva.
 const kMxlMime = 'application/vnd.recordare.musicxml';
 
-/// O bloco de uma rodada de partitura, ou `null` se a rodada não tem equivalente
-/// no curso. [title] é o título do exercício; [accuracy], o acerto (%) de passagem.
-CourseUse? courseUseOfRound(
-  ExerciseRound round, {
-  required String title,
-  required int accuracy,
-}) {
-  return switch (round) {
-    ScoreRound() => scoreCourseUse(round, title: title, accuracy: accuracy),
-    _ => null,
-  };
-}
-
 /// `play-score` com a partitura da rodada e o arquivo dela (MusicXML ou `.mxl`).
 /// O nome do arquivo leva um resumo do conteúdo: duas rodadas diferentes do
 /// mesmo passo não se sobrescrevem na pasta do curso, e a mesma rodada sempre
@@ -108,15 +95,15 @@ CourseUse? scoreCourseUseWith(
 }) {
   final ext = _scoreExtensionOf(round.fileName);
   if (ext == null) return null;
-  final stem = _slug(
+  final stem = courseUseSlug(
     round.fileName.substring(0, round.fileName.length - ext.length),
   );
-  final path = 'media/$stem-${_fingerprint(round.bytes)}$ext';
+  final path = 'media/$stem-${courseUseFingerprint(round.bytes)}$ext';
   final bpm = round.bpm;
   final student = round.studentRuns.isNotEmpty;
   final notes = <String>[];
   final transpose = student ? _transposeWire(round, notes) : null;
-  final block = _block([
+  final block = courseUseBlock([
     'id: $stem',
     'type: play-score',
     'title: $title',
@@ -128,6 +115,8 @@ CourseUse? scoreCourseUseWith(
     if (student) _studentLine(round.studentRuns),
     if (student && round.measures != null) 'measures: "${round.measures}"',
     if (round.curtain) 'curtain: true',
+    ..._ornamentLines(round),
+    if (round.sustain case final sustain?) 'sustain: ${sustain.wire}',
     'pass: ${_passWire(pass, round.mode)}',
   ]);
   return CourseUse(
@@ -141,8 +130,9 @@ CourseUse? scoreCourseUseWith(
         'O curso toca as outras notas e mostra a sua parte em azul, como '
             'aqui.${_speedNote(pass, round.mode)}',
       if (student && round.freeNotes.isNotEmpty)
-        'No app, o trinado, o mordente e o grupeto não se cobram. No curso, a '
-            'nota que os leva é cobrada como as outras da parte do aluno.',
+        'No app, a nota com trinado, mordente ou grupeto não se cobra. No curso, '
+            'ela é cobrada como as outras da parte do aluno, e só o enfeite é '
+            'livre.',
       if (round.hiddenMeasures.isNotEmpty ||
           round.hiddenNotes.isNotEmpty ||
           (!student && round.appNotes.isNotEmpty) ||
@@ -155,54 +145,19 @@ CourseUse? scoreCourseUseWith(
   );
 }
 
-/// O `.musicxml` que o bloco `play-lead-sheet` cita: o título do exercício, o nome do
-/// arquivo (a melodia com as cifras em `<harmony>`) e os bytes dele.
-typedef LeadSheetSource = ({String title, String fileName, Uint8List bytes});
-
-/// A mão esquerda do `play-lead-sheet`: o molde ([pattern]) ou o estilo ([style], no
-/// lugar do molde; os dois não vão juntos), e o que a melodia confere ([melody]:
-/// `check` ou `free`).
-typedef LeadSheetHand = ({String? pattern, String? style, String melody});
-
-/// O andamento do bloco ([bpm], em semínimas por minuto; `null` se a música não traz um)
-/// e o `pass`.
-typedef LeadSheetTiming = ({int? bpm, ScoreCoursePass pass});
-
-/// `play-lead-sheet` (EX17) com o `.musicxml` de [source]: a mão esquerda ([hand]), o
-/// andamento e o `pass` ([timing]). O curso só lê `.musicxml`: outro arquivo devolve
-/// `null`, e quem chama usa o bloco de partitura. [extraNotes] são as linhas ao lado
-/// do bloco.
-CourseUse? leadSheetCourseUse({
-  required LeadSheetSource source,
-  required LeadSheetHand hand,
-  required LeadSheetTiming timing,
-  List<String> extraNotes = const [],
-}) {
-  const ext = '.musicxml';
-  final fileName = source.fileName;
-  if (!fileName.toLowerCase().endsWith(ext)) return null;
-  final stem = _slug(fileName.substring(0, fileName.length - ext.length));
-  final path = 'media/$stem-${_fingerprint(source.bytes)}$ext';
-  final block = _block([
-    'id: $stem',
-    'type: play-lead-sheet',
-    'title: ${source.title}',
-    'file: $path',
-    ?(hand.style == null ? null : 'style: ${hand.style}'),
-    ?(hand.pattern == null ? null : 'pattern: ${hand.pattern}'),
-    'melody: ${hand.melody}',
-    ?(timing.bpm == null ? null : 'bpm: ${timing.bpm}'),
-    'pass: {accuracy: ${timing.pass.accuracy}, rounds: ${timing.pass.rounds}}',
-  ]);
-  return CourseUse(
-    text: block,
-    files: [CourseUseFile(path, source.bytes)],
-    notes: [
-      'Copie o arquivo $path para a pasta media/ da lição. Compartilhar '
-          'manda o arquivo junto com o texto.',
-      ...extraNotes,
-    ],
-  );
+/// `ornaments` e `trill-start` (EX23): os da rodada do autor, ou `free` numa que já
+/// sabe quais são os enfeites (a leitura pela música, que não os cobra). No modo
+/// `hold` o formato não os aceita.
+List<String> _ornamentLines(ScoreRound round) {
+  if (round.mode == PlayMode.hold) return const [];
+  final marked = round.freeNotes.isNotEmpty || round.ornaments.isNotEmpty;
+  final choice = round.authorOrnaments ?? (marked ? OrnamentChoice.free : null);
+  if (choice == null) return const [];
+  return [
+    'ornaments: ${choice.wire}',
+    if (round.trillStart != TrillStart.upper)
+      'trill-start: ${round.trillStart.wire}',
+  ];
 }
 
 /// O `pass` do bloco: `{accuracy: 100}`, e as rodadas e o andamento quando o
@@ -238,7 +193,7 @@ String? _scoreExtensionOf(String fileName) {
 /// O nome do arquivo e o `id` do bloco: só minúsculas, dígitos e hífen, como o
 /// formato pede (`^[a-z0-9-]{1,40}$`). Nome de arquivo da coleção do aluno ("Ode
 /// à Alegria") vira "ode-alegria"; um nome que já é assim fica igual.
-String _slug(String stem) {
+String courseUseSlug(String stem) {
   final folded = stem
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
@@ -286,17 +241,22 @@ String _studentLineShort(List<List<String>> runs) {
   return 'student: [… $notas da parte do aluno]';
 }
 
+/// O `accuracy` (%) de um bloco que aceita [slips] erros numa rodada de
+/// [total]: o curso compara com `acertos × 100 ~/ total`.
+int slipAccuracy(int total, int slips) =>
+    total == 0 ? 100 : (total - slips) * 100 ~/ total;
+
 String _handWire(Hand hand) => switch (hand) {
   Hand.direita => 'right',
   Hand.esquerda => 'left',
   Hand.ambas => 'both',
 };
 
-String _block(List<String> lines) =>
+String courseUseBlock(List<String> lines) =>
     '```zywny-exercise\n${lines.join('\n')}\n```';
 
 /// Um resumo FNV-1a de 32 bits em hexadecimal: o mesmo conteúdo, o mesmo nome.
-String _fingerprint(Uint8List bytes) {
+String courseUseFingerprint(Uint8List bytes) {
   var hash = 0x811c9dc5;
   for (final byte in bytes) {
     hash = ((hash ^ byte) * 0x01000193) & 0xffffffff;
