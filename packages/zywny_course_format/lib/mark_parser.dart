@@ -784,6 +784,7 @@ PassCriteria _pass(Fields? pass) => PassCriteria(
   keys: pass?.get<int>('keys'),
   form: pass?.get<int>('form'),
   uses: pass?.get<int>('uses'),
+  anticipations: pass?.get<int>('anticipations'),
 );
 
 /// A faixa de `pass.swing`; `null` sem ela ou com `auto`.
@@ -3435,23 +3436,27 @@ bool _improviseSourceRules(Fields f, ImproviseMode mode, FileIssues issues) {
   return ok;
 }
 
-/// `melody`: obrigatória no `vary-melody` (só `{file}`), e só nele.
+/// `melody`: obrigatória no `vary-melody` e na regra `same-melody` (só
+/// `{file}`), e só nesses.
 bool _improviseMelodyRules(Fields f, ImproviseMode mode, FileIssues issues) {
-  if (mode != ImproviseMode.varyMelody) {
+  final sameMelody = f.get<ImproviseRule>('rule') is SameMelodyRule;
+  if (mode != ImproviseMode.varyMelody && !sameMelody) {
     if (!f.has('melody')) return true;
     return _refuse(
       f,
       issues,
       'melody',
-      '`melody` só vale com `mode: vary-melody`.',
+      '`melody` só vale com `mode: vary-melody` ou `rule: same-melody`.',
     );
   }
   if (!f.has('melody')) {
     return _refuse(
       f,
       issues,
-      'mode',
-      '`mode: vary-melody` pede `melody: {file: …}`.',
+      sameMelody ? 'rule' : 'mode',
+      sameMelody
+          ? '`rule: same-melody` pede `melody: {file: …}`.'
+          : '`mode: vary-melody` pede `melody: {file: …}`.',
     );
   }
   // `melody` que não é um mapa já tem o erro dele.
@@ -4230,7 +4235,7 @@ List<FormSignal>? _followCues(Fields f, ChordChart? grade, FileIssues issues) {
 BackingSpec? _backingOf(
   Fields f,
   BackingStyle defaultStyle,
-  String time,
+  String? time,
   FileIssues issues,
 ) {
   final raw = f.values['backing'];
@@ -4238,7 +4243,7 @@ BackingSpec? _backingOf(
   final map = raw is Fields ? raw : null;
   final style = _backingStyleOf(map, defaultStyle, issues);
   if (style == null) return null;
-  if (style.time != time) {
+  if (time != null && style.time != time) {
     issues.error(
       f.lineOf('backing'),
       'o estilo `${style.name}` é de ${style.time}, e a grade é de $time.',
@@ -5405,20 +5410,25 @@ HarmonizeSpec? _harmonize(Fields f, _Head head, FileIssues issues) {
 bool _harmonizePattern(String name) =>
     name == 'block' || name == 'any' || compingPatternNamed(name) != null;
 
-/// `play-lead-sheet` (EX17): a melodia do `file` (com as cifras), o molde ou o
-/// estilo, o que a melodia confere (`melody`), o andamento e o tom da mão. O que
-/// depende da partitura (se as cifras se leem, se o estilo cabe nos compassos)
-/// é do app. Recusa o que ainda não roda: `abc`, o tom por rodada, a base e os
-/// estilos fora de [LeadStyle.implemented]. `null` com erro (o erro já saiu).
+/// `play-lead-sheet` (EX17, JZ28): a melodia do `file` (com as cifras), o molde
+/// ou o estilo, o que a melodia confere (`melody`), o andamento, o tom da mão, o
+/// tom por rodada (`keys`, `cycle`), a base (`backing`) e a ajuda de
+/// antecipação. O que depende da partitura (se as cifras se leem, se o estilo
+/// cabe nos compassos) é do app. Recusa o que ainda não roda: `abc` e os estilos
+/// fora de [LeadStyle.implemented]. `null` com erro (o erro já saiu).
 PlayLeadSheetSpec? _playLeadSheet(Fields f, _Head head, FileIssues issues) {
   final sourceOk = _leadSourceRules(f, issues);
   final styleOk = _leadStyleRules(f, issues);
-  if (!sourceOk || !styleOk) return null;
-  return _leadSheetSpec(f, head);
+  final keyOk = _keyRules(f, issues);
+  final backing = _backingOf(f, backingStyleNamed('swing')!, null, issues);
+  final backingOk = !f.has('backing') || backing != null;
+  final passOk = _leadPassRules(f, issues);
+  if (!sourceOk || !styleOk || !keyOk || !backingOk || !passOk) return null;
+  return _leadSheetSpec(f, head, backing: backing);
 }
 
-/// A fonte da cifra: o `play-lead-sheet` lê o `.musicxml` (`file`); o que ainda
-/// não roda (`abc`, `keys`, `cycle`, `key-start`, `backing`) dá erro.
+/// A fonte da cifra: o `play-lead-sheet` lê o `.musicxml` (`file`); o `abc`
+/// ainda dá erro.
 bool _leadSourceRules(Fields f, FileIssues issues) {
   var ok = true;
   if (!f.has('file') && !f.has('abc')) {
@@ -5437,16 +5447,24 @@ bool _leadSourceRules(Fields f, FileIssues issues) {
     );
     ok = false;
   }
-  for (final key in ['keys', 'cycle', 'key-start', 'backing']) {
-    if (!f.has(key)) continue;
-    issues.error(
-      f.lineOf(key),
-      '`$key` ainda não roda no `play-lead-sheet` (o tom por rodada e a base '
-      'ficam para depois).',
-    );
-    ok = false;
-  }
   return ok;
+}
+
+/// `pass: {anticipations: N}` (JZ28): só com `melody: ordered`, que é onde a
+/// antecipação tem sentido (a nota que caiu na colcheia anterior ao tempo).
+bool _leadPassRules(Fields f, FileIssues issues) {
+  final pass = f.get<Fields>('pass');
+  if (pass == null || !pass.has('anticipations')) return true;
+  if (_choice(f, 'melody', LeadMelody.values, LeadMelody.check) ==
+      LeadMelody.ordered) {
+    return true;
+  }
+  issues.error(
+    pass.lineOf('anticipations'),
+    '`anticipations` no `play-lead-sheet` pede `melody: ordered`: sem a '
+    'melodia em ordem não há antecipação a contar.',
+  );
+  return false;
 }
 
 /// O estilo e o molde da mão esquerda: o estilo tem de rodar, e `pattern` não
@@ -5495,7 +5513,7 @@ bool _leadStyleRules(Fields f, FileIssues issues) {
   return ok;
 }
 
-PlayLeadSheetSpec _leadSheetSpec(Fields f, _Head head) {
+PlayLeadSheetSpec _leadSheetSpec(Fields f, _Head head, {BackingSpec? backing}) {
   return PlayLeadSheetSpec(
     click: f.get<ClickPlan>('click'),
     id: head.id,
@@ -5510,6 +5528,16 @@ PlayLeadSheetSpec _leadSheetSpec(Fields f, _Head head) {
     swing: _swingOf(f),
     swingAuto: _swingAutoOf(f),
     split: _splitOf(f),
+    keys: _keyChoice(f),
+    cycle: _enumOf(KeyCycle.values, f.get<String>('cycle')),
+    keyStart: _choice(f, 'key-start', KeyStart.values, KeyStart.written),
+    backing: backing,
+    anticipate: _choice(
+      f,
+      'anticipate',
+      LeadAnticipate.values,
+      LeadAnticipate.free,
+    ),
   );
 }
 

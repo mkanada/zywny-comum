@@ -207,6 +207,15 @@ class RightHandOnlyRule extends ImproviseRule {
   String get wire => 'right-hand-only';
 }
 
+/// `same-melody` (JZ28): as alturas da melodia escrita, na mesma ordem, com
+/// folga de dois tempos (o mesmo alinhador do `melody: ordered`).
+class SameMelodyRule extends ImproviseRule {
+  const SameMelodyRule();
+
+  @override
+  String get wire => 'same-melody';
+}
+
 /// `improvise` (JZ20): o aluno toca livre sobre a base, e passa quem cumpre a
 /// regra (D-EXE-IMPROVISO); o resto é retorno.
 class ImproviseSpec extends ExerciseSpec {

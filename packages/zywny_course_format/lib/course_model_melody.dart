@@ -143,9 +143,24 @@ enum LeadStyle implements WireEnum {
 /// `free` só os acordes contam (a melodia pode ser enfeitada).
 enum LeadMelody implements WireEnum {
   check('check'),
+  ordered('ordered'),
   free('free');
 
   const LeadMelody(this.wire);
+
+  @override
+  final String wire;
+}
+
+/// `anticipate:` do `play-lead-sheet` (JZ28, os níveis do J16): muda só o que a
+/// tela mostra antes da rodada.
+enum LeadAnticipate implements WireEnum {
+  marked('marked'),
+  bars('bars'),
+  count('count'),
+  free('free');
+
+  const LeadAnticipate(this.wire);
 
   @override
   final String wire;
@@ -169,6 +184,11 @@ class PlayLeadSheetSpec extends ExerciseSpec {
     this.style,
     this.swing,
     this.swingAuto = false,
+    this.keys,
+    this.cycle,
+    this.keyStart = KeyStart.written,
+    this.backing,
+    this.anticipate = LeadAnticipate.free,
   });
 
   @override
@@ -201,6 +221,19 @@ class PlayLeadSheetSpec extends ExerciseSpec {
 
   /// A altura que separa as mãos: abaixo é a esquerda (os acordes).
   final Pitch split;
+
+  /// Os tons por rodada (`keys:` ou `cycle:`, EX05): a melodia e as cifras
+  /// andam juntas para o tom da rodada.
+  final KeyChoice? keys;
+  final KeyCycle? cycle;
+  final KeyStart keyStart;
+
+  /// A base gerada (EX12), da grade das cifras; `null` sem ela.
+  final BackingSpec? backing;
+
+  /// O que a tela mostra de antecipação (JZ28, níveis do J16): só ajuda, não
+  /// muda o julgamento.
+  final LeadAnticipate anticipate;
 }
 
 /// `target:` do `target-notes` (EX18): a nota que o aluno toca no tempo forte.

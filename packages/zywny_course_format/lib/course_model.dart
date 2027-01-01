@@ -616,6 +616,7 @@ class PassCriteria {
     this.fill,
     this.form,
     this.uses,
+    this.anticipations,
   });
 
   /// Porcentagem mínima numa rodada.
@@ -719,6 +720,10 @@ class PassCriteria {
   /// Quantas vezes a frase gravada pelo aluno ("minhas frases", JZ24) tem de
   /// ser reconhecida no solo livre do `improvise` ou na linha do `play-chart`.
   final int? uses;
+
+  /// Antecipações mínimas da melodia em ordem (JZ28, `play-lead-sheet` com
+  /// `melody: ordered`); `null` quando o autor não pede.
+  final int? anticipations;
 }
 
 /// Quais notas um exercício usa: lista fixa ou sorteio numa faixa.

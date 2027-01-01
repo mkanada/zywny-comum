@@ -535,6 +535,7 @@ const kImproviseRuleWords = [
   'quarters-only',
   'not-on-one',
   'right-hand-only',
+  'same-melody',
 ];
 
 /// O mapa `rule:` do `improvise` (JZ20). Uma regra por exercício: uma chave só,
@@ -911,6 +912,11 @@ final kPassKeys = <String, PassKey>{
     ExerciseType.improvise,
     ExerciseType.playChart,
   }, note: 'só vale no `improvise` e no `play-chart`'),
+  // JZ28: antecipações contadas da melodia em ordem (o leitor pede
+  // `melody: ordered`).
+  'anticipations': PassKey(const KeyDef(ValueType.integer, min: 1, max: 64), {
+    ExerciseType.playLeadSheet,
+  }, note: 'só vale no `play-lead-sheet` com `melody: ordered`'),
   // EX22: o andamento sobe e desce por rodada, até a meta. Substitui o `speed`
   // (o leitor recusa os dois juntos). Vale onde há tempo real e a grade.
   'tempo-ladder': PassKey(
@@ -1608,9 +1614,9 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
     ),
     'backing': const KeyDef(ValueType.backingSpec),
   },
-  // EX17: a melodia do autor (`file`, com as cifras) e o molde ou o estilo. O
-  // `abc`, o tom por rodada (`keys`, `cycle`, `key-start`) e a base (`backing`)
-  // estão no formato; o leitor os recusa com "ainda não roda" (ver o EX17).
+  // EX17, JZ28: a melodia do autor (`file`, com as cifras), o molde ou o
+  // estilo, o tom por rodada, a base e a ajuda de antecipação. O `abc` ainda não
+  // roda; o leitor o recusa com "ainda não roda".
   ExerciseType.playLeadSheet: {
     'click': _click,
     'file': const KeyDef(ValueType.path, extensions: kScoreExtensions),
@@ -1621,6 +1627,11 @@ final _typeKeys = <ExerciseType, Map<String, KeyDef>>{
       ValueType.option,
       values: _wires(LeadMelody.values),
       fallback: 'check',
+    ),
+    'anticipate': KeyDef(
+      ValueType.option,
+      values: _wires(LeadAnticipate.values),
+      fallback: 'free',
     ),
     'bpm': const KeyDef(ValueType.integer, min: 30, max: 240, fallback: '80'),
     'swing': const KeyDef(ValueType.swing, min: 50, max: 75),

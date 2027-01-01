@@ -166,14 +166,17 @@ pass: {accuracy: 80}
 }
 
 void _parte5() {
-  test('keys, cycle, key-start e backing ainda não rodam', () async {
-    for (final key in [
-      'keys: [C, G]',
-      'cycle: 5ths',
-      'key-start: rotate',
-      'backing: drums',
+  test('keys, cycle, key-start e backing rodam (JZ28)', () async {
+    for (final (key, check) in [
+      ('keys: [C, G]', (PlayLeadSheetSpec s) => s.keys is FixedKeys),
+      ('cycle: 5ths', (PlayLeadSheetSpec s) => s.cycle == KeyCycle.fifths),
+      (
+        'keys: [C, G]\nkey-start: rotate',
+        (PlayLeadSheetSpec s) => s.keyStart == KeyStart.rotate,
+      ),
+      ('backing: drums', (PlayLeadSheetSpec s) => s.backing != null),
     ]) {
-      final text = await errorsOf('''
+      final result = await _read('''
 ```zywny-exercise
 id: n2-tom
 type: play-lead-sheet
@@ -183,9 +186,139 @@ $key
 pass: {accuracy: 80}
 ```
 ''');
-      expect(text, contains('ainda não roda'), reason: key);
+      expect(
+        result.issues.where((i) => i.isError),
+        isEmpty,
+        reason: '$key: ${_messages(result)}',
+      );
+      expect(check(_spec(result)), isTrue, reason: key);
     }
   });
+
+  test('keys e cycle errados, e key-start sem eles', () async {
+    for (final (yaml, message) in [
+      ('keys: [C, G]\ncycle: 5ths', 'não valem juntos'),
+      ('key-start: rotate', 'só vale com `keys` ou `cycle`'),
+      ('keys: [C, G, H]', 'H'),
+      ('keys: [C, G]\nbacking: {style: inventado}', 'inventado'),
+    ]) {
+      final text = await errorsOf('''
+```zywny-exercise
+id: n2-tom-erro
+type: play-lead-sheet
+title: Tom
+file: media/canção.musicxml
+$yaml
+pass: {accuracy: 80}
+```
+''');
+      expect(text, contains(message), reason: yaml);
+    }
+  });
+
+  test(
+    'keys aceita tons menores (JZ28: o modo é conferido na geração)',
+    () async {
+      for (final name in ['Am', 'F#m', 'Cm', 'Gm']) {
+        final result = await _read('''
+```zywny-exercise
+id: n2-menor-${name.replaceAll('#', 's').toLowerCase()}
+type: play-lead-sheet
+title: Menor
+file: media/canção.musicxml
+keys: [$name]
+pass: {accuracy: 80}
+```
+''');
+        expect(
+          result.issues.where((i) => i.isError),
+          isEmpty,
+          reason: '$name: ${_messages(result)}',
+        );
+        expect(_spec(result).keys, isA<FixedKeys>());
+      }
+    },
+  );
+}
+
+void _parte5b() {
+  test('melody: ordered, anticipate e pass.anticipations', () async {
+    final result = await _read('''
+```zywny-exercise
+id: n2-ordered
+type: play-lead-sheet
+title: Ritmo próprio
+file: media/canção.musicxml
+melody: ordered
+anticipate: marked
+pass: {accuracy: 80, anticipations: 2}
+```
+''');
+    expect(
+      result.issues.where((i) => i.isError),
+      isEmpty,
+      reason: _messages(result),
+    );
+    final spec = _spec(result);
+    expect(spec.melody, LeadMelody.ordered);
+    expect(spec.anticipate, LeadAnticipate.marked);
+    expect(spec.pass.anticipations, 2);
+    for (final level in LeadAnticipate.values) {
+      final r = await _read('''
+```zywny-exercise
+id: n2-nivel-${level.wire}
+type: play-lead-sheet
+title: Nível
+file: media/canção.musicxml
+anticipate: ${level.wire}
+pass: {accuracy: 80}
+```
+''');
+      expect(
+        r.issues.where((i) => i.isError),
+        isEmpty,
+        reason: '${level.wire}: ${_messages(r)}',
+      );
+      expect(_spec(r).anticipate, level);
+    }
+  });
+
+  test('anticipated errados e combinações proibidas', () async {
+    for (final (yaml, message) in [
+      (
+        'melody: check\npass: {accuracy: 80, anticipations: 2}',
+        'pede `melody: ordered`',
+      ),
+      (
+        'melody: free\npass: {accuracy: 80, anticipations: 2}',
+        'pede `melody: ordered`',
+      ),
+      ('anticipate: sometime', 'sometime'),
+      ('melody: orderedness', 'orderedness'),
+      (
+        'melody: ordered\npass: {accuracy: 80, anticipations: 0}',
+        'anticipations',
+      ),
+      (
+        'melody: ordered\npass: {accuracy: 80, anticipations: x}',
+        'anticipations',
+      ),
+    ]) {
+      final text = await errorsOf('''
+```zywny-exercise
+id: n2-erro-ordered
+type: play-lead-sheet
+title: Erro
+file: media/canção.musicxml
+$yaml
+```
+''');
+      expect(text, contains(message), reason: yaml);
+    }
+  });
+}
+
+void _parte5c() {
   test('um estilo que ainda não roda diz isso', () async {
     final text = await errorsOf('''
 ```zywny-exercise
@@ -297,6 +430,8 @@ void _parte8() {
   group('play-lead-sheet: erros', () {
     _parte4();
     _parte5();
+    _parte5b();
+    _parte5c();
     _parte6();
     _parte7();
   });

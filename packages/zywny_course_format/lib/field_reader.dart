@@ -799,6 +799,7 @@ class FieldReader {
       'quarters-only' => const QuartersOnlyRule(),
       'not-on-one' => const NotOnOneRule(),
       'right-hand-only' => const RightHandOnlyRule(),
+      'same-melody' => const SameMelodyRule(),
       _ => _badRuleWord(v, value, example),
     };
   }

@@ -114,6 +114,11 @@ const _errors = {
   'mode: vary-melody': 'pede `melody',
   'mode: vary-melody\nmelody: {step: 7b}': 'é só `{file',
   'melody: {file: media/a.musicxml}': '`melody` só vale',
+  'rule: same-melody': 'pede `melody: {file: …}`',
+  'mode: chord-tones\nrule: same-melody\nmelody: {file: media/a.musicxml}':
+      'já tem a sua regra',
+  'rule: same-melody\nmode: vary-melody\nmelody: {file: media/a.musicxml}':
+      'já tem a sua regra',
   'mode: chord-tones\ncharacteristic: true': 'parte da regra',
   'avoid: true\nrule: leaps-only': 'parte da regra',
   'characteristic: true': 'by-chord',
@@ -196,6 +201,7 @@ void _reading() {
       '{play: 2, rest: 2}': PlayRestRule,
       '{below: C4}': BelowRule,
       'right-hand-only': RightHandOnlyRule,
+      'same-melody\nmelody: {file: media/a.musicxml}': SameMelodyRule,
     };
     for (final MapEntry(key: text, value: type) in rules.entries) {
       for (final mode in ['free', 'scale']) {
@@ -219,6 +225,14 @@ void _reading() {
 
   test('vary-melody com arquivo', () {
     final spec = _ok('mode: vary-melody\nmelody: {file: media/a.musicxml}');
+    expect(spec.melodyFile, 'media/a.musicxml');
+  });
+
+  test('same-melody com arquivo (JZ28)', () {
+    final spec = _ok(
+      'mode: free\nrule: same-melody\nmelody: {file: media/a.musicxml}',
+    );
+    expect(spec.rule, isA<SameMelodyRule>());
     expect(spec.melodyFile, 'media/a.musicxml');
   });
 
