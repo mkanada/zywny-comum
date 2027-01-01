@@ -76,6 +76,11 @@ class FakeMidiInput implements MidiInputService {
     );
   }
 
+  /// O pedal de sustain (CC64).
+  void pedal(int value, {double atSeconds = 0}) {
+    _sustain.add(SustainChange(value: value, atSeconds: atSeconds));
+  }
+
   @override
   void dispose() {
     unawaited(_notes.close());
