@@ -7,15 +7,19 @@ vão juntos, em grupos gerados em `build/testes/`, cada arquivo num `group` com 
 caminho dele (é o nome que aparece na falha). Nenhum arquivo sai do lugar, e
 `flutter test <arquivo>` continua valendo.
 
-Ficam sozinhos, no processo deles: os de widget (só uma partitura se desenha por
-processo), os que tocam o Verovio, os que têm anotação de arquivo (`@Tags`) e os
-demorados de `tool/testes_sozinhos.txt` (do repositório; opcional).
+Os de widget e os outros vão em grupos separados: o primeiro `testWidgets` inicia o
+binding de teste, que vale para o processo inteiro. Ficam sozinhos, no processo deles:
+os de widget que usam o Verovio, direto ou por um arquivo de apoio (um desenho que não
+acaba prende a fila do Verovio para quem vem depois); os que comparam imagens (o
+caminho do golden é relativo ao arquivo que roda); os que têm anotação de arquivo
+(`@Tags`); e os de `tool/testes_sozinhos.txt` (do repositório; opcional): os demorados e
+os que não convivem com outros.
 
 Uso: testes.py <repositório> [opções do flutter test]
      testes.py <repositório> <arquivos ou pastas> [opções]   (sem agrupar)
 
-Usado pelo `just test` do zywny-aprendizado e pelo `testes_comum.sh` (a raiz do
-zywny-comum).
+Usado pelo `just test` do zywny-aprendizado e do zywny-musicas, pelo `just tudo` e
+pelo `testes_comum.sh` (a raiz do zywny-comum).
 """
 
 import os
@@ -26,29 +30,47 @@ from pathlib import Path
 # A partir da raiz do repositório, que é a pasta de trabalho.
 GRUPOS = Path("build/testes")
 LISTA = Path("tool/testes_sozinhos.txt")
-POR_GRUPO = 30
+POR_GRUPO = 20
 
-SOZINHO = re.compile(
-    r"testWidgets|verovio|render_helper|passage_player|music_support|^@",
-    re.IGNORECASE | re.MULTILINE,
+SOZINHO = re.compile(r"matchesGoldenFile|^@", re.MULTILINE)
+VEROVIO = re.compile(
+    r"verovio|render_helper|passage_player|music_support", re.IGNORECASE
 )
 MAIN = re.compile(r"^void main\(\) *(\{|=>)", re.MULTILINE)
+IMPORT = re.compile(r"^(?:import|export) '([^':]+\.dart)'", re.MULTILINE)
 
 
-def leve(arquivo: Path, lista: set[str]) -> bool:
-    if arquivo.as_posix() in lista:
+def usa_verovio(arquivo: Path, vistos: set[Path]) -> bool:
+    """Se o teste, ou um arquivo de apoio que ele importa, usa o Verovio."""
+    arquivo = Path(os.path.normpath(arquivo))
+    if arquivo in vistos or not arquivo.exists():
         return False
+    vistos.add(arquivo)
     texto = arquivo.read_text(encoding="utf-8")
-    return MAIN.search(texto) is not None and SOZINHO.search(texto) is None
+    return VEROVIO.search(texto) is not None or any(
+        usa_verovio(arquivo.parent / importado, vistos)
+        for importado in IMPORT.findall(texto)
+    )
 
 
-def gravar_grupos(leves: list[Path]) -> list[str]:
-    GRUPOS.mkdir(parents=True, exist_ok=True)
-    for velho in GRUPOS.glob("grupo_*_test.dart"):
-        velho.unlink()
+def tipo(arquivo: Path, lista: set[str]) -> str:
+    """O grupo do arquivo: `tela` (widget), `outros` ou `sozinho`."""
+    if arquivo.as_posix() in lista:
+        return "sozinho"
+    texto = arquivo.read_text(encoding="utf-8")
+    if MAIN.search(texto) is None or SOZINHO.search(texto) is not None:
+        return "sozinho"
+    if "testWidgets" not in texto:
+        return "outros"
+    return "sozinho" if usa_verovio(arquivo, set()) else "tela"
+
+
+def gravar_grupos(nome: str, leves: list[Path]) -> list[str]:
     grupos = []
-    for n, inicio in enumerate(range(0, len(leves), POR_GRUPO)):
-        parte = leves[inicio : inicio + POR_GRUPO]
+    quantos = -(-len(leves) // POR_GRUPO)
+    for n in range(quantos):
+        # Intercalado: os vizinhos de uma pasta pesada não caem todos no mesmo grupo.
+        parte = leves[n::quantos]
         linhas = [
             "// Gerado por zywny-comum/tool/testes.py; não edite.",
             "import 'package:flutter_test/flutter_test.dart';",
@@ -59,7 +81,7 @@ def gravar_grupos(leves: list[Path]) -> list[str]:
             "}",
             "",
         ]
-        destino = GRUPOS / f"grupo_{n:02}_test.dart"
+        destino = GRUPOS / f"grupo_{nome}_{n:02}_test.dart"
         destino.write_text("\n".join(linhas), encoding="utf-8")
         grupos.append(destino.as_posix())
     return grupos
@@ -84,19 +106,25 @@ def main() -> None:
         sys.exit(f"{LISTA.name}: não existe(m) mais: {', '.join(sumidos)}")
 
     todos = sorted(Path("test").rglob("*_test.dart"))
-    leves = [a for a in todos if leve(a, lista)]
-    juntos = set(leves)
-    sozinhos = [a.as_posix() for a in todos if a not in juntos]
-    # Os demorados primeiro, para nenhum sobrar no fim com os outros núcleos parados.
-    sozinhos.sort(key=lambda a: a not in lista)
-    grupos = gravar_grupos(leves)
+    por_tipo: dict[str, list[Path]] = {"sozinho": [], "tela": [], "outros": []}
+    for a in todos:
+        por_tipo[tipo(a, lista)].append(a)
+    GRUPOS.mkdir(parents=True, exist_ok=True)
+    for velho in GRUPOS.glob("grupo_*_test.dart"):
+        velho.unlink()
+    grupos = [g for t in ("outros", "tela") for g in gravar_grupos(t, por_tipo[t])]
+    sozinhos = [a.as_posix() for a in por_tipo["sozinho"]]
+    # Os demorados e os grupos primeiro, para nenhum sobrar no fim com os outros
+    # núcleos parados.
+    demorados = [a for a in sozinhos if a in lista]
+    curtos = [a for a in sozinhos if a not in lista]
     print(
         f"{len(todos)} arquivos de teste: {len(sozinhos)} sozinhos e "
-        f"{len(leves)} em {len(grupos)} grupos",
+        f"{len(todos) - len(sozinhos)} em {len(grupos)} grupos",
         file=sys.stderr,
         flush=True,
     )
-    os.execvp("flutter", ["flutter", "test", *args, *sozinhos, *grupos])
+    os.execvp("flutter", ["flutter", "test", *args, *demorados, *grupos, *curtos])
 
 
 if __name__ == "__main__":
