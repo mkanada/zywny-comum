@@ -16,7 +16,8 @@ import 'package:zywny_clock/zywny_clock.dart';
 import 'package:zywny_comum/practice/repeat_ladder.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import '../exercise/echo_plan.dart';
+import 'package:zywny_comum/leitura/course/exercise/echo_plan.dart';
+
 import 'echo_panel_cubit.dart';
 import 'echo_panel_state.dart';
 import 'echo_panel_texts.dart';

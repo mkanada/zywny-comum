@@ -13,7 +13,8 @@ import 'package:zywny_clock/zywny_clock.dart';
 import 'package:zywny_comum/practice/performance_capture.dart';
 import 'package:zywny_diag/diag_log.dart';
 
-import '../../exercise/captured_playback.dart';
+import 'package:zywny_comum/leitura/course/exercise/captured_playback.dart';
+
 import '../playhead_cubit.dart';
 
 /// O que a escuta mostra: se o trecho está soando e se a gravação está tocando

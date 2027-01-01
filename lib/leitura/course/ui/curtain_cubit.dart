@@ -10,7 +10,7 @@ import 'package:zywny_audio/metronome.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
 
-import '../exercise/repertorio.dart';
+import 'package:zywny_comum/leitura/course/exercise/repertorio.dart';
 
 /// Os compassos cobertos pela cortina (os índices em `timeline.measures`).
 class CurtainState extends Equatable {

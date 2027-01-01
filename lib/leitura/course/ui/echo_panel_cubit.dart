@@ -10,7 +10,8 @@ import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
 import 'package:zywny_comum/practice/repeat_ladder.dart';
 
-import '../exercise/echo_plan.dart';
+import 'package:zywny_comum/leitura/course/exercise/echo_plan.dart';
+
 import 'echo_panel_state.dart';
 
 /// O painel do Eco sobre a rodada de [player] (o relógio da música), a linha do

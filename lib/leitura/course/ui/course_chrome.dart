@@ -9,7 +9,8 @@ import 'package:zywny_comum/settings/settings_cubit.dart';
 import 'package:zywny_comum/ui/device_kind.dart';
 import 'package:zywny_ui/zywny_ui.dart';
 
-import '../score/lesson_score.dart' show lessonPaperPxFor, lessonZoomFor;
+import 'package:zywny_comum/leitura/course/score/lesson_score.dart'
+    show lessonPaperPxFor, lessonZoomFor;
 
 /// Celular deitado: a altura é curta e cada linha do cabeçalho pesa. O
 /// cabeçalho fica mais baixo e, nas telas que rolam, some ao descer e volta
